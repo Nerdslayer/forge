@@ -73,19 +73,23 @@ public class CopySpellAbilityAi extends SpellAbilityAi {
             } else if (top.hasParam("ConditionManaSpent") || top.getHostCard().hasSVar("AINoCopy")) {
                 // Mana spent is not copied, so these spells generally do nothing when copied.
                 return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
-            } else if (SpellApiToAi.Converter.get(top.getApi()) instanceof CannotPlayAi || ComputerUtilCard.isCardRemAIDeck(top.getHostCard())) {
-                // Don't try to copy anything you can't understand how to handle
-                return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
             }
-
-            // A copy is necessary to properly test the SA before targeting the copied spell, otherwise the copy SA will fizzle.
-            final SpellAbility topCopy = top.copy(aiPlayer);
-            topCopy.clearManaPaid();
-            topCopy.resetTargets();
 
             // TODO: the AI has been seen copying an opponent's targeted removal when the copy has no other legal target,
             //       so the copy keeps the original target, which is the AI's own permanent
             if (top.canBeTargetedBy(sa)) {
+                // Plain spells have no API handler. Face-down spells also hide their printed AI hints.
+                final ApiType topApi = top.getApi();
+                if ((topApi != null && SpellApiToAi.Converter.get(topApi) instanceof CannotPlayAi)
+                        || (!top.isCastFaceDown() && ComputerUtilCard.isCardRemAIDeck(top.getHostCard()))) {
+                    return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
+                }
+
+                // Test a copy so target selection does not modify the original spell.
+                final SpellAbility topCopy = top.copy(aiPlayer);
+                topCopy.clearManaPaid();
+                topCopy.resetTargets();
+
                 AiPlayDecision decision = AiPlayDecision.CantPlaySa;
                 if (top instanceof Spell) {
                     decision = ((PlayerControllerAi) aiPlayer.getController()).getAi().canPlayFromEffectAI((Spell) topCopy, false, true);
