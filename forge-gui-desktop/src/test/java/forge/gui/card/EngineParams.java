@@ -98,6 +98,10 @@ final class EngineParams {
             if (r.kind() != ParamReadScanner.Kind.READ && r.kind() != ParamReadScanner.Kind.VALID) {
                 continue;
             }
+            if (r.kind() == ParamReadScanner.Kind.READ && isScopedInspection(r)) {
+                foreign.add(r);
+                continue;
+            }
             if (r.context() == ParamReadScanner.Context.ABILITY && isAi(cls) && handlerBase(cls) == null
                     && !declaring.contains(cls) && effectOwn.contains(r.name())) {
                 continue;
@@ -163,6 +167,18 @@ final class EngineParams {
                 }
             }
         }
+    }
+
+    private static boolean isScopedInspection(Read read) {
+        // The token evaluator reads a raw script map. NumCards is permitted only for Draw,
+        // and Defined is checked only for the resource abilities this method recognizes.
+        if (read.method().startsWith("forge/ai/effect/IntrinsicConsumableAbilityEvaluator.action(")) {
+            return "Defined".equals(read.name()) || "NumCards".equals(read.name());
+        }
+        // The is-not-ChangeZone guard skips the iteration. The bytecode scan does not
+        // recognize this guard as limiting the subsequent reads to ChangeZone.
+        return read.method().startsWith("forge/game/trigger/TriggerHandler.hasPendingUnearthExile(")
+            && ("Defined".equals(read.name()) || "Origin".equals(read.name()) || "Destination".equals(read.name()));
     }
 
     private void addShared(Read r, String cls) {

@@ -75,6 +75,8 @@ public class CardScriptLinterTest {
         assertEquals(declared.requiredParams(ApiType.DealDamage), List.of(List.of("NumDmg")));
         CardScriptLinter runtime = new CardScriptLinter(declared);
         assertEquals(runtime.lint(HEAD + "A:SP$ DealDamage | ValidTgts$ Any").get(0).code(), "MISSING-KEY");
+        assertTrue(declared.forApi(ApiType.Airbend).contains("TrackExiled"));
+        assertTrue(!declared.forApi(ApiType.LoseLife).contains("TrackExiled"));
         // params only the AI reads are declared on the AI class
         assertEquals(runtime.lint(HEAD + "A:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 1 | AIExpectAmount$ 1"), List.of());
     }

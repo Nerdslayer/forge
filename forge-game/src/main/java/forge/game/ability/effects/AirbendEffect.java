@@ -21,7 +21,7 @@ import forge.util.Lang;
 
 public class AirbendEffect extends SpellAbilityEffect {
     public static final String[] OPTIONAL_PARAMS = {
-        "Defined", "DefinedDesc",
+        "Defined", "DefinedDesc", "TrackExiled",
     };
 
     @Override
