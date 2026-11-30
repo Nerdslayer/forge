@@ -24,7 +24,7 @@ public class CopySpellAbilityAi extends SpellAbilityAi {
         String logic = sa.getParamOrDefault("AILogic", "");
 
         if (game.getStack().isEmpty()) {
-            boolean result = sa.isMandatory() || "Always".equals(logic);
+            boolean result = !sa.usesTargeting() && (sa.isMandatory() || "Always".equals(logic));
             return result ? new AiAbilityDecision(100, AiPlayDecision.WillPlay) : new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
         }
 
@@ -55,16 +55,19 @@ public class CopySpellAbilityAi extends SpellAbilityAi {
                 }
             }
 
+            final ApiType topApi = top.getApi();
             if (top.isWrapper() || top.isActivatedAbility()) {
                 // Shouldn't even try with triggered or wrapped abilities at this time, will crash
                 return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
-            } else if (top.getApi() == ApiType.CopySpellAbility) {
+            } else if (!top.canBeTargetedBy(sa)) {
+                return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
+            } else if (topApi == ApiType.CopySpellAbility) {
                 // Don't try to copy a copy ability, too complex for the AI to handle
                 return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
-            } else if (top.getApi() == ApiType.Mana) {
+            } else if (topApi == ApiType.Mana) {
                 // would lead to Stack Overflow by trying to play this again
                 return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
-            } else if (top.getApi() == ApiType.DestroyAll || top.getApi() == ApiType.SacrificeAll || top.getApi() == ApiType.ChangeZoneAll || top.getApi() == ApiType.TapAll) {
+            } else if (topApi == ApiType.DestroyAll || topApi == ApiType.SacrificeAll || topApi == ApiType.ChangeZoneAll || topApi == ApiType.TapAll) {
                 if (!top.usesTargeting() || top.getActivatingPlayer().equals(aiPlayer)) {
                     // If we activated a mass removal / mass tap / mass bounce / etc. spell, or if the opponent activated it but
                     // it can't be retargeted, no reason to copy this spell since it'll probably do the same thing and is useless as a copy
@@ -73,36 +76,31 @@ public class CopySpellAbilityAi extends SpellAbilityAi {
             } else if (top.hasParam("ConditionManaSpent") || top.getHostCard().hasSVar("AINoCopy")) {
                 // Mana spent is not copied, so these spells generally do nothing when copied.
                 return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
+            } else if ((topApi != null && SpellApiToAi.Converter.get(topApi) instanceof CannotPlayAi)
+                    || (!top.isCastFaceDown() && ComputerUtilCard.isCardRemAIDeck(top.getHostCard()))) {
+                // Plain spells have no API handler. Face-down spells also hide their printed AI hints.
+                return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
             }
+
+            // Test a copy so target selection does not modify the original spell.
+            final SpellAbility topCopy = top.copy(aiPlayer);
+            topCopy.clearManaPaid();
+            topCopy.resetTargets();
 
             // TODO: the AI has been seen copying an opponent's targeted removal when the copy has no other legal target,
             //       so the copy keeps the original target, which is the AI's own permanent
-            if (top.canBeTargetedBy(sa)) {
-                // Plain spells have no API handler. Face-down spells also hide their printed AI hints.
-                final ApiType topApi = top.getApi();
-                if ((topApi != null && SpellApiToAi.Converter.get(topApi) instanceof CannotPlayAi)
-                        || (!top.isCastFaceDown() && ComputerUtilCard.isCardRemAIDeck(top.getHostCard()))) {
-                    return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
-                }
-
-                // Test a copy so target selection does not modify the original spell.
-                final SpellAbility topCopy = top.copy(aiPlayer);
-                topCopy.clearManaPaid();
-                topCopy.resetTargets();
-
-                AiPlayDecision decision = AiPlayDecision.CantPlaySa;
-                if (top instanceof Spell) {
-                    decision = ((PlayerControllerAi) aiPlayer.getController()).getAi().canPlayFromEffectAI((Spell) topCopy, false, true);
-                } else if (top.isActivatedAbility() && top.getActivatingPlayer().equals(aiPlayer)
-                        && logic.contains("CopyActivatedAbilities")) {
-                    decision = AiPlayDecision.WillPlay; // FIXME: we activated it once, why not again? Or bad idea?
-                }
-                if (decision == AiPlayDecision.WillPlay) {
-                    sa.getTargets().add(top);
-                    return new AiAbilityDecision(100, AiPlayDecision.WillPlay);
-                }
-                return new AiAbilityDecision(0, decision);
+            AiPlayDecision decision = AiPlayDecision.CantPlaySa;
+            if (top instanceof Spell) {
+                decision = ((PlayerControllerAi) aiPlayer.getController()).getAi().canPlayFromEffectAI((Spell) topCopy, false, true);
+            } else if (top.isActivatedAbility() && top.getActivatingPlayer().equals(aiPlayer)
+                    && logic.contains("CopyActivatedAbilities")) {
+                decision = AiPlayDecision.WillPlay; // FIXME: we activated it once, why not again? Or bad idea?
             }
+            if (decision == AiPlayDecision.WillPlay) {
+                sa.getTargets().add(top);
+                return new AiAbilityDecision(100, AiPlayDecision.WillPlay);
+            }
+            return new AiAbilityDecision(0, decision);
         }
 
         // the AI should not miss mandatory activations
