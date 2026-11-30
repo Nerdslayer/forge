@@ -13,6 +13,7 @@ import forge.Forge;
 import forge.StaticData;
 import forge.adventure.data.ConfigData;
 import forge.adventure.data.RewardData;
+import forge.adventure.player.AdventurePlayer;
 import forge.adventure.util.*;
 import forge.card.CardEdition;
 import forge.card.ColorSet;
@@ -43,6 +44,7 @@ public class SpellSmithScene extends UIScene {
 
     private List<PaperCard> cardPool = new ArrayList<>();
     private TextraLabel playerGold, playerShards, poolSize;
+    private final TextraLabel colorLabel;
     private final TextraButton pullUsingGold, pullUsingShards, acceptReward, declineReward, exitSmith, reset;
     private final ScrollPane rewardDummy;
     private RewardActor rewardActor;
@@ -93,6 +95,7 @@ public class SpellSmithScene extends UIScene {
         playerGold = Controls.newAccountingLabel(ui.findActor("playerGold"), false);
         playerShards = Controls.newAccountingLabel(ui.findActor("playerShards"), true);
         poolSize = ui.findActor("poolSize");
+        colorLabel = ui.findActor("colorLabel");
         for (String i : new String[]{"BBlack", "BBlue", "BGreen", "BRed", "BWhite", "BColorless"}) {
             TextraButton button = ui.findActor(i);
             if (button != null) {
@@ -257,6 +260,8 @@ public class SpellSmithScene extends UIScene {
             case "BGreen":
             case "BRed":
             case "BWhite":
+                TextraButton colorless = colorButtons.get("BColorless");
+                if (colorless != null) colorless.setColor(Color.WHITE);
                 if (B.getColor().equals(Color.RED)) B.setColor(Color.WHITE);
                 else B.setColor(Color.RED);
                 break;
@@ -345,7 +350,8 @@ public class SpellSmithScene extends UIScene {
 
     public void filterResults() {
         Iterable<PaperCard> P = RewardData.getAllCards();
-        float totalCost = basePrice * Current.player().goldModifier();
+        AdventurePlayer player = Current.player();
+        float totalCost = basePrice * player.goldModifier();
         final List<String> colorFilter = new ArrayList<>();
         for (Map.Entry<String, TextraButton> B : colorButtons.entrySet())
             switch (B.getKey()) {
@@ -392,8 +398,14 @@ public class SpellSmithScene extends UIScene {
         //Stream method is very fast, might not be necessary to precache anything.
         if (!edition.isEmpty())
             totalCost *= 4.0f; //Edition select cost multiplier. This is a huge factor, so it's most expensive.
-        if (colorFilter.size() > 0)
-            totalCost *= Math.min(colorFilter.size() * 2.5f, 6.0f); //Color filter cost multiplier.
+        String plane = Config.instance().getPlane();
+        float colorMultiplier = SpellSmithColorPricing.multiplier(plane, colorFilter, player::hasItem, player::checkQuestFlag);
+        totalCost *= colorMultiplier;
+        if (colorLabel != null && SpellSmithColorPricing.appliesTo(plane)) {
+            boolean feeWaived = !colorFilter.isEmpty() && colorMultiplier == 1.0f;
+            String labelKey = feeWaived ? "lblSpellSmithColorFeeWaived" : "lblColors";
+            colorLabel.setText("[/][BLACK]" + Forge.getLocalizer().getMessage(labelKey));
+        }
         if (!rarity.isEmpty()) { //Rarity cost multiplier.
             switch (rarity) {
                 case "C":

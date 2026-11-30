@@ -2,6 +2,7 @@ package forge.adventure.data;
 
 import com.badlogic.gdx.graphics.g2d.Sprite;
 import forge.adventure.util.Config;
+import forge.adventure.util.SpellSmithColorPricing;
 
 import java.io.Serializable;
 import java.util.UUID;
@@ -64,6 +65,9 @@ public class ItemData implements Serializable, Cloneable {
         String baseDescription = !translatedDescription.isEmpty() ? translatedDescription : this.description;
         if(baseDescription != null && !baseDescription.isEmpty())
             result += baseDescription + "\n";
+        if (SpellSmithColorPricing.isColorKey(name) && SpellSmithColorPricing.appliesTo(Config.instance().getPlane())) {
+            result += forge.Forge.getLocalizer().getMessage("lblSpellSmithColorKeyDescription") + "\n";
+        }
         if(this.equipmentSlot != null && !this.equipmentSlot.isEmpty())
             result += "Slot: " + this.equipmentSlot + "\n";
         if(effect != null)
