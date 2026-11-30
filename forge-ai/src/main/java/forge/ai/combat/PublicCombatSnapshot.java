@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -329,9 +331,9 @@ public record PublicCombatSnapshot(int observingPlayerId, int attackingPlayerId,
         final List<String> ignored = new ArrayList<>();
         final List<String> unavailable = new ArrayList<>();
         final List<Card> battlefield = observer.getGame().getCardsIn(ZoneType.Battlefield).stream()
-                .map(card -> overrides.getOrDefault(card.getId(), card)).toList();
+                .map(card -> overrides.getOrDefault(card.getId(), card)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final List<Card> sources = observer.getGame().getCardsIn(ZoneType.STATIC_ABILITIES_SOURCE_ZONES).stream()
-                .map(card -> overrides.getOrDefault(card.getId(), card)).toList();
+                .map(card -> overrides.getOrDefault(card.getId(), card)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final boolean newDeclaration = !execution && declaration != observer.getGame().getCombat();
         final var preparedProtection = CombatProtectionPreparation.prepare(observer, checkpoint, battlefield, overrides.keySet());
         if (preparedProtection.isEmpty()) { return null; }

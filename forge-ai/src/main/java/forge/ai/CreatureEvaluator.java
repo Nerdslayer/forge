@@ -52,12 +52,22 @@ public class CreatureEvaluator implements Function<Card, Integer> {
         return evaluateCreature(c, true, true);
     }
     public int evaluateCreature(final Card c, final boolean considerPT, final boolean considerCMC) {
-        return evaluateCreature(c, considerPT, considerCMC, true);
+        return evaluateCreature(c, considerPT, considerCMC, true, false);
     }
 
     /** Allows composed lifetime valuation to replace, rather than stack with, the old penalty. */
     public int evaluateCreature(final Card c, final boolean considerPT, final boolean considerCMC,
             final boolean includeTargetingDrawback) {
+        return evaluateCreature(c, considerPT, considerCMC, includeTargetingDrawback, false);
+    }
+
+    /** Score an untap target without its current untap penalty. */
+    public int evaluateCreatureForUntap(final Card c) {
+        return evaluateCreature(c, true, true, true, true);
+    }
+
+    private int evaluateCreature(final Card c, final boolean considerPT, final boolean considerCMC,
+            final boolean includeTargetingDrawback, final boolean ignoreCurrentUntapLock) {
         //Card shouldn't be null and AI shouldn't crash since this is just score
         if (c == null)
             return 0;
@@ -126,7 +136,7 @@ public class CreatureEvaluator implements Function<Card, Integer> {
             value += addValue(power * 10, "horses");
         }
 
-        if (StaticAbilityCantAttackBlock.cantBlockBy(c, null) && (!unified || canAttack)) {
+        if ((StaticAbilityCantAttackBlock.cantBlockBy(c, null) || hasUnblockableAttachment(c)) && (!unified || canAttack)) {
             value += addValue(power * 10, "unblockable");
         } else {
             if ((!unified || canAttack)
@@ -284,16 +294,18 @@ public class CreatureEvaluator implements Function<Card, Integer> {
             value += addValue(1, "untapped");
         }
 
-        if (!c.canUntap(c.getController(), true)) {
-            if (c.isTapped()) {
-                value = addValue(unified ? CreatureBodyValue.body(power, toughness, false, false,
-                        false, false, c.hasKeyword(Keyword.DEATHTOUCH), indestructible) / 2
-                        : 50 + (c.getCMC() * 5), "tapped-useless"); // reset everything - useless
+        if (!ignoreCurrentUntapLock) {
+            if (!c.canUntap(c.getController(), true)) {
+                if (c.isTapped()) {
+                    value = addValue(unified ? CreatureBodyValue.body(power, toughness, false, false,
+                            false, false, c.hasKeyword(Keyword.DEATHTOUCH), indestructible) / 2
+                            : 50 + (c.getCMC() * 5), "tapped-useless");
+                } else {
+                    value -= subValue(50, "doesnt-untap");
+                }
             } else {
-                value -= subValue(50, "doesnt-untap");
+                value -= subValue(10 * c.getCounters(CounterEnumType.STUN), "stunned");
             }
-        } else {
-            value -= subValue(10 * c.getCounters(CounterEnumType.STUN), "stunned");
         }
 
         for (final SpellAbility sa : c.getSpellAbilities()) {
@@ -392,6 +404,29 @@ public class CreatureEvaluator implements Function<Card, Integer> {
         }
         // default value
         return 10;
+    }
+
+    /**
+     * The generic cantBlockBy(card, null) check cannot recognize abilities without a blocker restriction,
+     * because the rules helper treats a null blocker as no actual blocking matchup. For creature valuation,
+     * an attached static ability that forbids blocking by every blocker is still meaningful evasion.
+     */
+    private static boolean hasUnblockableAttachment(final Card creature) {
+        for (final Card attachment : creature.getAttachedCards()) {
+            for (final StaticAbility ability : attachment.getStaticAbilities()) {
+                if (!ability.checkConditions(StaticAbilityMode.CantBlockBy)
+                        || ability.hasParam("ValidBlocker")
+                        || ability.hasParam("ValidAttackerRelative")
+                        || ability.hasParam("ValidBlockerRelative")
+                        || ability.hasParam("ValidDefender")) {
+                    continue;
+                }
+                if (ability.matchesValidParam("ValidAttacker", creature)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     protected int addValue(int value, String text) {

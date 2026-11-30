@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.function.ToDoubleFunction;
 
@@ -26,7 +28,7 @@ final class IntrinsicAbilityValueAggregator {
                 probability(cases, value -> value.contribution().unsupportedCaseProbability()),
                 probability(cases, value -> value.contribution().unresolvedRandomProbability()),
                 cases.stream().flatMap(reference -> reference.value().contribution().unresolvedReasons().stream())
-                        .distinct().toList());
+                        .distinct().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         final SupportStatus firstTrigger = cases.get(0).value().triggerStatus();
         final SupportStatus triggerStatus = cases.stream().allMatch(reference ->
                 reference.value().triggerStatus() == firstTrigger) ? firstTrigger : SupportStatus.PARTIAL;

@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,6 +40,6 @@ final class IntrinsicAttackCountBinding {
         // New event scopes do not inherit this count; independent distributions are intentional.
         return Optional.of(entries.stream().filter(entry -> entry.value() > 0)
                 .map(entry -> new WeightedValue<>(new IntrinsicEventScalarBinding(scalar.expression(), entry.value()),
-                        entry.weight() / positive)).toList());
+                        entry.weight() / positive)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 }

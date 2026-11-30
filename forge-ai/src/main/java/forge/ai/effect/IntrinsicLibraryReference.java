@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -85,7 +87,7 @@ public final class IntrinsicLibraryReference {
         // TODO: Tutor card quality, depletion across repeated searches, actual deck composition,
         // shuffle/order effects and named/secondary-type predicates need richer library state.
         return java.util.Optional.of(new WeightedDistribution<>(probabilities.entrySet().stream()
-                .map(entry -> new WeightedValue<>(entry.getKey(), entry.getValue())).toList()));
+                .map(entry -> new WeightedValue<>(entry.getKey(), entry.getValue())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))));
     }
 
     public static IntrinsicLibraryReference defaults() {

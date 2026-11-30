@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -315,7 +317,7 @@ public final class CombatBlockSearch {
             // Dangerous attackers first for the beam; public ID is a stable final tie breaker.
             attackers = snapshot.attackersToDefenders().keySet().stream().sorted(Comparator
                     .<Integer>comparingInt(id -> snapshot.combatCreature(id).combatDamage()).reversed()
-                    .thenComparingInt(Integer::intValue)).toList();
+                    .thenComparingInt(Integer::intValue)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
             final boolean defendingObserver = snapshot.observingPlayerId() == snapshot.defendingPlayerId();
             ordering = (left, right) -> {
                 int comparison = CombatTransitionValueEvaluator.compare(left.score(), right.score());
@@ -368,7 +370,7 @@ public final class CombatBlockSearch {
             for (final int attacker : attackers) {
                 final List<Integer> required = fixedBlocks.getOrDefault(attacker, List.of());
                 final List<Integer> eligible = snapshot.legalBlockers().getOrDefault(attacker, Set.of()).stream()
-                        .filter(id -> !reservedBlockers.contains(id)).sorted().toList();
+                        .filter(id -> !reservedBlockers.contains(id)).sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
                 final List<List<Integer>> choices = new ArrayList<>();
                 final var creature = snapshot.combatCreature(attacker);
                 if (creature.permitsBlockerCount(required.size())) { choices.add(required); }
@@ -422,7 +424,7 @@ public final class CombatBlockSearch {
         private void generateGroups(final List<Integer> eligible, final int count, final int start,
                 final List<Integer> prefix, final List<List<Integer>> choices) {
             if (choices.size() >= 64) { groupsOmitted = true; return; }
-            if (prefix.size() == count) { choices.add(prefix.stream().sorted().toList()); return; }
+            if (prefix.size() == count) { choices.add(prefix.stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))); return; }
             // Do not count an impossible suffix as an omitted group when the 64th
             // (last legal small-domain) group has just filled the choice cap.
             for (int index = start; index <= eligible.size() - (count - prefix.size()); index++) {
@@ -488,7 +490,7 @@ public final class CombatBlockSearch {
         private List<List<Integer>> options(final int attacker, final Set<Integer> used) {
             final List<Integer> fixed = fixedBlocks.getOrDefault(attacker, List.of());
             return groups.get(attacker).stream().filter(group -> group.stream()
-                    .noneMatch(id -> used.contains(id) && !fixed.contains(id))).toList();
+                    .noneMatch(id -> used.contains(id) && !fixed.contains(id))).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         }
 
         private void beam(final Candidate unblocked) {
@@ -507,7 +509,7 @@ public final class CombatBlockSearch {
                         if (candidate != null) { expanded.add(candidate); }
                     }
                 }
-                frontier = expanded.stream().sorted(ordering).limit(beamWidth).toList();
+                frontier = expanded.stream().sorted(ordering).limit(beamWidth).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
             }
         }
 
@@ -720,7 +722,7 @@ public final class CombatBlockSearch {
         }
 
         private int compareAssignments(final CombatAssignment left, final CombatAssignment right) {
-            for (final int attacker : attackers.stream().sorted().toList()) {
+            for (final int attacker : attackers.stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                 final List<Integer> a = left.blockersByAttacker().getOrDefault(attacker, List.of());
                 final List<Integer> b = right.blockersByAttacker().getOrDefault(attacker, List.of());
                 for (int index = 0; index < Math.min(a.size(), b.size()); index++) {

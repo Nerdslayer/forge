@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -62,7 +64,7 @@ public final class CombatDamageOptimizer {
         final int before = budget.used();
         final List<Integer> orderable = chooseOrders && snapshot.legacyDamageOrder()
                 ? assignment.blockersByAttacker().keySet().stream()
-                        .filter(id -> assignment.blockersByAttacker().get(id).size() > 1).sorted().toList() : List.of();
+                        .filter(id -> assignment.blockersByAttacker().get(id).size() > 1).sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)) : List.of();
         final ArrayDeque<Work> pending = new ArrayDeque<>();
         pending.push(new Work(assignment, new CombatDamagePlan(Map.of(), Map.of()), 0));
         final Set<String> reasons = new LinkedHashSet<>();
@@ -144,7 +146,7 @@ public final class CombatDamageOptimizer {
             final List<List<Integer>> result, final CombatSearchBudget budget) {
         if (!budget.tryConsume()) { return false; }
         if (prefix.size() == group.size()) { result.add(List.copyOf(prefix)); return true; }
-        for (final int id : group.stream().sorted().toList()) {
+        for (final int id : group.stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
             if (prefix.contains(id)) { continue; }
             prefix.add(id);
             final boolean complete = orders(group, prefix, result, budget);

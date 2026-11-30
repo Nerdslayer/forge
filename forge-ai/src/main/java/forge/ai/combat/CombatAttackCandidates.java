@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +25,7 @@ final class CombatAttackCandidates {
     }
 
     static PublicCombatSnapshot assign(final PublicCombatSnapshot all, final Map<Integer, Integer> assignments) {
-        final PublicCombatSnapshot selected = select(all, assignments.keySet().stream().sorted().toList());
+        final PublicCombatSnapshot selected = select(all, assignments.keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         return new PublicCombatSnapshot(selected.observingPlayerId(), selected.attackingPlayerId(), selected.defendingPlayerId(),
                 selected.creatures(), selected.players(), assignments, selected.legalBlockers(), selected.unavailableReasons(),
                 selected.unsupportedReasons(), selected.legacyDamageOrder(), selected.resources(), selected.triggers(),

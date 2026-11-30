@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -246,7 +248,7 @@ public final class SpellAbilityOutcomePlanner {
         result.getMapParams().keySet().stream()
                 .filter(param -> param.startsWith("Condition") || "Optional".equals(param)
                         || "OptionalDecider".equals(param))
-                .toList().forEach(result::removeParam);
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)).forEach(result::removeParam);
         return result;
     }
 
@@ -494,7 +496,7 @@ public final class SpellAbilityOutcomePlanner {
                 }
                 copy.getMapParams().keySet().stream()
                         .filter(param -> param.startsWith("Condition"))
-                        .toList().forEach(copy::removeParam);
+                        .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)).forEach(copy::removeParam);
             }
             copy.removeParam("Optional");
             copy.removeParam("OptionalDecider");

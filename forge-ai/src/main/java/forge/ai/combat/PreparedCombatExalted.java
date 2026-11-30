@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import forge.game.card.Card;
 import forge.game.keyword.Keyword;
 import forge.game.staticability.StaticAbilityMode;
@@ -101,7 +103,7 @@ public record PreparedCombatExalted(List<Source> sources, Map<Integer, DamageBas
     PreparedCombatExalted nextTurn(final Set<Integer> gone) {
         if (sources.isEmpty()) { return empty(); }
         final List<Source> survivors = sources.stream().filter(source -> !gone.contains(source.holder())
-                && (source.grantor() == null || !gone.contains(source.grantor()))).toList();
+                && (source.grantor() == null || !gone.contains(source.grantor()))).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         if (survivors.isEmpty()) { return empty(); }
         final Map<Integer, DamageBasis> remainingDamageBases = new LinkedHashMap<>();
         damageBases.forEach((id, basis) -> {

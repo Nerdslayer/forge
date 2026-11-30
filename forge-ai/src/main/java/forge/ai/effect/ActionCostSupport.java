@@ -8,6 +8,8 @@
  */
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -272,7 +274,7 @@ final class ActionCostSupport {
         }
         final List<ActionResourceRequirement.ResourceCandidate> resources = candidates.stream()
                 .map(card -> new ActionResourceRequirement.ResourceCandidate(card, 1))
-                .toList();
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         requirements.add(new ActionResourceRequirement(kind, resources, amount, sameObject, false,
                 description));
         return true;
@@ -311,7 +313,7 @@ final class ActionCostSupport {
                 .map(card -> new ActionResourceRequirement.ResourceCandidate(card,
                         card.getNumAllCounters()))
                 .filter(candidate -> candidate.capacity() >= amount)
-                .toList();
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         if (resources.isEmpty()) {
             return false;
         }
@@ -330,7 +332,7 @@ final class ActionCostSupport {
                 .map(card -> new ActionResourceRequirement.ResourceCandidate(card,
                         counterCapacity(card, counter)))
                 .filter(candidate -> candidate.capacity() >= amount)
-                .toList();
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         if (resources.isEmpty()) {
             return false;
         }

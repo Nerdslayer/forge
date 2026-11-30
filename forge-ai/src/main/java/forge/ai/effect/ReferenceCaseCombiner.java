@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -16,7 +18,7 @@ public final class ReferenceCaseCombiner {
     public static List<ReferenceCase> combine(final Collection<ReferenceDimension> dimensions) {
         final List<ReferenceDimension> ordered = dimensions.stream()
                 .sorted(Comparator.comparing(ReferenceDimension::name))
-                .toList();
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final Set<String> names = new HashSet<>();
         for (final ReferenceDimension dimension : ordered) {
             if (!names.add(dimension.name())) {

@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -29,12 +31,12 @@ final class CombatDefenseSeedBuilder {
             }
             baseline.put(entry.getKey(), List.copyOf(entry.getValue()));
         }
-        for (final int id : fixed.keySet().stream().sorted().toList()) {
+        for (final int id : fixed.keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
             final var attacker = snapshot.creatures().get(id);
             final var group = new ArrayList<>(baseline.get(id));
             if (attacker.permitsBlockerCount(group.size())) { continue; }
             if (attacker.minimumBlockers() > Math.min(8, attacker.maximumBlockers())) { return null; }
-            for (final int blocker : snapshot.legalBlockers().getOrDefault(id, Set.of()).stream().sorted().toList()) {
+            for (final int blocker : snapshot.legalBlockers().getOrDefault(id, Set.of()).stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                 if (!budget.tryConsume()) { return null; }
                 if (group.size() >= attacker.minimumBlockers()) { break; }
                 if (used.add(blocker)) { group.add(blocker); }
@@ -85,7 +87,7 @@ final class CombatDefenseSeedBuilder {
                     ? Comparator.<Integer>comparingInt(id -> snapshot.legalBlockers().getOrDefault(id, Set.of()).size()).thenComparing(damageOrder)
                     : damageOrder;
             boolean complete = true;
-            for (final int id : snapshot.attackersToDefenders().keySet().stream().sorted(order).toList()) {
+            for (final int id : snapshot.attackersToDefenders().keySet().stream().sorted(order).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                 if (!budget.tryConsume()) { complete = false; break; }
                 if (damage(snapshot.creatures().get(id)) == 0 || !blocks.getOrDefault(id, List.of()).isEmpty()) { continue; }
                 if (!assign(snapshot, id, blocks, assigned, blockerOrder, budget, false)) {
@@ -94,13 +96,13 @@ final class CombatDefenseSeedBuilder {
             }
             // Reinforce trample only after covering the whole attack, not before other attackers get a blocker.
             if (complete) {
-                for (final int id : snapshot.attackersToDefenders().keySet().stream().sorted(damageOrder).toList()) {
+                for (final int id : snapshot.attackersToDefenders().keySet().stream().sorted(damageOrder).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                     final var attacker = snapshot.creatures().get(id);
                     if (!attacker.trample() || blocks.getOrDefault(id, List.of()).isEmpty()) { continue; }
                     final var group = new ArrayList<>(blocks.get(id));
                     long toughness = group.stream().mapToLong(b -> attacker.deathtouch() ? 1
                             : Math.max(0, snapshot.creatures().get(b).toughness() - snapshot.creatures().get(b).markedDamage())).sum();
-                    for (final int blocker : snapshot.legalBlockers().getOrDefault(id, Set.of()).stream().sorted(blockerOrder).toList()) {
+                    for (final int blocker : snapshot.legalBlockers().getOrDefault(id, Set.of()).stream().sorted(blockerOrder).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                         if (!budget.tryConsume()) { complete = false; break; }
                         if (toughness >= damage(attacker) || group.size() >= Math.min(3, attacker.maximumBlockers())) { break; }
                         if (assigned.add(blocker)) {
@@ -128,12 +130,12 @@ final class CombatDefenseSeedBuilder {
         final var attacker = snapshot.creatures().get(uncovered);
         if (attacker.trample() || !attacker.permitsBlockerCount(1)) { return; }
         // One deterministic augmenting step. The donor remains blocked; fixed declarations never move.
-        for (final int donor : blocks.keySet().stream().sorted().toList()) {
+        for (final int donor : blocks.keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
             if (!budget.tryConsume()) { return; }
             if (fixed.containsKey(donor) || blocks.get(donor).size() != 1 || snapshot.creatures().get(donor).trample()) { continue; }
             final int blocker = blocks.get(donor).get(0);
             if (!snapshot.legalBlockers().getOrDefault(uncovered, Set.of()).contains(blocker)) { continue; }
-            for (final int replacement : snapshot.legalBlockers().getOrDefault(donor, Set.of()).stream().sorted(order).toList()) {
+            for (final int replacement : snapshot.legalBlockers().getOrDefault(donor, Set.of()).stream().sorted(order).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                 if (!budget.tryConsume()) { return; }
                 if (used.add(replacement)) {
                     blocks.put(donor, List.of(replacement));
@@ -154,7 +156,7 @@ final class CombatDefenseSeedBuilder {
         // Pair coverage was charged above. Do not charge repeated scans over already assigned blockers
         // again for every attacker: the initial floor slice must still cover broad ordinary attacks.
         for (final int blocker : snapshot.legalBlockers().getOrDefault(id, Set.of()).stream()
-                .filter(candidate -> !used.contains(candidate)).sorted(order).toList()) {
+                .filter(candidate -> !used.contains(candidate)).sorted(order).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
             if (!budget.tryConsume()) { return false; }
             if (group.size() >= minimum) { break; }
             group.add(blocker);

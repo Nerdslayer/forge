@@ -15,6 +15,7 @@ import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -139,12 +140,14 @@ public class MandatoryLoopVerifierTest extends AITest {
     }
 
     @Test
-    public void frozenAndResolvingStacksAreNotSettledProofBoundaries() {
+    public void frozenAndResolvingStacksAreNotSettledProofBoundaries() throws ReflectiveOperationException {
         Game game = lossLoop(20);
         game.getStack().freezeStack(null);
         Assert.assertFalse(verified(game));
         game.getStack().unfreezeStack();
-        game.getStack().setResolving(true);
+        Field resolving = game.getStack().getClass().getDeclaredField("curResolving");
+        resolving.setAccessible(true);
+        resolving.set(game.getStack(), game.getStack().peekAbility());
         Assert.assertFalse(verified(game));
     }
 

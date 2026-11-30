@@ -68,10 +68,11 @@ public final class ForgeMatrixWriter {
                 forgeGuiDir.resolve("res/blockdata").toString(),
                 forgeGuiDir.resolve("res/setlookup").toString(),
                 "",
+                "en-US",
                 true,
                 false,
                 false,
-                false,
+                null,
                 null);
 
         HashMap<String, List<Map.Entry<PaperCard, Integer>>> matrix = new HashMap<>();

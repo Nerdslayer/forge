@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,7 +34,7 @@ final class IntrinsicOutcomeQuantityBinder {
             final Map<String, String> variables, final IntrinsicReferenceModel model, final PermanentProfile source,
             final Map<String, Integer> existingQuantities) {
         return bindCases(outcome, variables, model, source, existingQuantities).stream()
-                .map(reference -> new WeightedValue<>(reference.value().outcome(), reference.weight())).toList();
+                .map(reference -> new WeightedValue<>(reference.value().outcome(), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     static List<WeightedValue<BoundCase>> bindCases(final AbilityOutcomeDescription outcome,
@@ -69,7 +71,7 @@ final class IntrinsicOutcomeQuantityBinder {
             cases = expanded;
         }
         return cases.stream().map(reference -> new WeightedValue<>(new BoundCase(rewrite(prepared, bindings,
-                reference.value(), 0), reference.value()), reference.weight())).toList();
+                reference.value(), 0), reference.value()), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     private static boolean mayChangeSourceLoyalty(final AbilityOutcomeDescription node) {
@@ -95,7 +97,7 @@ final class IntrinsicOutcomeQuantityBinder {
         // TODO: Arithmetic over mutable characteristics and mutable right-hand comparators
         // require an explicit projected expression evaluator, not pre-sequence scalar binding.
         return new AbilityOutcomeDescription(node.path(), node.api(), parameters,
-                node.choices().stream().map(choice -> canonicalSourceConditions(choice, variables, depth + 1)).toList(),
+                node.choices().stream().map(choice -> canonicalSourceConditions(choice, variables, depth + 1)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
                 canonicalSourceConditions(node.next(), variables, depth + 1), node.issue());
     }
 
@@ -143,7 +145,7 @@ final class IntrinsicOutcomeQuantityBinder {
             }
         }
         return new AbilityOutcomeDescription(node.path(), node.api(), parameters,
-                node.choices().stream().map(choice -> rewrite(choice, bindings, values, depth + 1)).toList(),
+                node.choices().stream().map(choice -> rewrite(choice, bindings, values, depth + 1)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
                 rewrite(node.next(), bindings, values, depth + 1), node.issue());
     }
 

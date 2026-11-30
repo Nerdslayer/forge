@@ -16,7 +16,7 @@ import java.util.Set;
  * contains the information for the point of interests like towns and dungeons
  */
 public class PointOfInterestData implements Serializable {
-    private static final long serialVersionUID = -986253670258331930L;
+    private static final long serialVersionUID = -4412972164663781996L;
     public String name;
     public String type;
     public int count;
@@ -33,6 +33,7 @@ public class PointOfInterestData implements Serializable {
     public String[] questTags = new String[0];
     public DialogData.ActionData.QuestFlag[] questFlagsToActivate = new DialogData.ActionData.QuestFlag[0];
     public String displayName;
+    public boolean ignoreExcludedSets = false;
 
 
 
@@ -83,6 +84,7 @@ public class PointOfInterestData implements Serializable {
         active=other.active;
         questTags = other.questTags.clone();
         displayName= other.displayName;
+        ignoreExcludedSets = other.ignoreExcludedSets;
         questFlagsToActivate = other.questFlagsToActivate;
     }
 

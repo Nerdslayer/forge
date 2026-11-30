@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,7 +72,7 @@ public record PreparedCombatValuation(Map<Integer, PermanentValue> permanents,
         final Map<CombatAbilityKey, OpportunityValue> kept = new LinkedHashMap<>(opportunities);
         kept.keySet().removeIf(key -> lost.contains(key.sourceId()));
         return new PreparedCombatValuation(remaining, relationships.stream().filter(edge ->
-                !lost.contains(edge.key().producerId()) && !lost.contains(edge.key().consumerId())).toList(), completeness, reasons, kept);
+                !lost.contains(edge.key().producerId()) && !lost.contains(edge.key().consumerId())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), completeness, reasons, kept);
     }
 
     /** Decision-local residual preservation only; concrete combat effects still resolve normally. */
@@ -99,7 +101,7 @@ public record PreparedCombatValuation(Map<Integer, PermanentValue> permanents,
         final Map<CombatAbilityKey, OpportunityValue> remaining = new LinkedHashMap<>(opportunities);
         remaining.keySet().removeIf(key -> expiring.contains(key.sourceId()));
         return new PreparedCombatValuation(adjusted, relationships.stream().filter(edge ->
-                !expiring.contains(edge.key().producerId()) && !expiring.contains(edge.key().consumerId())).toList(),
+                !expiring.contains(edge.key().producerId()) && !expiring.contains(edge.key().consumerId())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
                 completeness, reasons, remaining);
     }
 

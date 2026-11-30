@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -125,7 +127,7 @@ public final class OutcomePlanner<S> {
         }
         // There is no single resulting state. Each branch includes its own continuation.
         final List<OutcomePlan.Decision> decisions = List.of(new OutcomePlan.Decision(DecisionKind.RANDOM,
-                random.id(), random.options().stream().map(Outcome.Weighted::weight).toList()));
+                random.id(), random.options().stream().map(Outcome.Weighted::weight).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))));
         if (unresolved.isEmpty()) {
             return new OutcomePlan<>(total, state, decisions, branches, true, "",
                     Completeness.COMPLETE, 0, List.of());

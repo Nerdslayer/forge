@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -28,7 +30,7 @@ final class GreedyAttackCandidates {
         final Function<List<Integer>, T> evaluate = group -> cache.computeIfAbsent(group, evaluator);
         final List<Integer> combined = new ArrayList<>(fixed);
         combined.addAll(optional);
-        final List<Integer> all = combined.stream().distinct().sorted().toList();
+        final List<Integer> all = combined.stream().distinct().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final T baseline = evaluate.apply(fixed);
         // An unavailable future baseline must not hide a separately certified win this turn.
         if (baseline == null) { return new Selection<>(Optional.ofNullable(evaluate.apply(all)), Optional.empty(), false, cache.size()); }
@@ -52,7 +54,7 @@ final class GreedyAttackCandidates {
         final List<Integer> ranked = optional.stream().sorted((left, right) -> {
             final int comparison = ordering.compare(singles.get(right), singles.get(left));
             return comparison != 0 ? comparison : Integer.compare(left, right);
-        }).toList();
+        }).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         List<Integer> chosen = fixed;
         T current = baseline;
         for (final int id : ranked) {
@@ -74,6 +76,6 @@ final class GreedyAttackCandidates {
     private static List<Integer> add(final List<Integer> existing, final int id) {
         final List<Integer> group = new ArrayList<>(existing);
         group.add(id);
-        return group.stream().distinct().sorted().toList();
+        return group.stream().distinct().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 }

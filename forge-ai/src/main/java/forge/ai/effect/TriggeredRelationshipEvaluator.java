@@ -27,7 +27,7 @@ final class TriggeredRelationshipEvaluator {
                 final SpellAbility outcome = consequence.outcome().copy(consequence.source(), false);
                 outcome.setActivatingPlayer(consequence.source().getController());
                 outcome.resetTargets();
-                consequence.trigger().setTriggeringObjects(outcome, match.event().triggerParameters());
+                outcome.setTriggeringObjects(consequence.trigger().buildTriggeringObjects(match.event().triggerParameters()));
                 final int outcomeValue;
                 if (evaluator == PlannedOutcomeEvaluator.INSTANCE) {
                     final OutcomePlan<OutcomeState> plan = SpellAbilityOutcomePlanner.evaluate(

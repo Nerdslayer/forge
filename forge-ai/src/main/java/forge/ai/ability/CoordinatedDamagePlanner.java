@@ -1,5 +1,7 @@
 package forge.ai.ability;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -111,7 +113,7 @@ public final class CoordinatedDamagePlanner {
             Logger.info("[AI Effect Analysis] Coordinated tap damage: source={}, target={}, "
                     + "activations={}, predictedDamage={}, continuing={}", current.getHostCard(),
                     selected, group.pings().stream().map(p -> p.ability().getHostCard().getName()
-                            + "#" + p.ability().getHostCard().getId()).toList(), group.damage(), continuing);
+                            + "#" + p.ability().getHostCard().getId()).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), group.damage(), continuing);
         }
         return true;
     }

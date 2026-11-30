@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -122,7 +124,7 @@ final class IntrinsicLoyaltyOpportunityPlanner {
             }
             // Unknown choices are alternatives, not equal-probability random branches. Retain
             // a supported policy subtotal without claiming it is the best complete policy.
-            final Plan result = new Plan(winner.value(), winner.contributions(), unresolved.stream().distinct().toList());
+            final Plan result = new Plan(winner.value(), winner.contributions(), unresolved.stream().distinct().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
             memo.put(key, result);
             return result;
         }

@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.Set;
 
@@ -20,7 +22,7 @@ final class IntrinsicLibrarySearchOutcome {
                         return new Outcome.Transition<>((double) evaluator.evaluateCardDraw(hand, entry.value(), controller),
                                 state.withHands(controller, EffectMath.add(hand, entry.value())).clearTarget(),
                                 "Library search: " + entry.value());
-                    }), entry.weight())).toList());
+                    }), entry.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         }
     }
 

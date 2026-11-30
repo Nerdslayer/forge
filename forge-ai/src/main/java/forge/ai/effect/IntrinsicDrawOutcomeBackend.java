@@ -1,6 +1,7 @@
 package forge.ai.effect;
 
 import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -631,7 +632,7 @@ public final class IntrinsicDrawOutcomeBackend
                     final int hand = controller ? state.controllerHand() : state.opponentHand();
                     return new Outcome.Transition<>((double) evaluator.evaluateCardDraw(hand, entry.value(), controller),
                             state.withHands(controller, EffectMath.add(hand, entry.value())).clearTarget(), "Dig: " + entry.value());
-                }), entry.weight())).toList());
+                }), entry.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 
     private static boolean acceptsFiltering(final AbilityOutcomeDescription node) {
@@ -730,7 +731,7 @@ public final class IntrinsicDrawOutcomeBackend
 
     private Outcome<State> life(final AbilityOutcomeDescription node) {
         final List<TargetRef> fixed = fixedPlayerRecipients(node);
-        if (fixed != null) { return new Outcome.Sequence<>(fixed.stream().map(target -> lifeAtomic(node, target)).toList()); }
+        if (fixed != null) { return new Outcome.Sequence<>(fixed.stream().map(target -> lifeAtomic(node, target)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))); }
         final PlayerTarget target = playerTarget(node);
         if (target == null) {
             return unresolved(node, "Unsupported intrinsic life recipient");
@@ -770,7 +771,7 @@ public final class IntrinsicDrawOutcomeBackend
 
     private Outcome<State> discard(final AbilityOutcomeDescription node) {
         final List<TargetRef> fixed = fixedPlayerRecipients(node);
-        if (fixed != null) { return new Outcome.Sequence<>(fixed.stream().map(target -> discardAtomic(node, target)).toList()); }
+        if (fixed != null) { return new Outcome.Sequence<>(fixed.stream().map(target -> discardAtomic(node, target)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))); }
         final PlayerTarget target = playerTarget(node);
         if (target == null) {
             return unresolved(node, "Unsupported intrinsic discard recipient");
@@ -798,7 +799,7 @@ public final class IntrinsicDrawOutcomeBackend
             if (hand > 32) { return unresolved(node, "Restricted discard hand distribution limit"); }
             return new Outcome.Random<>(node.path() + ":eligible-discard-cards",
                     IntrinsicLibraryReference.selectedCounts(hand, hand, eligible).entries().stream().map(entry ->
-                            new Outcome.Weighted<State>(discardAtomic(node, target, entry.value()), entry.weight())).toList());
+                            new Outcome.Weighted<State>(discardAtomic(node, target, entry.value()), entry.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         });
     }
 
@@ -1167,7 +1168,7 @@ public final class IntrinsicDrawOutcomeBackend
             final List<TargetRef> fixed = fixedPlayerRecipients(node);
             if (fixed != null) {
                 return new Outcome.Sequence<>(fixed.stream().map(player ->
-                        playerCreatureSacrifice(node, player == TargetRef.CONTROLLER_PLAYER, integer(node, "Amount", 1))).toList());
+                        playerCreatureSacrifice(node, player == TargetRef.CONTROLLER_PLAYER, integer(node, "Amount", 1))).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
             }
             final PlayerTarget player = playerTarget(node);
             if (player.fixed() != null) {
@@ -1537,7 +1538,7 @@ public final class IntrinsicDrawOutcomeBackend
             return null;
         }
         final List<String> scripts = List.of(rawScripts.split(",")).stream()
-                .map(String::trim).toList();
+                .map(String::trim).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         if (scripts.isEmpty() || scripts.stream().anyMatch(String::isBlank)) {
             return null;
         }
@@ -1954,7 +1955,7 @@ public final class IntrinsicDrawOutcomeBackend
         }
         if (counterChoice(node)) {
             final List<Outcome<State>> options = counterTypes(node).stream()
-                    .map(type -> counter(withCounterType(node, type))).toList();
+                    .map(type -> counter(withCounterType(node, type))).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
             return new Outcome.Choice<>(node.path() + ":counter", options, 1, 1, false,
                     maximize(node, false));
         }
@@ -2771,7 +2772,7 @@ public final class IntrinsicDrawOutcomeBackend
 
     private static List<String> counterTypes(final AbilityOutcomeDescription node) {
         return List.of(node.parameters().getOrDefault("CounterType", "").split(",")).stream()
-                .map(String::trim).filter(type -> !type.isEmpty()).toList();
+                .map(String::trim).filter(type -> !type.isEmpty()).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     private static AbilityOutcomeDescription withCounterType(final AbilityOutcomeDescription node,
@@ -2800,7 +2801,7 @@ public final class IntrinsicDrawOutcomeBackend
             if (spec.amount() > 0) {
                 final var resourceValues = spec.scripts().stream().map(resolver::resolveToken)
                         .flatMap(Optional::stream).map(IntrinsicTokenResolver.Definition::resourceValue)
-                        .filter(java.util.Objects::nonNull).toList();
+                        .filter(java.util.Objects::nonNull).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
                 if (resourceValues.stream().anyMatch(IntrinsicTokenResolver.ResourceValue::usesHandSize)) {
                     dimensions.add(spec.recipientIsController() ? CONTROLLER_HAND : OPPONENT_HAND);
                 }
@@ -2837,7 +2838,7 @@ public final class IntrinsicDrawOutcomeBackend
         } else if ("PutCounter".equals(node.api())) {
             final List<AbilityOutcomeDescription> counterNodes = acceptsCounter(node)
                     ? List.of(node) : acceptsCounterChoice(node) ? counterTypes(node).stream()
-                            .map(type -> withCounterType(node, type)).toList() : List.of();
+                            .map(type -> withCounterType(node, type)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)) : List.of();
             addCounterDimensions(counterNodes, dimensions);
         } else if ("RemoveCounter".equals(node.api()) && acceptsRemoveCounter(node)) {
             addCounterDimensions(List.of(node), dimensions);

@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -74,7 +76,7 @@ public final class CombatStaticProjectionPreparation {
 
     public static Optional<PreparedCombatStaticWorlds> prepare(final Player observer, final BooleanSupplier checkpoint) {
         if (observer == null || checkpoint == null) { throw new IllegalArgumentException("Observer and checkpoint required"); }
-        return prepare(observer, checkpoint, observer.getGame().getCardsIn(ZoneType.Battlefield).stream().toList());
+        return prepare(observer, checkpoint, observer.getGame().getCardsIn(ZoneType.Battlefield).stream().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 
     public static Optional<PreparedCombatStaticWorlds> prepare(final Player observer, final BooleanSupplier checkpoint,
@@ -137,7 +139,7 @@ public final class CombatStaticProjectionPreparation {
         if (byProvider.size() > MAX_PROVIDERS) {
             return Optional.of(PreparedCombatStaticWorlds.unsupported("Combined static source-loss preparation exceeds four providers"));
         }
-        final List<Integer> providers = byProvider.keySet().stream().sorted().toList();
+        final List<Integer> providers = byProvider.keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final Map<Integer, Integer> originalValues = new LinkedHashMap<>();
         for (final Card creature : creatures) {
             if (!checkpoint.getAsBoolean()) { return Optional.empty(); }

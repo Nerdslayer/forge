@@ -2,6 +2,7 @@ package forge.adventure.character;
 
 import com.badlogic.gdx.utils.Array;
 import forge.Forge;
+import forge.adventure.data.RewardData;
 import forge.adventure.data.ShopData;
 import forge.adventure.pointofintrest.PointOfInterestChanges;
 import forge.adventure.scene.RewardScene;
@@ -11,6 +12,8 @@ import forge.adventure.world.WorldSave;
 
 import java.time.LocalDate;
 import java.util.Random;
+import java.util.HashSet;
+import java.util.Set;
 
 
 /**
@@ -19,17 +22,24 @@ import java.util.Random;
 public class ShopActor extends MapActor {
     private final MapStage stage;
     private ShopData shopData;
-    Array<Reward> rewardData;
+    //Changes of the map this shop was loaded for. Used to look up the shop seed when the stock is generated.
+    private final PointOfInterestChanges loadChanges;
+    //Generated lazily the first time the shop is opened (or restocked), so that loading a town doesn't have to
+    //generate the cards of every shop in it.
+    private Array<Reward> rewardData;
+    // exclusions quietly thin a themed shop, so the player is told once per shop each session
+    private static final Set<String> warnedShops = new HashSet<>();
+    private boolean namedCardsChanged;
     private final String pointOfInterestChangesKey;
     private final String locationName;
     private Long dailyStockSeedOffset;
 
-    public ShopActor(MapStage stage, int id, Array<Reward> rewardData, ShopData data,
+    public ShopActor(MapStage stage, int id, ShopData data, PointOfInterestChanges loadChanges,
                      String pointOfInterestChangesKey, String locationName) {
         super(id);
         this.stage = stage;
         this.shopData = data;
-        this.rewardData = rewardData;
+        this.loadChanges = loadChanges;
         this.pointOfInterestChangesKey = pointOfInterestChangesKey;
         this.locationName = locationName;
     }
@@ -47,12 +57,21 @@ public class ShopActor extends MapActor {
 
     @Override
     public void onPlayerCollide() {
-        if (dailyStockSeedOffset != null) {
-            refreshDailyStock();
-        }
         stage.getPlayerSprite().stop();
-        RewardScene.instance().loadRewards(rewardData, RewardScene.Type.Shop, this);
-        Forge.switchScene(RewardScene.instance());
+        RewardScene scene = RewardScene.instance();
+        scene.loadRewards(getRewardData(), RewardScene.Type.Shop, this);
+        if (Forge.switchScene(scene))
+            warnOfExcludedCards(scene);
+    }
+
+    /** Tells the player once a session per shop when their exclusions changed or left out some of its stock. */
+    public void warnOfExcludedCards(RewardScene scene) {
+        if (warnedShops.contains(shopData.name) || !namedCardsChanged && !shopData.losesExcludedCards())
+            return;
+        warnedShops.add(shopData.name);
+        scene.showDialog(scene.createGenericDialog(Forge.getLocalizer().getMessage("lblExcludedSets"),
+                Forge.getLocalizer().getMessage("lblShopHasExcludedCards"), Forge.getLocalizer().getMessage("lblOK"),
+                null, scene::removeDialog, null, false, "", true));
     }
 
 
@@ -81,33 +100,44 @@ public class ShopActor extends MapActor {
         return shopData;
     }
 
+    // called right after the stock is generated, which records whether exclusions changed a named card in it
     public void setRewardData(Array<Reward> data) {
         rewardData = data;
+        namedCardsChanged = RewardData.takeRewardChangedByExclusions();
     }
 
+    /**
+     * Returns the stock of this shop, generating it from the shop seed on first use.
+     * Same seed and same generation as before, only the moment it happens has moved from town load to shop entry.
+     */
     public Array<Reward> getRewardData() {
+        if (dailyStockSeedOffset != null) {
+            refreshDailyStock();
+        }
+        if (rewardData == null) {
+            generateStock(loadChanges.getShopSeed(objectId));
+        }
         return rewardData;
     }
 
     public void generateStock(long seed) {
         WorldSave.getCurrentSave().getWorld().getRandom().setSeed(seed);
-        rewardData.clear();
+        Array<Reward> generated = new Array<>();
         for (var reward : shopData.rewards) {
-            rewardData.addAll(reward.generate(false, false));
+            generated.addAll(reward.generate(false, false));
         }
+        setRewardData(generated);
     }
 
     public void setDailyStockSeedOffset(long seedOffset) {
         dailyStockSeedOffset = seedOffset;
-        refreshDailyStock();
     }
 
     private void refreshDailyStock() {
         long day = LocalDate.now().toEpochDay();
         long seed = new Random(dailyStockSeedOffset ^ objectId ^ (day << 32)).nextLong();
-        PointOfInterestChanges changes = stage.getChanges();
-        if (rewardData.isEmpty() || seed != changes.getShopSeed(objectId)) {
-            changes.setRotatingShopSeed(objectId, seed);
+        if (rewardData == null || seed != loadChanges.getShopSeed(objectId)) {
+            loadChanges.setRotatingShopSeed(objectId, seed);
             generateStock(seed);
         }
     }

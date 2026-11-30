@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,7 +45,7 @@ record IntrinsicReceivedDamageBinding(int amount) {
         final double positive = entries.stream().filter(entry -> entry.value() > 0).mapToDouble(WeightedValue::weight).sum();
         if (positive == 0) { return Optional.of(List.of()); }
         return Optional.of(entries.stream().filter(entry -> entry.value() > 0)
-                .map(entry -> new WeightedValue<>(new IntrinsicReceivedDamageBinding(entry.value()), entry.weight() / positive)).toList());
+                .map(entry -> new WeightedValue<>(new IntrinsicReceivedDamageBinding(entry.value()), entry.weight() / positive)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 
     Map<String, String> bindVariables(final Map<String, String> variables) {

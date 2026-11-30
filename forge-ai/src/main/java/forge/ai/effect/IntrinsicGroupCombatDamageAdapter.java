@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.Map;
 import java.util.List;
 import java.util.Optional;
@@ -86,7 +88,7 @@ final class IntrinsicGroupCombatDamageAdapter {
         // samples, never twice the damage in a single event. Collapse identical amounts so the
         // full keyword/profile Cartesian product does not multiply outcome work unnecessarily.
         return Optional.of(amounts.entrySet().stream().map(entry ->
-                new WeightedValue<>(new IntrinsicDamageAmountBinding(entry.getKey()), entry.getValue())).toList());
+                new WeightedValue<>(new IntrinsicDamageAmountBinding(entry.getKey()), entry.getValue())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 
     private static List<WeightedValue<PermanentProfile>> donors(final Map<String, String> parameters,

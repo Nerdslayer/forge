@@ -121,6 +121,8 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     private boolean mayLookAtAllCards = false;
 
     private IGuiGame gui;
+    // the hidden GUI recording a replay of this player's game, which keeps their reveals as their own GUI does
+    private IGuiGame replayGui;
 
     private final YieldController yieldController = new YieldController(this);
 
@@ -140,6 +142,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     public PlayerControllerHuman(final Player p, final LobbyPlayer lp, final PlayerControllerHuman owner) {
         super(owner.getGame(), p, lp);
         gui = owner.gui;
+        replayGui = owner.replayGui;
         inputProxy = owner.inputProxy;
         inputQueue = owner.getInputQueue();
     }
@@ -149,6 +152,9 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     }
     public final void setGui(final IGuiGame gui) {
         this.gui = gui;
+    }
+    public final void setReplayGui(final IGuiGame replayGui) {
+        this.replayGui = replayGui;
     }
 
     public YieldController getYieldController() {
@@ -750,21 +756,77 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     @Override
     public boolean confirmAction(final SpellAbility sa, final PlayerActionConfirmMode mode, final String message,
                                  List<String> options, Card cardToShow, Map<String, Object> params) {
-        // Another card should be displayed in the prompt on mouse over rather than the SA source
+        // The card of the one-card prompt has always been shown to the player, so it stays visible while asking
         if (cardToShow != null) {
             tempShowCard(cardToShow);
-            boolean result = options.isEmpty() ? InputConfirm.confirm(this, cardToShow.getView(), sa, message)
-                    : InputConfirm.confirm(this, cardToShow.getView(), message, true, options);
-            endTempShowCards();
-            recordConfirm(cardToShow.getView(), result);
-            return result;
         }
+        try {
+            // Affected cards come first: they are shown next to the host, even if there is just one and even if the
+            // effect also supplies cardToShow (the one-card prompt cannot show the host as well)
+            final Card host = sa == null ? null : sa.getHostCard();
+            final List<Card> affected = host == null ? Collections.emptyList()
+                    : PlayerController.distinctAffectedCards(host, getAffectedCards(params));
+            final boolean result;
+            if (!affected.isEmpty()) {
+                result = confirmWithAffectedCards(sa, message, options, affected, params.containsKey(AFFECTED_CARDS_SEEN));
+            } else if (cardToShow != null) {
+                // Another card should be displayed in the prompt on mouse over rather than the SA source
+                result = options.isEmpty() ? InputConfirm.confirm(this, cardToShow.getView(), sa, message)
+                        : InputConfirm.confirm(this, cardToShow.getView(), message, true, options);
+            } else {
+                // The general case: only the source of the SA is known
+                result = options.isEmpty() ? InputConfirm.confirm(this, sa, message) :
+                        InputConfirm.confirm(this, sa.getHostCard().getView(), sa, message, true, options);
+            }
+            // macros remember the card of the one-card prompt, or else the source
+            if (cardToShow != null) {
+                recordConfirm(cardToShow.getView(), result);
+            } else {
+                recordConfirm(sa, result);
+            }
+            return result;
+        } finally {
+            if (cardToShow != null) {
+                endTempShowCards();
+            }
+        }
+    }
 
-        // The general case: display the source of the SA in the prompt on mouse over
-        final boolean result = options.isEmpty() ? InputConfirm.confirm(this, sa, message) :
-                InputConfirm.confirm(this, sa.getHostCard().getView(), sa, message, true, options);
-        recordConfirm(sa, result);
-        return result;
+    private static List<?> getAffectedCards(final Map<String, Object> params) {
+        if (params == null || !(params.get(AFFECTED_CARDS) instanceof List<?> list)) {
+            return Collections.emptyList();
+        }
+        return list;
+    }
+
+    /**
+     * @param affected distinct cards other than the host, see {@link PlayerController#distinctAffectedCards}
+     */
+    private boolean confirmWithAffectedCards(final SpellAbility sa, final String message, final List<String> options,
+                                             final List<Card> affected, final boolean alreadySeen) {
+        if (alreadySeen) {
+            tempShowCards(affected);
+        }
+        try {
+            // All or nothing: a partial grid would misstate what is affected, and hidden cards must stay hidden
+            final boolean allVisible = affected.stream().allMatch(c -> c.getView().canBeShownTo(player.getView()));
+            // a TrackableCollection, so a network client attaches its tracker to the entries
+            final List<CardView> views = allVisible ? CardView.getCollection(affected) : Collections.emptyList();
+
+            String question = message;
+            if (views.size() > MAX_NAMED_AFFECTED_CARDS) {
+                // the grid shows the cards, so a long list of names would only push the question off the prompt
+                question = question.replace(Lang.joinHomogenous(affected),
+                        localizer.getMessage("lblNAffectedCards", String.valueOf(views.size())));
+            }
+
+            return InputConfirm.confirm(this, sa, question, true,
+                    options.isEmpty() ? InputConfirm.defaultOptions : options, views);
+        } finally {
+            if (alreadySeen) {
+                endTempShowCards();
+            }
+        }
     }
 
     @Override
@@ -781,6 +843,8 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         recordConfirm(CardView.get(hostCard), result);
         return result;
     }
+
+    private static final int MAX_NAMED_AFFECTED_CARDS = 3;
 
     private void recordConfirm(final SpellAbility sa, final boolean result) {
         recordConfirm(sa == null ? null : sa.getCardView(), result);
@@ -957,48 +1021,58 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         } else {
             tempShowCards(cards);
             TrackableCollection<CardView> collection = CardView.getCollection(cards);
+            getGui().showRevealedCards(collection);
+            if (replayGui != null) {
+                replayGui.showRevealedCards(collection);
+                replayGui.hideRevealedCards();
+            }
             // State the revealed cards and let the GUI show them, instead of listing their names in a dialog
             final boolean revealInPrompt = zone == ZoneType.Hand
                     && owner != getLocalPlayerView()
                     && FModel.getPreferences().getPrefBoolean(FPref.UI_SELECT_FROM_CARD_DISPLAYS)
                     && !getGui().isLibgdxPort();
             if (revealInPrompt) {
-                getGui().showRevealedCards(collection);
                 final InputConfirm inp = new InputConfirm(this, fm,
                         localizer.getMessage("lblOK"), localizer.getMessage("lblEndTurn"), true);
                 inp.showAndWait();
                 if (!inp.getResult()) {
                     FThreads.invokeInEdtLater(this::autoPassUntilEndOfTurn);
                 }
-                getGui().hideRevealedCards();
             } else {
                 getGui().reveal(fm, collection);
             }
-            getGui().updateRevealedCards(collection);
+            getGui().hideRevealedCards();
             endTempShowCards();
         }
     }
 
-    public List<Card> manipulateCardList(final String title, final Iterable<Card> cards, final Iterable<Card> manipulable, final boolean toTop, final boolean toBottom, final boolean toAnywhere) {
+    public List<Card> manipulateCardList(final String title, final Iterable<Card> cards, final Iterable<Card> manipulable, final ZoneType secondPile) {
         GameEntityViewMap<Card, CardView> gameCacheManipulate = GameEntityView.getMap(cards);
         gameCacheManipulate.putAll(manipulable);
-        List<CardView> views = getGui().manipulateCardList(title, CardView.getCollection(cards), CardView.getCollection(manipulable), toTop, toBottom, toAnywhere);
+        List<CardView> views = getGui().manipulateCardList(title, CardView.getCollection(cards), CardView.getCollection(manipulable), secondPile);
         return gameCacheManipulate.addToList(views, new CardCollection());
     }
 
-    public ImmutablePair<CardCollection, CardCollection> arrangeForMove(final String title, final FCollectionView<Card> cards, final List<Card> manipulable, final boolean topOK, final boolean bottomOK) {
-        List<Card> result = manipulateCardList(title, cards, manipulable, topOK, bottomOK, false);
+    public ImmutablePair<CardCollection, CardCollection> arrangeForMove(final String title, final FCollectionView<Card> cards, final List<Card> manipulable, final ZoneType secondPile) {
+        List<Card> result = manipulateCardList(title, cards, manipulable, secondPile);
+        if (result.isEmpty()) { // the remote player disconnected
+            return ImmutablePair.of(new CardCollection(manipulable), new CardCollection());
+        }
         CardCollection toBottom = new CardCollection();
         CardCollection toTop = new CardCollection();
         for (int i = 0; i < cards.size() && manipulable.contains(result.get(i)); i++) {
             toTop.add(result.get(i));
         }
-        if (toTop.size() < cards.size()) { // the top isn't everything
-            for (int i = result.size() - 1; i >= 0 && manipulable.contains(result.get(i)); i--) {
-                toBottom.add(0, result.get(i));
-            }
+        for (int i = result.size() - 1; i >= 0 && manipulable.contains(result.get(i)); i--) {
+            toBottom.add(0, result.get(i));
         }
         return ImmutablePair.of(toTop, toBottom);
+    }
+
+    // arrangeForMove tells the piles apart by the rest of the library between them
+    private boolean canArrangeForMove(final CardCollection topN) {
+        return FModel.getPreferences().getPrefBoolean(FPref.UI_SELECT_FROM_CARD_DISPLAYS) && !getGui().isLibgdxPort()
+                && player.getCardsIn(ZoneType.Library).size() > topN.size();
     }
 
     @Override
@@ -1013,10 +1087,10 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         CardCollection toTop = null;
 
         tempShowCards(topN);
-        if (FModel.getPreferences().getPrefBoolean(FPref.UI_SELECT_FROM_CARD_DISPLAYS) && !getGui().isLibgdxPort()) {
+        if (canArrangeForMove(topN)) {
             CardCollectionView cardList = player.getCardsIn(ZoneType.Library);
             ImmutablePair<CardCollection, CardCollection> result =
-                    arrangeForMove(localizer.getMessage("lblMoveCardstoToporBbottomofLibrary"), cardList, topN, true, true);
+                    arrangeForMove(localizer.getMessage("lblMoveCardstoToporBbottomofLibrary"), cardList, topN, ZoneType.Library);
             toTop = result.getLeft();
             toBottom = result.getRight();
         } else if (topN.size() == 1) {
@@ -1058,7 +1132,12 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         CardCollection toTop = null;
 
         tempShowCards(topN);
-        if (topN.size() == 1) {
+        if (canArrangeForMove(topN)) {
+            ImmutablePair<CardCollection, CardCollection> result =
+                    arrangeForMove(localizer.getMessage("lblMoveCardsToTopOfLibraryOrGraveyard"), player.getCardsIn(ZoneType.Library), topN, ZoneType.Graveyard);
+            toTop = result.getLeft();
+            toGrave = result.getRight();
+        } else if (topN.size() == 1) {
             final Card c = topN.getFirst();
             final CardView view = CardView.get(c);
 
@@ -1183,12 +1262,22 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     @Override
     public CardCollectionView chooseCardsToDiscardFrom(final Player p, final SpellAbility sa,
                                                        final CardCollection valid, final int min, final int max,
-                                                       final CardCollectionView visibleToChooser) {
+                                                       final DelayedReveal delayedReveal) {
         boolean optional = min == 0;
 
         if (p != player) {
-            tempShowCards(visibleToChooser);
-            if (useSelectCardsInput(valid, sa)) {
+            final boolean selectFromDisplay = useSelectCardsInput(valid, sa);
+            if (delayedReveal != null) {
+                if (selectFromDisplay) {
+                    yieldController.maybeInterruptOnReveal();
+                    tempShow(delayedReveal.getCards());
+                } else {
+                    // the list offers only the valid cards, so a revealed hand is shown first
+                    reveal(delayedReveal);
+                }
+            }
+            tempShowCards(valid);
+            if (selectFromDisplay) {
                 final InputSelectCardsFromList inp = new InputSelectCardsFromList(this, min, max, valid, sa);
                 inp.setMessage(String.format(localizer.getMessage("lblChooseMinCardToDiscard"), optional ? max : min));
                 inp.setCancelAllowed(optional);
@@ -1547,9 +1636,19 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     @Override
     public boolean mulliganKeepHand(final Player mulliganingPlayer, int cardsToReturn) {
         // TODO we should be passing tuckCards into Confirmation Dialog
-        final InputConfirmMulligan inp = new InputConfirmMulligan(this, player, mulliganingPlayer);
-        inp.showAndWait();
-        return inp.isKeepHand();
+        while (true) {
+            final InputConfirmMulligan inp = new InputConfirmMulligan(this, player, mulliganingPlayer);
+            inp.showAndWait();
+            if (!inp.hasUsedSerumPowder()) {
+                return inp.isKeepHand();
+            }
+            final CardCollectionView hand = player.getCardsIn(ZoneType.Hand);
+            final int handSize = hand.size();
+            for (final Card c : hand.threadSafeIterable()) {
+                getGame().getAction().exile(c, null, null);
+            }
+            player.drawCards(handSize);
+        }
     }
 
     @Override
@@ -1590,26 +1689,20 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     };
 
     /** Cache from {@link AvailableActions#collectActionable}, populated in
-     *  {@link #chooseSpellAbilityToPlay} and reused by {@link #pushActionableCards}. */
+     *  {@link #chooseSpellAbilityToPlay} and reused by {@link #getActionableCards}. */
     private Set<CardView> cachedActionableCards;
 
-    /** Push the actionable-card set to the GUI. Payment mode falls back to the
-     *  "playable mana ability" predicate; non-payment reuses {@link #cachedActionableCards}. */
-    public void pushActionableCards(boolean paymentMode) {
-        pushActionableCards(paymentMode, null);
-    }
-
-    /** Weighted push: actionable cards get strength 1; {@code emphasized} cards (the AI's
-     *  auto-tap plan) are raised to strength 2 by adding them a second time, so the GUI can
-     *  render them more prominently. Each pref layer is gated independently. */
-    public void pushActionableCards(boolean paymentMode, Iterable<CardView> emphasized) {
+    /** The actionable cards. Payment mode falls back to the "playable mana ability" predicate;
+     *  non-payment reuses {@link #cachedActionableCards}. Actionable cards get strength 1;
+     *  {@code emphasized} cards (the AI's auto-tap plan) are raised to strength 2 by adding them
+     *  a second time, so the GUI can render them more prominently. Each pref layer is gated independently. */
+    public List<CardView> getActionableCards(boolean paymentMode, Iterable<CardView> emphasized) {
         final boolean showActionable = yieldController.getBoolPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS);
         final boolean showAutoTap = emphasized != null
                 && yieldController.getBoolPref(FPref.UI_SHOW_AUTOTAP_PREVIEW);
 
         if (!showActionable && !showAutoTap) {
-            clearActionableCards();
-            return;
+            return List.of();
         }
 
         final Set<CardView> actionable = Sets.newHashSet();
@@ -1642,47 +1735,38 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                 weighted.add(cv);
             }
         }
-        getGui().setWeaklySelectable(weighted);
+        return weighted;
     }
 
+    /** Runs on the EDT while the game thread may be tapping sources, so it must stay read-only.
+     *  Card#getAllPossibleAbilities is not: for spells it can run a full checkStaticAbilities
+     *  (stack look-ahead in GameActionUtil#getAlternativeCosts), which walks the zone lists and
+     *  rewrites layer state. Use the same mana-ability predicate the payment input uses for clicks. */
     private boolean cardHasPlayableManaAbility(Card c) {
-        for (SpellAbility sa : c.getAllPossibleAbilities(player, true)) {
-            if (sa.isManaAbility()) return true;
-        }
-        return false;
+        return !InputPayMana.getAllManaAbilities(c, player).isEmpty();
     }
 
-    public void clearActionableCards() {
-        getGui().clearWeaklySelectable();
-    }
-
-    /** Push undeclared, legal attacker candidates. */
-    public void pushAttackerCandidates(final Player attackingPlayer, final Combat combat) {
+    /** Undeclared, legal attacker candidates. */
+    public List<CardView> getAttackerCandidates(final Player attackingPlayer, final Combat combat) {
         if (!yieldController.getBoolPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS)) {
-            clearActionableCards();
-            return;
+            return List.of();
         }
-        final Set<CardView> result = Sets.newHashSet();
+        final List<CardView> result = Lists.newArrayList();
         for (final Card c : attackingPlayer.getCreaturesInPlay()) {
             if (!CombatUtil.canAttack(c)) continue;
             // Drop already-declared attackers.
             if (combat != null && combat.isAttacking(c)) continue;
             result.add(c.getView());
         }
-        getGui().setWeaklySelectable(result);
+        return result;
     }
 
-    /** Push defenders that could block at least one current attacker. */
-    public void pushBlockerCandidates(final Player defendingPlayer, final Combat combat) {
-        if (!yieldController.getBoolPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS)) {
-            clearActionableCards();
-            return;
+    /** Defenders that could block at least one current attacker. */
+    public List<CardView> getBlockerCandidates(final Player defendingPlayer, final Combat combat) {
+        if (!yieldController.getBoolPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS) || combat == null) {
+            return List.of();
         }
-        final Set<CardView> result = Sets.newHashSet();
-        if (combat == null) {
-            getGui().setWeaklySelectable(result);
-            return;
-        }
+        final List<CardView> result = Lists.newArrayList();
         final Iterable<Card> attackers = combat.getAttackers();
         for (final Card blocker : defendingPlayer.getCreaturesInPlay()) {
             if (!CombatUtil.canBlock(blocker)) continue;
@@ -1698,7 +1782,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                 result.add(blocker.getView());
             }
         }
-        getGui().setWeaklySelectable(result);
+        return result;
     }
 
     @Override
@@ -1764,7 +1848,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         final UndoManager undo = getGame().getUndoManager();
         undo.setMode(undoModeFromPrefs());      // the host's setting decides, for every player in the game
         if (!isMacroActive()) {
-            if (UndoManager.OWN_TURN_ONLY && getGame().getPhaseHandler().getPlayerTurn() != player) {
+            if (UndoManager.OWN_TURN_ONLY && !getGame().getPhaseHandler().isPlayerTurn(player)) {
                 undo.barrier("Opponent's turn");
             } else {
                 undo.checkpoint(getGame(), player);      // must come BEFORE the prompt is built
@@ -2169,16 +2253,65 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         return getGui().one(prompt, options);
     }
 
+    /** The targeted cards of a cost payment prompt, without duplicates and without the host. Empty if the prompt has no targets. */
+    List<Card> getPaymentAffectedCards(final SpellAbility sa) {
+        if (sa == null || sa.getHostCard() == null || sa.getTargets() == null || !sa.getTargets().isTargetingAnyCard()) {
+            return Collections.emptyList();
+        }
+        final CardView view = sa.getCardView();
+        if (view != null && view.getImprintedCards().size() == 1) {
+            return Collections.emptyList(); // abilities using imprinted as container keep showing that card
+        }
+        return PlayerController.distinctAffectedCards(sa.getHostCard(), sa.getTargets().getTargetCards());
+    }
+
+    /**
+     * Payment confirmation about cards which are already known, such as exiling a whole zone. They are shown next to
+     * the host. Without a card other than the host this is the ordinary payment confirmation.
+     */
+    boolean confirmPaymentWithCards(final CostPart costPart, final String question, final SpellAbility sa, final Iterable<Card> paid) {
+        final List<Card> shown = sa == null || sa.getHostCard() == null ? Collections.emptyList()
+                : PlayerController.distinctAffectedCards(sa.getHostCard(), paid);
+        return shown.isEmpty() ? confirmPayment(costPart, question, sa) : confirmPaymentShowing(sa, question, shown);
+    }
+
+    private boolean confirmPaymentShowing(final SpellAbility sa, final String message, final List<Card> shown) {
+        final boolean result = confirmWithAffectedCards(sa, message, Collections.emptyList(), shown, false);
+        // same macro bookkeeping as confirmPayment, which only records on the desktop
+        if (result && !getGui().isLibgdxPort()) {
+            macros().addRememberedAction(new PayCostAction(sa.getCardView()));
+        }
+        return result;
+    }
+
     @Override
     public boolean confirmPayment(final CostPart costPart, final String question, SpellAbility sa) {
+        // Strip Mine and the like: show the host (the sacrificed or paid card) together with every targeted card
+        final List<Card> targeted = getPaymentAffectedCards(sa);
+        if (!targeted.isEmpty()) {
+            // the cost question alone ("Sacrifice X?") does not say what happens to the targets, so add the effect
+            String message = question.replaceAll("\\n", " ");
+            String effect = sa.getStackDescription();
+            if (effect != null) {
+                // the host is already named by the question: drop the "Host (id) - " lead-in and the card ids
+                final String hostName = sa.getHostCard().getDisplayName();
+                final int dash = effect.indexOf(" - ");
+                if (effect.startsWith(hostName) && dash >= 0) {
+                    effect = effect.substring(dash + 3);
+                }
+                effect = effect.replaceAll("\\s*\\(\\d+\\)", "").replaceAll("\\s+", " ").trim();
+                if (!effect.isEmpty() && !message.contains(effect)) {
+                    message += " - " + effect;
+                }
+            }
+            return confirmPaymentShowing(sa, message, targeted);
+        }
         if (getGui().isLibgdxPort()) {
             CardView cardView = sa.getCardView();
             try {
                 //for cards like Sword-Point Diplomacy and others that uses imprinted as container for their ability
                 if (cardView != null && cardView.getImprintedCards().size() == 1)
                     cardView = CardView.getCardForUi(ImageUtil.getPaperCardFromImageKey(cardView.getImprintedCards().get(0).getCurrentState().getTrackableImageKey()));
-                else if (sa.getTargets() != null && sa.getTargets().isTargetingAnyCard() && sa.getTargets().size() == 1)
-                    cardView = CardView.get(sa.getTargetCard());
                 else if (cardView.getZone() == null || cardView.getZone().isHidden()) {
                     if (!cardView.hasAlternateState()) //don't override if it has alternatestate since it maybe showing alternate view
                         cardView = CardView.getCardForUi(ImageUtil.getPaperCardFromImageKey(cardView.getCurrentState().getTrackableImageKey()));
@@ -2487,6 +2620,9 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         List<SpellAbility> orderedSAs = orderSimultaneousSa(activePlayerSAs);
         for (int i = orderedSAs.size() - 1; i >= 0; i--) {
             final SpellAbility next = orderedSAs.get(i);
+            if (playedByTeammate(next)) {
+                continue;
+            }
             if (next.isTrigger() && !next.isCopied()) {
                 PlaySpellAbility.playSpellAbility(this, player, next);
             } else {
@@ -2778,8 +2914,8 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     }
 
     @Override
-    public CostDecisionMakerBase getCostDecisionMaker(Player player, SpellAbility ability, boolean effect, String prompt) {
-        return new HumanCostDecision(this, player, ability, effect, prompt);
+    public CostDecisionMakerBase getCostDecisionMaker(Player player, SpellAbility ability, boolean effect, String orString) {
+        return new HumanCostDecision(this, player, ability, effect, orString);
     }
 
     @Override
@@ -3221,7 +3357,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                 if (!inp.hasCancelled()) {
                     CardCollection tapped = new CardCollection();
                     for (final Card c : inp.getSelected()) {
-                        if (c.tap(true, null, null)) tapped.add(c);
+                        if (c.tap(null, null)) tapped.add(c);
                     }
                     if (!tapped.isEmpty()) {
                         final Map<AbilityKey, Object> runParams = AbilityKey.newMap();
@@ -3570,7 +3706,12 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                                 // controlled by chosen player.
                                 sa.setActivatingPlayer(p);
                                 sa.setCastFromPlayEffect(true);
+                                final int stackSize = getGame().getStack().size();
                                 PlaySpellAbility.playSaWithoutPayingManaCost(PlayerControllerHuman.this, sa, true);
+                                if (getGame().getStack().size() > stackSize) {
+                                    // as if p had just cast it: everyone gets to respond before it resolves (CR 117.3c)
+                                    getGame().getPhaseHandler().setPriority(p);
+                                }
                             }
                             // playSa could fire some triggers
                             getGame().getStack().addAllTriggeredAbilitiesToStack();
@@ -3807,17 +3948,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         if (player != null) {
             player.concede();
             getGame().getAction().checkGameOverCondition();
-            if (getGame().isGameOver()) {
-                // Remote-client controllers on the server have no FControlGameEventHandler,
-                // so their input queues won't be released by the normal event path.
-                // Iterate registered players (not getPlayers(), which excludes the
-                // conceding player after onPlayerLost removes them from ingamePlayers).
-                for (Player p : getGame().getRegisteredPlayers()) {
-                    if (p.getController() instanceof PlayerControllerHuman pch) {
-                        pch.getInputQueue().onGameOver(true);
-                    }
-                }
-            }
+            DrawOfferCoordinator.releaseInputQueues(getGame());
         }
     }
 
@@ -4027,6 +4158,14 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         if (macros != null && macros.isReplaying()) {
             return false;
         }
+        // a team that shares its turns stops where any of its players has a stop
+        if (getGui().getGameView() != null) {
+            return getGui().getGameView().getPlayers().stream().filter(turnPlayer::sharesTeamWith).allMatch(p -> playerSkipsPhase(p, phase));
+        }
+        return playerSkipsPhase(turnPlayer, phase);
+    }
+
+    private boolean playerSkipsPhase(final PlayerView turnPlayer, final PhaseType phase) {
         if (isRemoteClient()) {
             return yieldController.isSkippingPhase(turnPlayer, phase);
         }

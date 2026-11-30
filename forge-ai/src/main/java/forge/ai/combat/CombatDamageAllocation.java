@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -47,7 +49,7 @@ public final class CombatDamageAllocation {
     /** Explicit order policy matches Combat's legacy/nonlegacy assignment callback. */
     public static Result enumerate(final int damage, final List<Target> targets, final boolean trample,
             final boolean legacyOrder, final CombatSearchBudget budget) {
-        if (damage < 0 || new HashSet<>(targets.stream().map(Target::id).toList()).size() != targets.size()) {
+        if (damage < 0 || new HashSet<>(targets.stream().map(Target::id).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))).size() != targets.size()) {
             throw new IllegalArgumentException("Nonnegative damage and unique target IDs required");
         }
         final Enumeration enumeration = new Enumeration(List.copyOf(targets), trample, legacyOrder, budget);

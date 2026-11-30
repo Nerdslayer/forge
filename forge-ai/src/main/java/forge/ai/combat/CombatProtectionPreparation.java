@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -48,7 +50,7 @@ public final class CombatProtectionPreparation {
     }
 
     static Optional<PreparedCombatProtection> prepare(final Player observer, final BooleanSupplier checkpoint) {
-        return prepare(observer, checkpoint, observer.getGame().getCardsIn(ZoneType.Battlefield).stream().toList(), Set.of());
+        return prepare(observer, checkpoint, observer.getGame().getCardsIn(ZoneType.Battlefield).stream().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), Set.of());
     }
 
     static Optional<PreparedCombatProtection> prepare(final Player observer, final BooleanSupplier checkpoint,
@@ -122,7 +124,7 @@ public final class CombatProtectionPreparation {
                     if (replacement.matchesValidParam("ValidSource", source)) { matches.add(source.getId()); }
                 }
             }
-            recipients.put(card.getId(), new PreparedCombatProtection.Recipient(matches, qualities.stream().distinct().sorted().toList()));
+            recipients.put(card.getId(), new PreparedCombatProtection.Recipient(matches, qualities.stream().distinct().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))));
             if (card.getCounters(CounterEnumType.SHIELD) > 0 && !shieldOrderingSafe(observer, checkpoint)) {
                 reasons.add("Protection/shield ordering consequences need projection: " + card.getId());
             }

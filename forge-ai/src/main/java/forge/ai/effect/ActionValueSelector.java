@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
@@ -73,7 +75,7 @@ public final class ActionValueSelector {
 
         final List<CandidateEvaluation<T>> evaluations = candidates.stream()
                 .map(candidate -> new CandidateEvaluation<>(candidate, values.get(candidate)))
-                .toList();
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final List<T> ordered = new ArrayList<>(candidates);
         ordered.sort(Comparator.comparingInt(
                 (T candidate) -> values.get(candidate).netValue()).reversed());

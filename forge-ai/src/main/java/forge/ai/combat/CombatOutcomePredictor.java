@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -129,18 +131,18 @@ public final class CombatOutcomePredictor {
             final Map<Integer, Integer> lifeBefore = Map.copyOf(life);
             final Map<Integer, CombatEventBatch.CardState> beforeDamage = eventState(
                     snapshot, assignment, damage, deathtouched, lost, true, shields);
-            for (final int id : assignment.attackersToDefenders().keySet().stream().sorted().toList()) {
+            for (final int id : assignment.attackersToDefenders().keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                 if (lost.contains(id)) { continue; }
                 final PublicCombatSnapshot.Creature attacker = snapshot.combatCreature(id, lost);
                 final List<Integer> group = assignment.blockersByAttacker().getOrDefault(id, List.of());
-                final List<Integer> survivingBlockers = group.stream().filter(blocker -> !lost.contains(blocker)).toList();
+                final List<Integer> survivingBlockers = group.stream().filter(blocker -> !lost.contains(blocker)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
                 if (dealsDamage(attacker, first)) {
                     final int power = attacker.combatDamage();
                     CombatDamageAllocation.Allocation allocation = plan == null ? null : plan.step(first).get(id);
                     if (!survivingBlockers.isEmpty()) {
                         final List<CombatDamageAllocation.Target> targets = survivingBlockers.stream().map(blocker ->
                                 new CombatDamageAllocation.Target(blocker, attacker.deathtouch() ? 1
-                                        : Math.max(0, snapshot.combatCreature(blocker, lost).toughness() - damage.get(blocker)))).toList();
+                                        : Math.max(0, snapshot.combatCreature(blocker, lost).toughness() - damage.get(blocker)))).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
                         if (resolver != null) {
                             allocation = resolver.apply(new AllocationRequest(first, id, power, targets,
                                     attacker.trample(), snapshot.legacyDamageOrder()));
@@ -153,7 +155,7 @@ public final class CombatOutcomePredictor {
                                 return CombatProjection.rejected(true, List.of("Illegal damage allocation for attacker " + id));
                             }
                             for (final var assigned : allocation.creatureDamage().entrySet().stream()
-                                    .sorted(Map.Entry.comparingByKey()).toList()) {
+                                    .sorted(Map.Entry.comparingByKey()).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                                 hit(attacker, assigned.getKey(), assigned.getValue(), cardHits, gains, events,
                                         CombatEventBatch.Recipient.CREATURE);
                             }
@@ -214,7 +216,7 @@ public final class CombatOutcomePredictor {
                         snapshot, assignment, damage, deathtouched, lost, true, shields);
                 final List<CombatEventBatch.Event> deaths = new ArrayList<>();
                 final Set<Integer> removed = new java.util.LinkedHashSet<>();
-                for (final int id : snapshot.creatures().keySet().stream().sorted().toList()) {
+                for (final int id : snapshot.creatures().keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                     if (lost.contains(id)) { continue; }
                     final var creature = snapshot.combatCreature(id, lost);
                     if (creature.toughness() <= 0 || !creature.indestructible()
@@ -367,7 +369,7 @@ public final class CombatOutcomePredictor {
         assignment.blockersByAttacker().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
             if (!entry.getValue().isEmpty()) {
                 entry.getValue().stream().sorted().forEach(id -> blocks.add(new CombatEventBatch.Blocks(id, entry.getKey())));
-                blocks.add(new CombatEventBatch.BecomesBlocked(entry.getKey(), entry.getValue().stream().sorted().toList()));
+                blocks.add(new CombatEventBatch.BecomesBlocked(entry.getKey(), entry.getValue().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))));
             }
         });
         if (!blocks.isEmpty()) {

@@ -124,6 +124,15 @@ public enum CCardScript implements ICDoc {
     public void refresh() {
         if (refreshing) { return; }
         refreshing = true;
+        try {
+            refreshScript();
+        } finally {
+            refreshing = false;
+            updateDirtyFlag();
+        }
+    }
+
+    private void refreshScript() {
         final JTextPane txtScript = VCardScript.SINGLETON_INSTANCE.getTxtScript();
         VCardScript.SINGLETON_INSTANCE.loadSession(CCardCreator.SINGLETON_INSTANCE.getSession());
         txtScript.setCaretPosition(0); //keep scrolled to top
@@ -137,8 +146,6 @@ public enum CCardScript implements ICDoc {
                 doc.setCharacterAttributes(region.getKey(), region.getValue(), error, true);
             }
         }
-        refreshing = false;
-        updateDirtyFlag();
     }
 
     public boolean hasChanges() {

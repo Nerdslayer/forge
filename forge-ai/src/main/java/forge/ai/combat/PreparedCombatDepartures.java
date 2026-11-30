@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,7 +74,7 @@ public record PreparedCombatDepartures(Map<Integer, Departure> entries, List<Str
         final var game = observer.getGame();
         final var phase = game.getPhaseHandler().getPhase();
         final List<Card> objects = game.getCardsIn(ZoneType.Battlefield).stream()
-                .filter(card -> !card.isFaceDown() && !card.isPhasedOut() && card.isCreature() && card.isUnearthed()).toList();
+                .filter(card -> !card.isFaceDown() && !card.isPhasedOut() && card.isCreature() && card.isUnearthed()).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         if (objects.isEmpty()) { return Optional.of(empty()); }
         boolean ordinaryBoundary = phase != null && phase.isBefore(PhaseType.END_OF_TURN)
                 && game.getPhaseHandler().getNumEndOfTurn() == 0

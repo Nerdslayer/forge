@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.Comparator;
 import java.util.function.Predicate;
 
@@ -32,7 +34,7 @@ final class OutcomeDescriptionMultiplicity {
                 // what could execute; unresolved counts must never certify a safe single use.
                 final var alternatives = node.choices().stream()
                         .map(choice -> maximum(choice, matches, ceiling, depth + 1, remaining))
-                        .sorted(Comparator.reverseOrder()).toList();
+                        .sorted(Comparator.reverseOrder()).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
                 if (node.parameters().containsKey("CanRepeatModes")) {
                     if (!"True".equalsIgnoreCase(node.parameters().get("CanRepeatModes"))) { return ceiling; }
                     count += (long) selected * alternatives.get(0);

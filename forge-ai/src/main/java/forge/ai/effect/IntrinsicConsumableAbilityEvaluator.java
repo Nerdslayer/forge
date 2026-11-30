@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +45,7 @@ final class IntrinsicConsumableAbilityEvaluator {
         final IntrinsicOutcomeEvaluator utility = new IntrinsicOutcomeEvaluator(settings);
         final List<Option> options = actions.stream().map(action -> new Option(action,
                 oneUseOpportunity(action.manaCost(), model, settings, false),
-                oneUseOpportunity(action.manaCost(), model, settings, action.tapCost()))).toList();
+                oneUseOpportunity(action.manaCost(), model, settings, action.tapCost()))).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         // Keep hand/life conditional on the planner's projected state, not an independently
         // pre-averaged token price. A preceding draw can change the value of a Clue option.
         return Optional.of(new IntrinsicTokenResolver.ResourceValue() {

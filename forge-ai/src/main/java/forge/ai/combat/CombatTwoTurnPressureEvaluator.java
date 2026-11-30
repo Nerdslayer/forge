@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -60,7 +62,7 @@ public final class CombatTwoTurnPressureEvaluator {
                 .filter(id -> board.creatures().get(id).controllerId() == before.observingPlayerId()
                         && readiness.canAttackNextTurn().contains(id))
                 .sorted(Comparator.<Integer>comparingLong(id -> attackDamage(board.creatures().get(id))).reversed()
-                        .thenComparingInt(Integer::intValue)).limit(2).toList();
+                        .thenComparingInt(Integer::intValue)).limit(2).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final var survivors = new LinkedHashMap<>(replyState.survivors());
         removed.forEach(survivors::remove);
         final var lost = new LinkedHashSet<>(replyState.lostCreatures());

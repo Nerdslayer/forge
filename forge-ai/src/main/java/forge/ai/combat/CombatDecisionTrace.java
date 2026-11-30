@@ -1,5 +1,6 @@
 package forge.ai.combat;
 
+import java.util.stream.Collectors;
 import org.tinylog.Logger;
 
 import forge.ai.effect.EffectAnalysisTrace;
@@ -77,7 +78,7 @@ public final class CombatDecisionTrace {
                     .append(", planeswalker utility=").append(CombatTransitionValueEvaluator.planeswalkerUtility(plan.snapshot().orElseThrow(), candidate.combat().projection()))
                     .append(", walker goals=").append(walkerGoals(plan.snapshot().orElseThrow(), candidate.combat().projection()))
                     .append(", uncommitted attackers=").append(plan.legalDestinations().keySet().stream()
-                            .filter(id -> !candidate.attackers().contains(id)).sorted().toList())
+                            .filter(id -> !candidate.attackers().contains(id)).sorted().collect(Collectors.<Integer>toList()))
                     .append(", predicted blocks=").append(candidate.combat().assignment().blockersByAttacker())
                     .append(", blocker chump life adjustment=").append(candidate.combat().chumpLifeAdjustment())
                     .append("\nLoss components: ").append(candidate.combat().score().permanentLoss())

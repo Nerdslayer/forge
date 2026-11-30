@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -90,7 +92,7 @@ final class CreatureReferenceDistribution {
         final List<BodyCount> retainedBodies = bodies.stream()
                 .filter(body -> body.power() != 0 || body.toughness() != 0)
                 .filter(body -> (double) body.count() / fixedBodyDenominator >= MINIMUM_BODY_PROBABILITY)
-                .toList();
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final int retainedBodyCount = retainedBodies.stream().mapToInt(BodyCount::count).sum();
         if (retainedBodyCount <= 0) {
             throw new IllegalStateException("No creature P/T profiles meet the reference threshold");

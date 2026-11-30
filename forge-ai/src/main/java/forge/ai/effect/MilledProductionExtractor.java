@@ -78,8 +78,7 @@ final class MilledProductionExtractor implements EffectProductionExtractor {
             parameters.put(AbilityKey.Cards,
                     new CardCollection(subjects.stream()
                             .map(EffectEvent.Subject::value)
-                            .map(Card.class::cast)
-                            .toList()));
+                            .map(Card.class::cast)));
             parameters.put(AbilityKey.Cause, mill);
             events.add(new EffectEvent(EffectType.CARD_MILLED, recipient, subjects, parameters));
         }

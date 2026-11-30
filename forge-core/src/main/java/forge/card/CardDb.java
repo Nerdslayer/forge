@@ -36,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -66,7 +67,8 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
     private final Map<String, Integer> artIds = Maps.newHashMap();
 
     private final CardEdition.Collection editions;
-    private final Set<String> filtered;
+    // left out of the card pools but still found by name, so decks holding them keep working
+    private volatile Set<String> hiddenCards = Collections.emptySet();
 
     private final Map<String, Boolean> nonLegendaryCreatureNames = Maps.newHashMap();
 
@@ -159,6 +161,9 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
     private CardArtPreference defaultCardArtPreference;
     private String preferredCardLanguage = "en";
     private BiPredicate<String, String> preferredLanguageAvailability;
+    // (edition, collector number) of prints to avoid when the card has another print
+    private BiPredicate<CardEdition, String> printExclusion;
+    private int printExclusionVersion;
     private boolean initialized;
 
     public static class CardRequest {
@@ -364,8 +369,7 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
         }
     }
 
-    public CardDb(Map<String, CardRules> rules, CardEdition.Collection editions0, Set<String> filteredCards) {
-        this.filtered = filteredCards;
+    public CardDb(Map<String, CardRules> rules, CardEdition.Collection editions0) {
         this.rulesByPrimaryName = rules;
         this.editions = editions0;
 
@@ -373,13 +377,9 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
 
         // create faces list from rules
         for (final CardRules rule : rules.values()) {
-            // Collect placeholder-face rules unconditionally so they get supplied
-            // even when filtered out and remain reachable via rulesByName.
             if (rule.hasPlaceholderFaces()) {
                 needsPlaceholderFaces.add(rule);
             }
-            if (filteredCards.contains(rule.getPreInitName()))
-                continue;
             for (ICardFace face : rule.getAllFaces()) {
                 addFaceToDbNames(face, rule);
             }
@@ -536,8 +536,7 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
                 return;
             }
         }
-        if (rulesByPrimaryName.putIfAbsent(cr.getName(), cr) == null
-                && !filtered.contains(cr.getPreInitName())) {
+        if (rulesByPrimaryName.putIfAbsent(cr.getName(), cr) == null) {
             for (ICardFace face : cr.getAllFaces()) {
                 addFaceToDbNames(face, cr);
             }
@@ -692,7 +691,7 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
                     if (upcomingSet != null && cr.getPath() != null && cr.getPath().contains("upcoming/")) {
                         addCard(new PaperCard(cr, upcomingSet.getCode(), CardRarity.Unknown));
                         reIndex(cr);
-                    } else if (enableUnknownCards && !this.filtered.contains(cr.getName())) {
+                    } else if (enableUnknownCards) {
                         System.err.println("The card " + cr.getName() + " was not assigned to any set. Adding it to UNKNOWN set... to fix see res/editions/ folder. ");
                         addCard(new PaperCard(cr, CardEdition.UNKNOWN_CODE, CardRarity.Special));
                         reIndex(cr);
@@ -707,10 +706,6 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
     }
 
     public void addCard(PaperCard paperCard) {
-        if (filtered.contains(paperCard.getName())) {
-            return;
-        }
-
         String mainName = paperCard.getName();
         allCardsByName.put(mainName, paperCard);
 
@@ -774,6 +769,8 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
         List<PaperCard> traditional = getTraditionalFramePrints(pc);
         if (traditional.isEmpty())
             return pc;  // the card has no traditional print in this edition
+        if (hasPrintExclusion() && !isPrintExcluded(pc) && traditional.stream().allMatch(this::isPrintExcluded))
+            return pc;  // the frame never wins over the player's exclusion
         PaperCard result = traditional.get((Math.max(pc.getArtIndex(), 1) - 1) % traditional.size());
         return pc.isFoil() ? result.getFoiled() : result;
     }
@@ -795,6 +792,8 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
                     && Objects.equals(other.getFunctionalVariant(), pc.getFunctionalVariant()))
                 traditional.add(other);
         }
+        if (canExcludePrints(traditional))
+            traditional.removeIf(this::isPrintExcluded);
         if (!pc.getRules().getType().isBasicLand()) {
             /* Some products (Universes Beyond, Secret Lair, Commander decks...) list the special versions of a card
                in the main section too, with much higher collector numbers (e.g. 79 / 171 / 265). The standard
@@ -835,20 +834,51 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
         return false;
     }
 
-    private PaperCard getBestUniquePrint(final Collection<PaperCard> cards) {
-        List<PaperCard> candidates = cards.stream()
-                .filter(pc -> !pc.getRarity().equals(CardRarity.Special))
-                .collect(Collectors.toList());
-        candidates = preferPrintingLanguage(candidates, defaultCardArtPreference);
-        return candidates.stream()
-                // A Black Border preference is a hard requirement: a translated white-bordered print must not
-                // beat a black-bordered one. The preferred language only decides among equally acceptable borders.
-                .min(Comparator.comparing((PaperCard pc) -> isBorderMismatch(pc) ? 1 : 0)
-                        .thenComparing((PaperCard pc) -> isPreferredLanguagePrint(pc) ? 0 : 1)
-                        .thenComparing((PaperCard pc) -> editions.get(pc.getEdition()), defaultCardArtPreference)
-                        .thenComparing((PaperCard pc) -> isTraditionalFramePrint(pc) ? 0 : 1)
-                        .thenComparing(PaperCard::getCollectorNumber))
-                .orElseGet(() -> cards.iterator().next());
+    // A Black Border preference is a hard requirement: a translated white-bordered print must not
+    // beat a black-bordered one. The preferred language only decides among equally acceptable borders.
+    private PaperCard getBestUniquePrint(final Collection<PaperCard> prints) {
+        final Collection<PaperCard> allowed = canExcludePrints(prints)
+                ? prints.stream().filter(pc -> !isPrintExcluded(pc)).collect(Collectors.toList())
+                : prints;
+        final List<PaperCard> candidates = allowed.stream()
+                .filter(pc -> pc.getRarity() != CardRarity.Special).collect(Collectors.toList());
+        final List<PaperCard> cards = preferPrintingLanguage(candidates, defaultCardArtPreference);
+        PaperCard best = null;
+        CardEdition bestEdition = null;
+        int bestBorder = 0;
+        int bestLanguage = 0;
+        int bestFrame = -1;
+        for (PaperCard pc : cards) {
+            CardEdition edition = editions.get(pc.getEdition());
+            int border = isBorderMismatch(edition) ? 1 : 0;
+            int language = isPreferredLanguagePrint(pc, edition) ? 0 : 1;
+            int frame = -1;
+            if (best != null) {
+                // A full tie keeps the earlier print
+                int c = Integer.compare(bestBorder, border);
+                if (c == 0)
+                    c = Integer.compare(bestLanguage, language);
+                if (c == 0)
+                    c = defaultCardArtPreference.compare(bestEdition, edition);
+                if (c == 0) {
+                    // The frame check is costly, so it only runs when the editions tie
+                    if (bestFrame < 0)
+                        bestFrame = isTraditionalFramePrint(best) ? 0 : 1;
+                    frame = isTraditionalFramePrint(pc) ? 0 : 1;
+                    c = Integer.compare(bestFrame, frame);
+                }
+                if (c == 0)
+                    c = best.getCollectorNumber().compareTo(pc.getCollectorNumber());
+                if (c <= 0)
+                    continue;
+            }
+            best = pc;
+            bestEdition = edition;
+            bestBorder = border;
+            bestLanguage = language;
+            bestFrame = frame;
+        }
+        return best != null ? best : allowed.iterator().next();
     }
 
     private List<PaperCard> preferPrintingLanguage(final List<PaperCard> prints, final CardArtPreference artPreference) {
@@ -911,22 +941,24 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
         }
     }
 
-    private boolean isBorderMismatch(PaperCard pc) {
-        return isBorderMismatch(pc, defaultCardArtPreference);
+    private boolean isBorderMismatch(final CardEdition edition) {
+        return isBorderMismatch(edition, defaultCardArtPreference);
     }
 
-    private boolean isBorderMismatch(PaperCard pc, CardArtPreference artPreference) {
-        if (artPreference == null || !artPreference.blackBorderOnly)
+    private boolean isBorderMismatch(final PaperCard card, final CardArtPreference preference) {
+        return isBorderMismatch(editions.get(card.getEdition()), preference);
+    }
+
+    private boolean isBorderMismatch(final CardEdition edition, final CardArtPreference preference) {
+        if (preference == null || !preference.blackBorderOnly)
             return false;
-        CardEdition edition = editions.get(pc.getEdition());
         return edition != null && edition.getBorderColor() != CardEdition.BorderColor.BLACK;
     }
 
-    private boolean isPreferredLanguagePrint(PaperCard pc) {
+    private boolean isPreferredLanguagePrint(PaperCard pc, CardEdition edition) {
         if (preferredLanguageAvailability == null) {
             return false;
         }
-        CardEdition edition = editions.get(pc.getEdition());
         if (edition == null) {
             return false;
         }
@@ -964,10 +996,44 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
     }
 
     public void setPreferredLanguageAvailability(BiPredicate<String, String> availability) {
+        if (availability == this.preferredLanguageAvailability) {
+            return;
+        }
         this.preferredLanguageAvailability = availability;
         if (initialized) {
             reIndex();
         }
+    }
+
+    public void setPrintExclusion(BiPredicate<CardEdition, String> exclusion) {
+        if (exclusion == null && printExclusion == null)
+            return;  // keeps the version at 0, so decks loaded with nothing excluded never resolve again
+        this.printExclusion = exclusion;
+        printExclusionVersion++;
+        if (initialized) {
+            reIndex();
+        }
+    }
+
+    /** Changes whenever the print exclusion is replaced, so cached print choices can tell they are stale. */
+    public int getPrintExclusionVersion() {
+        return printExclusionVersion;
+    }
+
+    public boolean hasPrintExclusion() {
+        return printExclusion != null;
+    }
+
+    public boolean isPrintExcluded(PaperCard pc) {
+        if (printExclusion == null)
+            return false;
+        CardEdition edition = editions.get(pc.getEdition());
+        return edition != null && printExclusion.test(edition, pc.getCollectorNumber());
+    }
+
+    /** True when an exclusion is set and at least one of the prints passes it, so the excluded ones can be dropped. */
+    public boolean canExcludePrints(Collection<PaperCard> prints) {
+        return printExclusion != null && prints.stream().anyMatch(pc -> !isPrintExcluded(pc));
     }
 
     /**
@@ -1227,12 +1293,20 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
 
         // Check no-alt cards first. Exact name matches are prioritized more highly than an alt face or half of a split
         // card. That way "Ancestral Recall" won't return Emeritus of Ideation but "Wild Idea" can return Sanar, Unfinished Genius.
+        // A filter that drops every exact match must not fall through to an alt face of another card.
         cards = getAllCardsNoAlt(cr.cardName, cardQueryFilter);
-        if(cards.isEmpty())
+        if (cards.isEmpty() && getRules(cr.cardName, false) == null)
             cards = getAllCards(cr.cardName, cardQueryFilter);
 
         if (cards.isEmpty())
             return null;
+        if (flavorNameMappings.containsKey(cr.cardName)) {
+            Collection<PaperCard> matchingNames = cards.stream().filter(c -> c.getDisplayName().equals(cr.cardName)).collect(Collectors.toSet());
+            if (!matchingNames.isEmpty())
+                cards.retainAll(matchingNames);
+        }
+        if (canExcludePrints(cards))
+            cards.removeIf(this::isPrintExcluded);
         cards = preferPrintingLanguage(cards, artPref);
         if (preferNonPromo) {
             List<PaperCard> nonPromoCards = cards.stream()
@@ -1247,12 +1321,6 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
         }
         if (cards.size() == 1)  // if only one candidate, there's not much else we should do
             return preferTraditionalFrame(cards.get(0), cr);
-
-        if (flavorNameMappings.containsKey(cr.cardName)) {
-            Collection<PaperCard> matchingNames = cards.stream().filter(c -> c.getDisplayName().equals(cr.cardName)).collect(Collectors.toSet());
-            if(!matchingNames.isEmpty())
-                cards.retainAll(matchingNames);
-        }
 
         /* 2. Retrieve cards based of [Frame]Set Preference
            ================================================ */
@@ -1358,32 +1426,98 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
         return bool;
     }
 
+    /** Leaves the named cards out of the card pools and face lists. Basic lands are never hidden. */
+    public void setHiddenCards(Set<String> cardNames) {
+        hiddenCards = cardNames;
+    }
+
+    private static volatile boolean exclusionsSuspended;
+    // a short lift for one piece of content stays on its own thread, and can also force the exclusions back on
+    private static final ThreadLocal<Boolean> exclusionsLiftedHere = new ThreadLocal<>();
+
+    /** Lifts the player's exclusions on every thread until cleared. */
+    public static void setExclusionsSuspended(boolean suspended) {
+        exclusionsSuspended = suspended;
+    }
+
+    /** Whether hidden cards are shown and cards given to the player skip print exclusions. Default art is unaffected. */
+    public static boolean areExclusionsLifted() {
+        Boolean here = exclusionsLiftedHere.get();
+        return here != null ? here : exclusionsSuspended;
+    }
+
+    /** Runs the body with the player's exclusions lifted on this thread. */
+    public static <T> T withExclusionsLifted(Supplier<T> body) {
+        return withLift(true, body);
+    }
+
+    /** Runs the body with the player's exclusions applied on this thread, even inside a lift. */
+    public static <T> T withExclusionsApplied(Supplier<T> body) {
+        return withLift(false, body);
+    }
+
+    private static <T> T withLift(boolean lifted, Supplier<T> body) {
+        Boolean previous = exclusionsLiftedHere.get();
+        exclusionsLiftedHere.set(lifted);
+        try {
+            return body.get();
+        } finally {
+            exclusionsLiftedHere.set(previous);
+        }
+    }
+
+    /** Whether the player's exclusions hide the card or skip its print, even where content lifts them. */
+    public boolean isExcludedByPlayer(PaperCard card) {
+        return card != null && (isHiddenByName(card.getRules()) || isPrintExcluded(card));
+    }
+
+    public boolean isHidden(PaperCard card) {
+        return card != null && isHidden(card.getRules());
+    }
+
+    private boolean isHidden(CardRules rules) {
+        return rules != null && !areExclusionsLifted() && isHiddenByName(rules);
+    }
+
+    private boolean isHiddenByName(CardRules rules) {
+        return hiddenCards.contains(rules.getName()) && !rules.getType().isBasicLand();
+    }
+
     @Override
     public Collection<PaperCard> getAllCards() {
-        return Collections.unmodifiableCollection(allCardsByRules.values());
+        if (hiddenCards.isEmpty())
+            return Collections.unmodifiableCollection(allCardsByRules.values());
+        return Collections.unmodifiableList(streamAllCards().collect(Collectors.toList()));
     }
 
     // returns a list of all cards from their respective latest (or preferred) editions
     @Override
     public Collection<PaperCard> getUniqueCards() {
-        return uniqueCardsByRules.values();
+        if (hiddenCards.isEmpty())
+            return uniqueCardsByRules.values();
+        return Collections.unmodifiableList(streamUniqueCards().collect(Collectors.toList()));
     }
     @Override
     public Collection<ICardFace> getAllFaces() {
-        return facesByName.values();
+        if (hiddenCards.isEmpty())
+            return facesByName.values();
+        return Collections.unmodifiableList(streamAllFaces().collect(Collectors.toList()));
     }
 
     @Override
     public Stream<PaperCard> streamAllCards() {
-        return allCardsByRules.values().stream();
+        Stream<PaperCard> cards = allCardsByRules.values().stream();
+        return hiddenCards.isEmpty() ? cards : cards.filter(card -> !isHidden(card));
     }
     @Override
     public Stream<PaperCard> streamUniqueCards() {
-        return uniqueCardsByRules.values().stream();
+        Stream<PaperCard> cards = uniqueCardsByRules.values().stream();
+        return hiddenCards.isEmpty() ? cards : cards.filter(card -> !isHidden(card));
     }
     @Override
     public Stream<ICardFace> streamAllFaces() {
-        return facesByName.values().stream();
+        Stream<ICardFace> faces = facesByName.values().stream();
+        return hiddenCards.isEmpty() ? faces : faces.filter(face -> !isHidden(getLoadedRules(face.getName(), true)));
     }
 
     public static final Predicate<PaperCard> EDITION_NON_PROMO = paperCard -> {
@@ -1497,6 +1631,9 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
                 // Just in case the card is listed in the edition file but Forge doesn't support it
                 continue;
             }
+            if (isHidden(card)) {
+                continue;
+            }
 
             cards.add(card);
         }
@@ -1542,19 +1679,17 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
 
     @Override
     public Predicate<? super PaperCard> wasPrintedInSets(Collection<String> setCodes) {
-        Set<String> sets = new HashSet<>(setCodes);
         return paperCard -> getAllCards(paperCard).stream()
                 .map(PaperCard::getEdition).anyMatch(editionCode ->
-                    sets.contains(editionCode) &&
+                    setCodes.contains(editionCode) &&
                         StaticData.instance().getCardEdition(editionCode).isCardObtainable(paperCard.getName())
                 );
     }
 
     // This Predicate validates if a card is legal in a given format (identified by the list of allowed sets)
     @Override
-    public Predicate<? super PaperCard> isLegal(Collection<String> allowedSetCodes){
-        Set<String> sets = new HashSet<>(allowedSetCodes);
-        return paperCard -> paperCard != null && sets.contains(paperCard.getEdition());
+    public Predicate<? super PaperCard> isLegal(Collection<String> allowedSetCodes) {
+        return paperCard -> paperCard != null && allowedSetCodes.contains(paperCard.getEdition());
     }
 
     // This Predicate validates if a card was printed at [rarity], on any of its printings

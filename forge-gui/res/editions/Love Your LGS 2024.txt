@@ -5,6 +5,7 @@ Name=Love Your LGS 2024
 CardLang=mixed
 Type=Promo
 ScryfallCode=PLG24
+TokensCode=PLG24
 
 [cards]
 1 R Sakura-Tribe Elder @Victor Adame Minguez

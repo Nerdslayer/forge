@@ -1,5 +1,7 @@
 package forge.adventure.scene;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Vector2;
@@ -85,7 +87,7 @@ public final class ChallengesScene extends UIScene {
     private ChallengesScene() {
         super(Forge.isLandscapeMode() ? "ui/challenges.json" : "ui/challenges_portrait.json");
         boolean shandalar = ChallengeProgress.hasShandalarStoryChallenges();
-        entries = CHALLENGES.stream().filter(entry -> shandalar || entry.challenge().artifact() == null).toList();
+        entries = CHALLENGES.stream().filter(entry -> shandalar || entry.challenge().artifact() == null).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         levelPanel = ui.findActor("levelPanel");
         listPanel = ui.findActor("listPanel");
         detailPanel = ui.findActor("detailPanel");

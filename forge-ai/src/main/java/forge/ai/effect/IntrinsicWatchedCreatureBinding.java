@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,7 +64,7 @@ record IntrinsicWatchedCreatureBinding(PermanentProfile creature, boolean battle
         final var eligible = model.creatureProfiles().entries().stream()
                 .filter(entry -> entry.value().present() && filter.matches(entry.value())
                         && IntrinsicCreatureEntryTriggerAdapter.matchesEventCondition(parameters, host,
-                                entry.value().power(), entry.value().toughness())).toList();
+                                entry.value().power(), entry.value().toughness())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final double total = eligible.stream().mapToDouble(WeightedValue::weight).sum();
         if (total == 0) { return Optional.of(List.of()); }
         final List<WeightedValue<Integer>> controllerCases = owners.contains("YouCtrl")
@@ -84,7 +86,7 @@ record IntrinsicWatchedCreatureBinding(PermanentProfile creature, boolean battle
             return controllerCases.stream().map(controller -> new WeightedValue<>(new IntrinsicWatchedCreatureBinding(new PermanentProfile(true,
                     PermanentKind.CREATURE, controller.value() == 0, profile.power(), profile.toughness(), keywords), !death),
                     entry.weight() / total * controller.weight()));
-        }).toList());
+        }).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 
     Map<String, String> bindVariables(final Map<String, String> variables) {
@@ -101,7 +103,7 @@ record IntrinsicWatchedCreatureBinding(PermanentProfile creature, boolean battle
         // TODO: Batch/event-object targets, mutable resolution-time characteristics, entry
         // replacements and delayed event scopes require explicit object state, not this snapshot.
         return new AbilityOutcomeDescription(node.path(), node.api(), parameters,
-                node.choices().stream().map(this::bindOutcome).toList(), bindOutcome(node.next()), node.issue());
+                node.choices().stream().map(this::bindOutcome).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), bindOutcome(node.next()), node.issue());
     }
 
     private String bindQuantity(final String expression) {

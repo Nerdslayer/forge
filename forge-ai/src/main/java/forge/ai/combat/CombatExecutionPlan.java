@@ -78,8 +78,8 @@ public final class CombatExecutionPlan {
                 || !assignment.attackersToDefenders().containsKey(attacker.getId())
                 || before.legacyDamageOrder() && overrideOrder) { invalidate(); return Optional.empty(); }
         final List<Integer> expected = assignment.blockersByAttacker().getOrDefault(attacker.getId(), List.of()).stream()
-                .filter(id -> first || !afterFirstStrike.lostCreatures().contains(id)).toList();
-        final List<Integer> provided = java.util.stream.StreamSupport.stream(blockers.spliterator(), false).map(Card::getId).toList();
+                .filter(id -> first || !afterFirstStrike.lostCreatures().contains(id)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
+        final List<Integer> provided = java.util.stream.StreamSupport.stream(blockers.spliterator(), false).map(Card::getId).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         for (final Card card : blockers) {
             if (!identityMatches(card)) { invalidate(); return Optional.empty(); }
         }
@@ -98,7 +98,7 @@ public final class CombatExecutionPlan {
         final Set<Integer> priorLosses = first ? Set.of() : afterFirstStrike.lostCreatures();
         final List<CombatDamageAllocation.Target> targets = expected.stream().map(id -> new CombatDamageAllocation.Target(id,
                 deathtouch ? 1 : Math.max(0, before.creatureAfterLosses(id, priorLosses).toughness() - (first
-                        ? before.creatures().get(id).markedDamage() : afterFirstStrike.survivors().get(id).markedDamage())))).toList();
+                        ? before.creatures().get(id).markedDamage() : afterFirstStrike.survivors().get(id).markedDamage())))).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         if (damage != before.creatureAfterLosses(attacker.getId(), priorLosses).combatDamage()
                 || !CombatDamageAllocation.isLegal(damage, targets, before.creatures().get(attacker.getId()).trample()
                         || assignment.blockersByAttacker().getOrDefault(attacker.getId(), List.of()).isEmpty(),
@@ -146,8 +146,8 @@ public final class CombatExecutionPlan {
                 || current.legacyDamageOrder() != before.legacyDamageOrder()
                 || !before.triggers().isEmpty() && !current.resources().equals(regular
                         ? afterFirstStrike.outcomes().resourcesAfter() : before.resources())
-                || !current.triggers().equals(before.triggers().stream().filter(trigger -> !lostProviders.contains(trigger.ability().sourceId())).toList())
-                || !current.preventionRules().equals(before.preventionRules().stream().filter(rule -> !lostProviders.contains(rule.providerId())).toList())
+                || !current.triggers().equals(before.triggers().stream().filter(trigger -> !lostProviders.contains(trigger.ability().sourceId())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)))
+                || !current.preventionRules().equals(before.preventionRules().stream().filter(rule -> !lostProviders.contains(rule.providerId())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)))
                 || !current.protection().equals(before.protection().surviving(lostProviders))
                 || !current.departures().entries().equals(expectedDepartures)
                 || !current.staticWorlds().providers().equals(expectedStatics.providers())

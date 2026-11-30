@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
@@ -32,7 +34,7 @@ final class IntrinsicRepeatedOutcomeNormalizer {
         // TODO: Multiple opponents, card/ability loops, ordering, remembered accumulation and
         // event-table reactions need explicit cases rather than arbitrary loop multipliers.
         return new AbilityOutcomeDescription(node.path(), node.api(), node.parameters(),
-                node.choices().stream().map(child -> normalize(child, depth + 1)).toList(), next, node.issue());
+                node.choices().stream().map(child -> normalize(child, depth + 1)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), next, node.issue());
     }
 
     private static AbilityOutcomeDescription bindOpponent(final AbilityOutcomeDescription node, final int depth) {
@@ -47,7 +49,7 @@ final class IntrinsicRepeatedOutcomeNormalizer {
             }
         }
         return new AbilityOutcomeDescription(node.path(), node.api(), parameters,
-                node.choices().stream().map(child -> bindOpponent(child, depth + 1)).toList(),
+                node.choices().stream().map(child -> bindOpponent(child, depth + 1)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
                 bindOpponent(node.next(), depth + 1), node.issue());
     }
 

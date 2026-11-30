@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -41,7 +43,7 @@ final class IntrinsicSourceProfileResolver {
     static Optional<List<WeightedValue<PermanentProfile>>> resolve(final CardState state,
             final PermanentProfile base, final IntrinsicReferenceModel model) {
         return resolveCases(state, base, model).map(cases -> cases.stream()
-                .map(reference -> new WeightedValue<>(reference.value().profile(), reference.weight())).toList());
+                .map(reference -> new WeightedValue<>(reference.value().profile(), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 
     static Optional<List<WeightedValue<SourceCase>>> resolveCases(final CardState state,

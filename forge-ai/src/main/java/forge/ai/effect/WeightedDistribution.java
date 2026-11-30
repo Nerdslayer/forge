@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -22,7 +24,7 @@ public final class WeightedDistribution<T> {
         this.entries = entries.stream()
                 .filter(entry -> entry.weight() > 0)
                 .map(entry -> new WeightedValue<>(entry.value(), entry.weight() / total))
-                .toList();
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         if (!isNormalized(this.entries)) {
             throw new IllegalArgumentException("Distribution weights did not normalize");
         }
@@ -41,7 +43,7 @@ public final class WeightedDistribution<T> {
         Objects.requireNonNull(mapper, "mapper");
         return new WeightedDistribution<>(entries.stream()
                 .map(entry -> new WeightedValue<>(mapper.apply(entry.value()), entry.weight()))
-                .toList());
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 
     private static boolean isNormalized(final List<? extends WeightedValue<?>> values) {

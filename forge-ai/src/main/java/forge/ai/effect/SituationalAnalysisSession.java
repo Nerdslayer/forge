@@ -1,6 +1,7 @@
 package forge.ai.effect;
 
 import java.util.ArrayList;
+import java.util.stream.Collectors;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.HashMap;
@@ -215,7 +216,7 @@ public final class SituationalAnalysisSession implements AutoCloseable {
         final List<Object> nextInputs = probeInputs(structural);
         final List<Object> nextStructure = structural ? nextInputs : nextInputs.stream()
                 .skip(1 + AiCardMemory.MemorySet.values().length)
-                .filter(input -> !(input instanceof AbilityInputs)).toList();
+                .filter(input -> !(input instanceof AbilityInputs)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         if (structuralInputs != null && !structuralInputs.equals(nextStructure)) {
             invalidate();
         }

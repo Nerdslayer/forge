@@ -1,5 +1,6 @@
 package forge.ai.combat;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,7 +51,7 @@ final class CombatAttackEquivalence {
                     snapshot.observedAttackers().contains(id), snapshot.observedBlockers().contains(id));
             keys.put(id, key);
         }
-        for (final int id : candidates.stream().sorted().toList()) {
+        for (final int id : candidates.stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
             final Key key = keys.get(id);
             if (key == null || committed.containsKey(id)
                     || standardPressure && !safeStandardContinuation(id, keys, snapshot, committed)) {

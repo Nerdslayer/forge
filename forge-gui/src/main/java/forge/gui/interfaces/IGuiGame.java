@@ -87,6 +87,11 @@ public interface IGuiGame {
     }
     void updateButtons(PlayerView owner, String label1, String label2, boolean enable1, boolean enable2, boolean focus1);
 
+    /** Updates buttons while explicitly identifying whether Cancel represents Undo. */
+    default void updateButtons(PlayerView owner, String label1, String label2, boolean enable1, boolean enable2, boolean focus1, boolean undoAvailable) {
+        updateButtons(owner, label1, label2, enable1, enable2, focus1);
+    }
+
     /** Plays a coin flip animation and blocks until it finishes. No-op by default. */
     default void showCoinFlip(boolean heads, String caption, boolean waitForTap) {}
     default void showFlipOntoBattlefield(CardView flipped, CardView target, List<CardView> hit, List<CardView> battlefield, int timesFlipped) {}
@@ -132,8 +137,6 @@ public interface IGuiGame {
     }
     default void updateCards(Iterable<CardView> cards) {}
     default void updateCardsNetSafe(FCollectionView<CardView> cards) { updateCards(isNetGame() ? cards.threadSafeIterable() : cards); }
-
-    void updateRevealedCards(TrackableCollection<CardView> collection);
 
     default void refreshCardDetails(Iterable<CardView> cards) {}
     default void refreshField() {}
@@ -181,6 +184,19 @@ public interface IGuiGame {
         return confirm(c, question, true, InputConfirm.defaultOptions);
     }
     boolean confirm(CardView c, String question, boolean defaultIsYes, List<String> options);
+
+    /** Blocking confirmation showing the host card together with every affected card. */
+    default boolean confirmWithCards(CardView host, List<CardView> affected, String question, boolean defaultIsYes, List<String> options) {
+        return confirm(host, question, defaultIsYes, options);
+    }
+
+    /**
+     * Opens a view of the affected cards for a confirmation that is answered with the prompt buttons.
+     * Calling it again while the view is open must not undo the player hiding it.
+     */
+    default void showAffectedCards(PlayerView owner, CardView host, List<CardView> affected, String question) { }
+
+    default void hideAffectedCards() { }
 
     // returned Object will never be null
     default <T> List<T> getChoices(final String message, final int min, final int max, final List<T> choices) {
@@ -255,8 +271,13 @@ public interface IGuiGame {
 
     List<GameEntityView> chooseEntitiesForEffect(String title, List<? extends GameEntityView> optionList, int min, int max, DelayedReveal delayedReveal);
 
-    // show a list of cards and allow some of them to be moved around and return new list
-    List<CardView> manipulateCardList(String title, final Iterable<CardView> cards, final Iterable<CardView> manipulable, boolean toTop, boolean toBottom, boolean toAnywhere);
+    /**
+     * Lets the player sort some cards of their library into two piles, the top of the library and a second one.
+     *
+     * @param secondPile the zone the second pile goes to, where the library means its bottom
+     * @return all the cards: the top pile, the cards that were not manipulable, and the second pile
+     */
+    List<CardView> manipulateCardList(String title, final Iterable<CardView> cards, final Iterable<CardView> manipulable, ZoneType secondPile);
 
     void setCard(CardView card);
 
@@ -277,12 +298,9 @@ public interface IGuiGame {
     default boolean canPickStackTargets() { return false; }
     boolean isSelecting();
 
-    void setWeaklySelectable(final Iterable<CardView> cards);
-    void clearWeaklySelectable();
-
     /**
-     * Cards revealed to the player for the current prompt, until {@link #hideRevealedCards()}; the GUI chooses how
-     * to display them. Unrelated to {@link #updateRevealedCards}, which records the match's reveal history.
+     * Cards revealed to the player, until {@link #hideRevealedCards()}. The GUI chooses how to display them, and may
+     * keep them in its reveal history.
      */
     default void showRevealedCards(Iterable<CardView> cards) {}
     default void hideRevealedCards() {}

@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,7 +31,7 @@ final class IntrinsicLoyaltyAbilityEvaluator {
             final BiFunction<AbilityDescription, PermanentProfile, AbilityValue> outcomes) {
         if (source.kind() != PermanentKind.PLANESWALKER) { return Map.of(); }
         final var modes = descriptions.stream().filter(ability -> ability.origin() == CardAbilityTraversal.Origin.ACTIVATION
-                && "True".equals(ability.parameters().get("Planeswalker"))).toList();
+                && "True".equals(ability.parameters().get("Planeswalker"))).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         if (modes.isEmpty()) { return Map.of(); }
         final Map<String, AbilityDescription> byPath = new LinkedHashMap<>();
         final List<IntrinsicLoyaltyOpportunityPlanner.Option> options = new ArrayList<>();
@@ -89,7 +91,7 @@ final class IntrinsicLoyaltyAbilityEvaluator {
             // Coverage describes selection among the whole shared family. A zero contribution
             // may mean another mode was better, not that this mode lacks outcome support.
             final var aggregate = new IntrinsicReferenceAggregate(contribution.value(), complete ? 1 : 0, 0,
-                    complete ? 0 : 1, 0, 0, reasons.stream().distinct().toList());
+                    complete ? 0 : 1, 0, 0, reasons.stream().distinct().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
             result.put(option.path(), new AbilityValue(option.path(), contribution.expectedUses(), aggregate,
                     SupportStatus.SUPPORTED, outcomeStatus, contribution.currentTurnUses()));
         }

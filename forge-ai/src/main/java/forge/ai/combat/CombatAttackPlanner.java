@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -191,7 +193,7 @@ public final class CombatAttackPlanner {
             all.addAttackerForValidation(card, resolveDestination(ai, defender, CombatAttackDestination.fromKey(initial)));
         }
         if (!CombatUtil.validateAttackers(fixed)) { reasons.add("Incomplete mandatory attacks need a constraint-preserving adapter"); }
-        if (!all.getAttackers().stream().map(Card::getId).toList().containsAll(fixedIds.keySet())) {
+        if (!all.getAttackers().stream().map(Card::getId).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)).containsAll(fixedIds.keySet())) {
             reasons.add("A fixed attacker is no longer an admitted public legal alternative");
         }
         final var captured = PublicCombatSnapshot.capture(ai, all, budget::tryConsume);

@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -59,9 +61,9 @@ public final class CombatAttackSearch {
         if (!alternatives.attackersToDefenders().keySet().containsAll(fixedAttackers)) {
             return rejected(Set.of("Fixed attackers are absent from public legal alternatives"));
         }
-        final List<Integer> fixed = fixedAttackers.stream().sorted().toList();
+        final List<Integer> fixed = fixedAttackers.stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final List<Integer> optional = alternatives.attackersToDefenders().keySet().stream()
-                .filter(id -> !fixedAttackers.contains(id)).sorted().toList();
+                .filter(id -> !fixedAttackers.contains(id)).sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final Evaluation evaluation = new Evaluation(alternatives, values, readiness, budget, reasons, crews);
         final var representatives = CombatAttackEquivalence.representatives(alternatives, values, readiness, optional);
         final var selection = GreedyAttackCandidates.select(fixed, optional, evaluation::evaluate,
@@ -172,7 +174,7 @@ public final class CombatAttackSearch {
             final var cached = completed.get(current.attackersToDefenders());
             if (cached != null) { cacheHits++; return cached; }
             boolean candidateSupported = true;
-            final List<Integer> group = current.attackersToDefenders().keySet().stream().sorted().toList();
+            final List<Integer> group = current.attackersToDefenders().keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
             final CombatBlockSearch.Result blocks = CombatBlockSearch.searchWithReplySafety(current, values, budget,
                     state -> forecasts.reply(current, state), state -> forecasts.pressure(current, state));
             reasons.addAll(blocks.reasons());
@@ -237,7 +239,7 @@ public final class CombatAttackSearch {
             if (!blocks.outcomeDomainComplete() || !blocks.searchExhaustive() || blocks.best().isEmpty()) { return null; }
             final var combat = blocks.best().orElseThrow();
             if (combat.projection().terminal() != CombatProjection.Terminal.WIN) { return null; }
-            return new Candidate(current.attackersToDefenders().keySet().stream().sorted().toList(), combat,
+            return new Candidate(current.attackersToDefenders().keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), combat,
                     Optional.empty(), 0, current.ignoredEffects().isEmpty(), Optional.empty());
         }
     }

@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -88,7 +90,7 @@ final class IntrinsicTriggerBindingNormalizer {
         // TODO: Multiplayer, joint caster/target populations and caster-dependent conditions.
         return java.util.Optional.of(model.quantities().distribution(quantity).entries().stream().map(reference ->
                 new WeightedValue<>(new AbilityDescription(ability.path(), ability.origin(), ability.provenance(), ability.parameters(),
-                        reference.value() == 0 ? friendly : bindRecipient(ability.outcome(), "Opponent", aliases, 0)), reference.weight())).toList());
+                        reference.value() == 0 ? friendly : bindRecipient(ability.outcome(), "Opponent", aliases, 0)), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 
     private static java.util.Set<String> targetingAliases(final Map<String, String> parameters) {
@@ -113,7 +115,7 @@ final class IntrinsicTriggerBindingNormalizer {
         if (node == null || depth > 24 || "ImmediateTrigger".equals(node.api()) || "DelayedTrigger".equals(node.api())) { return node; }
         final Map<String, String> parameters = bindRecipientParameters(node.parameters(), recipient, aliases);
         return new AbilityOutcomeDescription(node.path(), node.api(), parameters,
-                node.choices().stream().map(choice -> bindRecipient(choice, recipient, aliases, depth + 1)).toList(),
+                node.choices().stream().map(choice -> bindRecipient(choice, recipient, aliases, depth + 1)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
                 bindRecipient(node.next(), recipient, aliases, depth + 1), node.issue());
     }
 

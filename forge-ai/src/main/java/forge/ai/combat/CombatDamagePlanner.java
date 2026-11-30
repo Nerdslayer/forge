@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,7 +58,7 @@ public final class CombatDamagePlanner {
         }
         final Map<Integer, List<Integer>> blocks = new LinkedHashMap<>();
         combat.getAttackers().forEach(card -> {
-            final List<Integer> ids = combat.getBlockers(card).stream().map(blocker -> blocker.getId()).toList();
+            final List<Integer> ids = combat.getBlockers(card).stream().map(blocker -> blocker.getId()).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
             if (!ids.isEmpty()) { blocks.put(card.getId(), ids); }
         });
         if (!chooseOrders && snapshot.legacyDamageOrder() && blocks.values().stream().anyMatch(group -> group.size() > 1)) {
@@ -98,12 +100,12 @@ public final class CombatDamagePlanner {
                 && result.best().orElseThrow().projection().terminal() == CombatProjection.Terminal.WIN;
         if (!result.outcomeSupported() || !result.exhaustive() || !supported[0] && !certifiedWin || result.best().isEmpty()) {
             reasons.add("No sufficiently supported complete execution allocation/reply result");
-            return new Preparation(Optional.empty(), Optional.of(result), reasons.stream().distinct().toList(), Optional.empty());
+            return new Preparation(Optional.empty(), Optional.of(result), reasons.stream().distinct().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), Optional.empty());
         }
         final var chosen = result.best().orElseThrow();
         final var execution = CombatExecutionPlan.create(observer, combat, snapshot, chosen.assignment(), chosen.damagePlan());
         if (execution.isEmpty()) { reasons.add("Actual combat state failed execution-plan validation"); }
-        return new Preparation(execution, Optional.of(result), reasons.stream().distinct().toList(),
+        return new Preparation(execution, Optional.of(result), reasons.stream().distinct().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
                 forecasts.cachedPressure(snapshot, chosen.projection()));
     }
 

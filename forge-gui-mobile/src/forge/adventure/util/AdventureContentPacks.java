@@ -1,5 +1,7 @@
 package forge.adventure.util;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Json;
 import com.google.gson.JsonArray;
@@ -137,7 +139,7 @@ public final class AdventureContentPacks {
         Path root = packRoot;
         if (!Files.isDirectory(root)) return;
         try (var folders = Files.list(root)) {
-            for (Path folder : folders.sorted().toList()) {
+            for (Path folder : folders.sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                 if (!folder.toRealPath().startsWith(resourceRoot.toRealPath())) continue;
                 Path manifest = folder.resolve("manifest.json");
                 if (!Files.isRegularFile(manifest)) continue;

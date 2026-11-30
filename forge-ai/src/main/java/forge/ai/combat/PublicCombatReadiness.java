@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -97,7 +99,7 @@ public record PublicCombatReadiness(int nextActivePlayerId, Set<Integer> canAtta
             // concrete combat draws. Frozen starting hands would misprice the latter.
             ignored.add("Scheduled draws before combat outcomes need resource projection");
         }
-        final List<Card> creatures = observer.getGame().getCardsIn(ZoneType.Battlefield).stream().filter(Card::isCreature).toList();
+        final List<Card> creatures = observer.getGame().getCardsIn(ZoneType.Battlefield).stream().filter(Card::isCreature).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         for (final Card attacker : creatures) {
             if (!checkpoint.getAsBoolean()) { return null; }
             if (attacker.isPhasedOut()) { reasons.add("Next-turn phasing readiness is not projected"); continue; }

@@ -107,7 +107,7 @@ final class LifeGainProductionExtractor implements EffectProductionExtractor {
             for (int i = 0; i < damageSteps; i++) {
                 final Map<AbilityKey, Object> damageParameters = createDamageParameters(
                         attacker, defender, damagePerStep);
-                trigger.setTriggeringObjects(outcome, damageParameters);
+                outcome.setTriggeringObjects(trigger.buildTriggeringObjects(damageParameters));
                 final EffectProduction production = createProduction(
                         source, outcome, 1, damageParameters, events.size() == 0);
                 if (production != null) {

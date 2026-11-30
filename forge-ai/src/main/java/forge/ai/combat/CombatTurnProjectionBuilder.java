@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,7 +99,7 @@ final class CombatTurnProjectionBuilder {
         }
         final List<Integer> eligible = creatures.keySet().stream()
                 .filter(id -> creatures.get(id).controllerId() == active && !creatures.get(id).tapped()
-                        && readiness.canAttackNextTurn().contains(id)).sorted().toList();
+                        && readiness.canAttackNextTurn().contains(id)).sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final Map<Integer, Integer> attacks = new LinkedHashMap<>();
         final Map<Integer, Set<Integer>> blockers = new LinkedHashMap<>();
         for (final int id : eligible) {
@@ -115,8 +117,8 @@ final class CombatTurnProjectionBuilder {
         }
         final PublicCombatSnapshot alternatives = new PublicCombatSnapshot(before.observingPlayerId(), active, defending,
                 creatures, players, attacks, blockers, List.of(), List.of(), before.legacyDamageOrder(), resources,
-                before.triggers().stream().filter(trigger -> !gone.contains(trigger.ability().sourceId())).toList(), Set.of(), Set.of(),
-                before.preventionRules().stream().filter(rule -> !gone.contains(rule.providerId())).toList(),
+                before.triggers().stream().filter(trigger -> !gone.contains(trigger.ability().sourceId())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), Set.of(), Set.of(),
+                before.preventionRules().stream().filter(rule -> !gone.contains(rule.providerId())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
                 before.staticWorlds().surviving(gone).withoutCreatures(before.temporaryCrew()).afterExaltedCleanup(before.exalted()), readiness.ignoredEffects(), walkers,
                 before.singletonPermutationSafe() && readiness.singletonPermutationSafe(), before.protection().surviving(gone).surviving(before.temporaryCrew()),
                 PreparedCombatDepartures.empty(), Set.of(), nextExalted);

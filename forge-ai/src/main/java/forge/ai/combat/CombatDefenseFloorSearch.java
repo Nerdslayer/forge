@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -40,7 +42,7 @@ final class CombatDefenseFloorSearch {
         fixed = fixed0;
         budget = budget0;
         evaluator = new CombatBlockSearch.ImmediateEvaluator(snapshot, values, fixed, budget);
-        attackers = snapshot.attackersToDefenders().keySet().stream().sorted().toList();
+        attackers = snapshot.attackersToDefenders().keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     static CombatBlockSearch.Seeds prepare(final PublicCombatSnapshot snapshot, final PreparedCombatValuation values,
@@ -93,7 +95,7 @@ final class CombatDefenseFloorSearch {
                 + ", refinementBounded=" + (!capacity() || groups == budget.scale(MAX_GROUPS))
                 + ", bestSource=" + bestSource + ", baseline=" + describe(baseline) + ", best=" + describe(best));
         reasons.addAll(evaluator.failures());
-        final var assignments = retained().stream().map(CombatBlockSearch.Candidate::assignment).toList();
+        final var assignments = retained().stream().map(CombatBlockSearch.Candidate::assignment).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         return new CombatBlockSearch.Seeds(new CombatBlockSearch.Result(Optional.ofNullable(best), Optional.ofNullable(baseline),
                 false, best != null, budget.used() - started, reasons, evaluator.evaluations(), evaluator.cacheHits(), best != null), assignments);
     }
@@ -157,7 +159,7 @@ final class CombatDefenseFloorSearch {
         final Map<Integer, List<Integer>> options = new LinkedHashMap<>();
         for (final int attacker : attackers) {
             if (!budget.tryConsume()) { return false; }
-            options.put(attacker, snapshot.legalBlockers().getOrDefault(attacker, Set.of()).stream().sorted().toList());
+            options.put(attacker, snapshot.legalBlockers().getOrDefault(attacker, Set.of()).stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
             final var required = fixed.getOrDefault(attacker, List.of());
             if (!blocks.getOrDefault(attacker, List.of()).equals(required)) { replace(blocks, attacker, required, budget.nodeAllowance(budget.scale(64))); }
         }
@@ -210,7 +212,7 @@ final class CombatDefenseFloorSearch {
                         || !fixed.getOrDefault(target, List.of()).isEmpty()) { continue; }
                 final var old = blocks.getOrDefault(target, List.of());
                 if (old.size() > 1) { continue; }
-                for (final int replacement : snapshot.legalBlockers().getOrDefault(donor, Set.of()).stream().sorted().toList()) {
+                for (final int replacement : snapshot.legalBlockers().getOrDefault(donor, Set.of()).stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                     if (!capacity() || !budget.tryConsume()) { return; }
                     if (replacement == moving || usedElsewhere(blocks, donor).contains(replacement) && !old.contains(replacement)) { continue; }
                     final var proposal = new LinkedHashMap<>(blocks);
@@ -228,7 +230,7 @@ final class CombatDefenseFloorSearch {
             final var body = snapshot.combatCreature(attacker);
             if (body.maximumBlockers() < 2 || body.minimumBlockers() > 4) { continue; }
             final var used = usedElsewhere(blocks, attacker);
-            final var pool = snapshot.legalBlockers().getOrDefault(attacker, Set.of()).stream().filter(id -> !used.contains(id)).sorted().toList();
+            final var pool = snapshot.legalBlockers().getOrDefault(attacker, Set.of()).stream().filter(id -> !used.contains(id)).sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
             final List<Comparator<Integer>> orders = List.of(
                     Comparator.<Integer>comparingInt(id -> snapshot.creatures().get(id).combatDamage()).reversed(),
                     Comparator.<Integer>comparingInt(id -> snapshot.creatures().get(id).toughness() - snapshot.creatures().get(id).markedDamage()).reversed(),
@@ -236,11 +238,11 @@ final class CombatDefenseFloorSearch {
                     Comparator.<Integer>comparingLong(id -> snapshot.legalBlockers().values().stream().filter(set -> set.contains(id)).count()));
             final Set<List<Integer>> proposals = new LinkedHashSet<>();
             for (final var order : orders) {
-                final var sorted = pool.stream().sorted(order.thenComparingInt(Integer::intValue)).toList();
+                final var sorted = pool.stream().sorted(order.thenComparingInt(Integer::intValue)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
                 for (int size = Math.max(2, body.minimumBlockers()); size <= Math.min(Math.min(4, body.maximumBlockers()), sorted.size()); size++) {
                     final var group = new LinkedHashSet<>(fixed.getOrDefault(attacker, List.of()));
                     for (final int id : sorted) { if (group.size() < size) { group.add(id); } }
-                    if (group.size() <= 4) { proposals.add(group.stream().sorted().toList()); }
+                    if (group.size() <= 4) { proposals.add(group.stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))); }
                 }
             }
             for (final var group : proposals) {

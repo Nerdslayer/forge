@@ -1,5 +1,7 @@
 package forge.adventure.util;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import com.badlogic.gdx.utils.Array;
 import forge.Forge;
 import forge.adventure.character.EnemySprite;
@@ -208,7 +210,7 @@ public final class ChallengeProgress {
             if (challenge.enabled().contains(Challenge.WASTED_POTENTIAL)) {
                 List<PaperCard> lands = opponent == null ? List.of() : opponent.getMain().getFilteredPool(NONBASIC_LAND).toFlatList();
                 if (lands.isEmpty()) {
-                    lands = FModel.getMagicDb().getCommonCards().getUniqueCards().stream().filter(NONBASIC_LAND).toList();
+                    lands = FModel.getMagicDb().getCommonCards().getUniqueCards().stream().filter(NONBASIC_LAND).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
                 }
                 extraCards += addRandomCard(rewards, lands, random);
             }

@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -41,7 +43,7 @@ final class CombatAttackDestinationSearch {
                         .thenComparingInt(w -> {
                             final int denial = PlaneswalkerUltimateThreatEvaluator.damageRequired(w.loyalty(), w.ultimateThreshold());
                             return w.ultimateThreat().potential() && denial > 0 ? denial : w.loyalty();
-                        }).thenComparingInt(PublicCombatSnapshot.Planeswalker::id)).toList();
+                        }).thenComparingInt(PublicCombatSnapshot.Planeswalker::id)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     private static final class Search {
@@ -85,7 +87,7 @@ final class CombatAttackDestinationSearch {
             final var baseline = evaluate(fixed);
             if (baseline == null) {
                 // All-out is a safeguard, not proof that no smaller winning declaration exists.
-                for (final int id : playerAll.keySet().stream().sorted().toList()) {
+                for (final int id : playerAll.keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                     if (fixed.containsKey(id) || immediateAllowance.remaining() == 0) { continue; }
                     final Map<Integer, Integer> singleton = new LinkedHashMap<>(fixed);
                     singleton.put(id, snapshot.defendingPlayerId());
@@ -104,7 +106,7 @@ final class CombatAttackDestinationSearch {
             routes.add(baseline);
             final List<PublicCombatSnapshot.Planeswalker> walkers = priorityWalkers(snapshot, values);
             reasons.add("Walker priority basis=" + (allWalkerAbilitiesComplete(snapshot, values) ? "ability_value" : "mana_value")
-                    + "; ordered sources=" + walkers.stream().map(PublicCombatSnapshot.Planeswalker::id).toList());
+                    + "; ordered sources=" + walkers.stream().map(PublicCombatSnapshot.Planeswalker::id).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
             for (final var walker : walkers) {
                 if (!complete) { break; }
                 final List<CombatAttackSearch.Candidate> extensions = new ArrayList<>(routes);
@@ -133,7 +135,7 @@ final class CombatAttackDestinationSearch {
 
         private List<CombatAttackSearch.Candidate> allocate(final Map<Integer, Integer> committed,
                 final int target, final PublicCombatSnapshot.Planeswalker walker) {
-            final List<Integer> optional = legal.keySet().stream().filter(id -> !committed.containsKey(id) && legal.get(id).contains(target)).sorted().toList();
+            final List<Integer> optional = legal.keySet().stream().filter(id -> !committed.containsKey(id) && legal.get(id).contains(target)).sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
             final Function<List<Integer>, CombatAttackSearch.Candidate> extension = ids -> {
                 final Map<Integer, Integer> assignments = new LinkedHashMap<>(committed);
                 ids.stream().filter(id -> !committed.containsKey(id)).forEach(id -> assignments.put(id, target));
@@ -143,7 +145,7 @@ final class CombatAttackDestinationSearch {
                     committed, legal, target, true);
             reasons.add("Equivalent destination singleton rankings reused: "
                     + (optional.size() - representatives.values().stream().distinct().count()));
-            final var selection = GreedyAttackCandidates.select(committed.keySet().stream().sorted().toList(), optional,
+            final var selection = GreedyAttackCandidates.select(committed.keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), optional,
                     extension, CombatAttackDestinationSearch::compare, CombatAttackDestinationSearch::compareSelection, id -> representatives.get(id));
             complete &= selection.complete();
             final List<CombatAttackSearch.Candidate> result = new ArrayList<>();
@@ -168,7 +170,7 @@ final class CombatAttackDestinationSearch {
             final Map<Map<Integer, Integer>, CombatAttackSearch.Candidate> unique = new LinkedHashMap<>();
             candidates.forEach(c -> unique.putIfAbsent(c.combat().assignment().attackersToDefenders(), c));
             final List<CombatAttackSearch.Candidate> result = new ArrayList<>(unique.values().stream()
-                    .sorted((a, b) -> compareSelection(b, a)).limit(MAX_ROUTES - 1).toList());
+                    .sorted((a, b) -> compareSelection(b, a)).limit(MAX_ROUTES - 1).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
             if (!result.contains(baseline)) { result.add(baseline); }
             return result;
         }
@@ -186,7 +188,7 @@ final class CombatAttackDestinationSearch {
             for (final int id : best.attackers()) {
                 if (allowance.remaining() == 0) { break; }
                 if (fixed.containsKey(id)) { continue; }
-                for (final int target : legal.get(id).stream().sorted().toList()) {
+                for (final int target : legal.get(id).stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList))) {
                     if (allowance.remaining() == 0) { break; }
                     final Map<Integer, Integer> redirected = new LinkedHashMap<>(best.combat().assignment().attackersToDefenders());
                     redirected.put(id, target);

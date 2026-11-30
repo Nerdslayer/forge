@@ -1,5 +1,7 @@
 package forge.ai.effect;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.Map;
 import java.util.Set;
 
@@ -26,7 +28,7 @@ record IntrinsicEventScalarBinding(String expression, int amount) {
         final var parameters = new java.util.LinkedHashMap<>(node.parameters());
         parameters.replaceAll((key, value) -> bind(value));
         return new AbilityOutcomeDescription(node.path(), node.api(), parameters,
-                node.choices().stream().map(this::bindOutcome).toList(), bindOutcome(node.next()), node.issue());
+                node.choices().stream().map(this::bindOutcome).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), bindOutcome(node.next()), node.issue());
     }
 
     private String bind(final String value) {

@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -40,7 +42,7 @@ final class CombatCrewPreparation {
         final Map<Integer, Long> identities = new LinkedHashMap<>();
         final List<String> reasons = new ArrayList<>();
         final Map<Integer, List<String>> rules = new LinkedHashMap<>();
-        final List<Card> battlefield = observer.getGame().getCardsIn(ZoneType.Battlefield).stream().toList();
+        final List<Card> battlefield = observer.getGame().getCardsIn(ZoneType.Battlefield).stream().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         for (final Card card : battlefield) {
             if (!checkpoint.getAsBoolean()) { return Optional.empty(); }
             if (card.getController() == observer || !card.getController().isOpponentOf(observer) || card.isFaceDown()
@@ -71,7 +73,7 @@ final class CombatCrewPreparation {
                 final int required = Integer.parseInt(tap.getType().split("withTotalPowerGE")[1]);
                 final List<Card> pilots = battlefield.stream().filter(pilot -> !pilot.isFaceDown() && !pilot.isPhasedOut()
                         && pilot.getController() == card.getController() && pilot.isCreature() && pilot.canCrew()
-                        && pilot.getId() != card.getId()).sorted(java.util.Comparator.comparingInt(Card::getId)).toList();
+                        && pilot.getId() != card.getId()).sorted(java.util.Comparator.comparingInt(Card::getId)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
                 final Map<Integer, Integer> contributions = new LinkedHashMap<>();
                 for (final Card pilot : pilots) {
                     if (!checkpoint.getAsBoolean()) { return Optional.empty(); }

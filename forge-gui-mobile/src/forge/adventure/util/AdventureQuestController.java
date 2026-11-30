@@ -225,6 +225,8 @@ public class AdventureQuestController implements Serializable {
             if (toRemove.oneTime && toRemove.completed && !toRemove.failed) {
                 grantCompletionItem(toRemove);
             }
+            if (!toRemove.failed)
+                Current.player().getUnseenFinishedQuests().add(toRemove);
             //Todo: Add quest to a separate "completed / failed" log?
         }
     }

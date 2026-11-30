@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -145,7 +147,7 @@ public final class CombatBlockPlanner {
     private static Map<Integer, List<Integer>> fixedBlocks(final Combat combat) {
         final Map<Integer, List<Integer>> blocks = new LinkedHashMap<>();
         combat.getAttackers().forEach(attacker -> {
-            final List<Integer> group = combat.getBlockers(attacker).stream().map(Card::getId).sorted().toList();
+            final List<Integer> group = combat.getBlockers(attacker).stream().map(Card::getId).sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
             if (!group.isEmpty()) { blocks.put(attacker.getId(), group); }
         });
         return Map.copyOf(blocks);

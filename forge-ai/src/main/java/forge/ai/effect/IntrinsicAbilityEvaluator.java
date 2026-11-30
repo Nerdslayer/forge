@@ -1,5 +1,6 @@
 package forge.ai.effect;
 
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -137,7 +138,7 @@ public final class IntrinsicAbilityEvaluator {
         if (profiles == null) {
             return new DefinitionEvaluation(descriptions, descriptions.stream().map(ability -> unsupported(ability,
                     "Variable creature characteristics require a supported reference quantity",
-                    SupportStatus.UNSUPPORTED, SupportStatus.NOT_EVALUATED)).toList());
+                    SupportStatus.UNSUPPORTED, SupportStatus.NOT_EVALUATED)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         }
         final EntryTiming timing = keywords.stream().anyMatch("Flash"::equalsIgnoreCase)
                 ? EntryTiming.FLASH_LATE_TURN : EntryTiming.NORMAL_SPEED;
@@ -160,8 +161,8 @@ public final class IntrinsicAbilityEvaluator {
             }
             return IntrinsicAbilityValueAggregator.aggregate(profiles.stream().map(reference ->
                     new WeightedValue<>(evaluateDefinitionAbility(ability, reference.value().profile(), timing,
-                            tokenResolver, state.getSVars(), reference.value().quantities()), reference.weight())).toList());
-        }).toList();
+                            tokenResolver, state.getSVars(), reference.value().quantities()), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
+        }).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final var loyaltyCases = profiles.stream().map(reference -> new WeightedValue<>(IntrinsicLoyaltyAbilityEvaluator.evaluate(
                 descriptions, reference.value().profile(), model, settings, timing, (ability, paidSource) -> {
                     final var parameters = new LinkedHashMap<>(ability.parameters());
@@ -173,12 +174,12 @@ public final class IntrinsicAbilityEvaluator {
                     return evaluateDefinitionAbility(new AbilityDescription(ability.path(), CardAbilityTraversal.Origin.SPELL,
                             ability.provenance(), parameters, withoutExecutionMetadata(ability.outcome(), 0)), paidSource, timing,
                             tokenResolver, state.getSVars(), reference.value().quantities());
-                }), reference.weight())).toList();
+                }), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final List<AbilityValue> sharedValues = values.stream().map(value -> {
             if (loyaltyCases.stream().anyMatch(reference -> !reference.value().containsKey(value.path()))) { return value; }
             return IntrinsicAbilityValueAggregator.aggregate(loyaltyCases.stream().map(reference ->
-                    new WeightedValue<>(reference.value().get(value.path()), reference.weight())).toList());
-        }).toList();
+                    new WeightedValue<>(reference.value().get(value.path()), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
+        }).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         return new DefinitionEvaluation(descriptions, sharedValues);
     }
 
@@ -193,7 +194,7 @@ public final class IntrinsicAbilityEvaluator {
         if (recipientCases != null) {
             return IntrinsicAbilityValueAggregator.aggregate(recipientCases.stream().map(reference -> new WeightedValue<>(
                     evaluateDefinitionAbility(reference.value(), profile, timing, tokenResolver, variables, existingQuantities),
-                    reference.weight())).toList());
+                    reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         }
         final var playerComponent = IntrinsicOutgoingCombatDamageBinding.playerComponent(ability).orElse(null);
         if (playerComponent != null) {
@@ -215,7 +216,7 @@ public final class IntrinsicAbilityEvaluator {
             return IntrinsicAbilityValueAggregator.aggregate(attackerCases.stream().map(reference -> new WeightedValue<>(
                     evaluateDefinitionAbility(new AbilityDescription(ability.path(), ability.origin(), ability.provenance(),
                             reference.value().bindVariables(ability.parameters()), reference.value().bindOutcome(ability.outcome())),
-                            profile, timing, tokenResolver, reference.value().bindVariables(variables), existingQuantities), reference.weight())).toList());
+                            profile, timing, tokenResolver, reference.value().bindVariables(variables), existingQuantities), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         }
         final var outgoingCases = IntrinsicOutgoingCombatDamageBinding.cases(ability, variables, profile).orElse(null);
         if (outgoingCases != null) {
@@ -226,7 +227,7 @@ public final class IntrinsicAbilityEvaluator {
             return IntrinsicAbilityValueAggregator.aggregate(outgoingCases.stream().map(reference -> new WeightedValue<>(
                     evaluateDefinitionAbility(new AbilityDescription(ability.path(), ability.origin(), ability.provenance(),
                             reference.value().bindVariables(ability.parameters()), reference.value().bindOutcome(ability.outcome())),
-                            profile, timing, tokenResolver, reference.value().bindVariables(variables), existingQuantities), reference.weight())).toList());
+                            profile, timing, tokenResolver, reference.value().bindVariables(variables), existingQuantities), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         }
         final var damageCases = IntrinsicReceivedDamageBinding.cases(ability, variables, model).orElse(null);
         if (damageCases != null) {
@@ -237,7 +238,7 @@ public final class IntrinsicAbilityEvaluator {
             return IntrinsicAbilityValueAggregator.aggregate(damageCases.stream().map(reference -> new WeightedValue<>(
                     evaluateDefinitionAbility(new AbilityDescription(ability.path(), ability.origin(), ability.provenance(),
                             reference.value().bindVariables(ability.parameters()), reference.value().bindOutcome(ability.outcome())), profile, timing,
-                            tokenResolver, reference.value().bindVariables(variables), existingQuantities), reference.weight())).toList());
+                            tokenResolver, reference.value().bindVariables(variables), existingQuantities), reference.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         }
         if (watchedCreatureBinding == null && IntrinsicWatchedCreatureBinding.needed(ability, variables)) {
             final var entries = IntrinsicWatchedCreatureBinding.cases(ability, model, profile).orElse(null);
@@ -249,7 +250,7 @@ public final class IntrinsicAbilityEvaluator {
                 }
                 return IntrinsicAbilityValueAggregator.aggregate(entries.stream().map(entry -> new WeightedValue<>(
                         new IntrinsicAbilityEvaluator(model, settings, entry.value()).evaluateDefinitionAbility(
-                                ability, profile, timing, tokenResolver, variables, existingQuantities), entry.weight())).toList());
+                                ability, profile, timing, tokenResolver, variables, existingQuantities), entry.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
             }
         }
         final AbilityDescription normalized = IntrinsicTriggerBindingNormalizer.normalize(ability);
@@ -277,7 +278,7 @@ public final class IntrinsicAbilityEvaluator {
             return evaluateDefinitionCase(normalized, variants.get(0).value(), profile, timing, tokenResolver, boundVariables);
         }
         return IntrinsicAbilityValueAggregator.aggregate(variants.stream().map(variant -> new WeightedValue<>(
-                evaluateDefinitionCase(normalized, variant.value(), profile, timing, tokenResolver, boundVariables), variant.weight())).toList());
+                evaluateDefinitionCase(normalized, variant.value(), profile, timing, tokenResolver, boundVariables), variant.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
     }
 
     private AbilityValue evaluateDefinitionCase(final AbilityDescription description, final IntrinsicOutcomeQuantityBinder.BoundCase reference,
@@ -310,7 +311,7 @@ public final class IntrinsicAbilityEvaluator {
             return IntrinsicAbilityValueAggregator.aggregate(amounts.stream().map(amount -> new WeightedValue<>(
                     evaluator.evaluateDefinitionAbility(new AbilityDescription(evaluated.path(), evaluated.origin(), evaluated.provenance(),
                             amount.value().bindVariables(evaluated.parameters()), amount.value().bindOutcome(evaluated.outcome())),
-                            source, timing, tokenResolver, amount.value().bindVariables(variables), reference.quantities()), amount.weight())).toList());
+                            source, timing, tokenResolver, amount.value().bindVariables(variables), reference.quantities()), amount.weight())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)));
         }
         return evaluator.evaluate(evaluated, source, timing, tokenResolver);
     }
@@ -332,7 +333,7 @@ public final class IntrinsicAbilityEvaluator {
     private static DefinitionCacheKey cacheKey(final IPaperCard definition,
             final CardStateName face) {
         final List<FaceCacheKey> faces = definition.getAllFaces().stream()
-                .map(IntrinsicAbilityEvaluator::faceCacheKey).toList();
+                .map(IntrinsicAbilityEvaluator::faceCacheKey).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         return new DefinitionCacheKey(definition.getName(), definition.getEdition(),
                 definition.getFunctionalVariant(), definition.getRules().getSplitType().name(),
                 face, faces);
@@ -363,13 +364,13 @@ public final class IntrinsicAbilityEvaluator {
     /** Unsupported origins remain in results; callers must check aggregate completeness. */
     public List<AbilityValue> evaluate(final List<AbilityDescription> abilities,
             final IntrinsicReferenceModel.PermanentProfile source, final EntryTiming timing) {
-        return abilities.stream().map(a -> evaluate(a, source, timing, script -> Optional.empty())).toList();
+        return abilities.stream().map(a -> evaluate(a, source, timing, script -> Optional.empty())).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     private List<AbilityValue> evaluate(final List<AbilityDescription> abilities,
             final IntrinsicReferenceModel.PermanentProfile source, final EntryTiming timing,
             final Function<String, Optional<PermanentProfile>> tokenProfileResolver) {
-        return abilities.stream().map(a -> evaluate(a, source, timing, tokenProfileResolver)).toList();
+        return abilities.stream().map(a -> evaluate(a, source, timing, tokenProfileResolver)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     private AbilityValue evaluate(final AbilityDescription ability,
@@ -683,7 +684,7 @@ public final class IntrinsicAbilityEvaluator {
         parameters.remove("SP");
         parameters.remove("SorcerySpeed"); // Enforced by intrinsic activation occurrence, not an outcome.
         final List<AbilityOutcomeDescription> choices = node.choices().stream()
-                .map(choice -> withoutExecutionMetadata(choice, depth + 1)).toList();
+                .map(choice -> withoutExecutionMetadata(choice, depth + 1)).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         return new AbilityOutcomeDescription(node.path(), node.api(), parameters, choices,
                 withoutExecutionMetadata(node.next(), depth + 1), node.issue());
     }
@@ -723,7 +724,7 @@ public final class IntrinsicAbilityEvaluator {
                         CreatureReferenceDistribution.coarseProfiles());
             }
             return dimension;
-        }).toList();
+        }).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     private List<ReferenceDimension> referenceDimensions(final IntrinsicDrawOutcomeBackend backend,

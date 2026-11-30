@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -123,7 +125,7 @@ public final class CombatSafetyEvaluator {
         final var alternatives = turn.alternatives();
         final var survivingValues = turn.values();
         final boolean observingAttacker = before.observingPlayerId() == alternatives.attackingPlayerId();
-        final List<Integer> eligible = alternatives.attackersToDefenders().keySet().stream().sorted().toList();
+        final List<Integer> eligible = alternatives.attackersToDefenders().keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
         final Set<String> reasons = new LinkedHashSet<>(transition.reasons());
         final Map<Continuation, CombatSurvivalHorizonEvaluator.Opportunity> opportunities = new java.util.HashMap<>();
         final var hold = CombatAttackCandidates.select(alternatives, List.of());
@@ -196,7 +198,7 @@ public final class CombatSafetyEvaluator {
         final boolean defensiveRisk = continuation != null && candidate.followUp().map(FollowUp::lethalOpportunity).orElse(false);
         final Optional<DefensiveDetails> details = continuation == null
                 ? (observingAttacker || !includeChumpValue ? Optional.empty() : Optional.of(new DefensiveDetails(0, offensiveUtility,
-                        candidate.assignment().attackersToDefenders().keySet().stream().sorted().toList(),
+                        candidate.assignment().attackersToDefenders().keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
                         candidate.assignment().blockersByAttacker())))
                 : Optional.of(new DefensiveDetails(offensiveUtility, defensiveUtility,
                         candidate.followUp().map(FollowUp::attackers).orElse(List.of()),
@@ -205,7 +207,7 @@ public final class CombatSafetyEvaluator {
                 ? candidate.followUp().flatMap(FollowUp::survivalOpportunity)
                 : Optional.ofNullable(opportunities.get(new Continuation(selected.snapshot(), candidate.projection(), survivingValues)));
         return new Forecast(new FollowUp(true, selection.complete() && eligible.size() <= 2, utility, lethal,
-                candidate.assignment().attackersToDefenders().keySet().stream().sorted().toList(), List.copyOf(reasons), selection.complete(),
+                candidate.assignment().attackersToDefenders().keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)), List.copyOf(reasons), selection.complete(),
                 defensiveRisk, details, opportunity),
                 Optional.of(new Continuation(selected.snapshot(), candidate.projection(), survivingValues)));
     }

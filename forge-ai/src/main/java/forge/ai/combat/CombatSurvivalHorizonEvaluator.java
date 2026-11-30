@@ -1,5 +1,7 @@
 package forge.ai.combat;
 
+import java.util.Collections;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -61,8 +63,8 @@ public final class CombatSurvivalHorizonEvaluator {
             if (!projection.supported() || !projection.available()) {
                 return incomplete(survived, steps, "Unsupported survival horizon combat: " + projection.reasons());
             }
-            steps.add(new Step(state.snapshot().attackersToDefenders().keySet().stream().sorted().toList(),
-                    projection.lostCreatures().stream().sorted().toList(),
+            steps.add(new Step(state.snapshot().attackersToDefenders().keySet().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
+                    projection.lostCreatures().stream().sorted().collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList)),
                     projection.playerLifeAfter().get(state.snapshot().observingPlayerId())));
             if (projection.terminal() == CombatProjection.Terminal.LOSS) {
                 return new Result(true, survived, true, steps, reasons);
