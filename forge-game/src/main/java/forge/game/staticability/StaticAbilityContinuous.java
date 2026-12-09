@@ -73,7 +73,7 @@ public final class StaticAbilityContinuous {
      */
 	public static CardCollectionView applyContinuousAbility(final StaticAbility stAb, final StaticAbilityLayer layer, final CardCollectionView preList) {
         final CardCollectionView affectedCards = getAffectedCards(stAb, preList);
-        return applyContinuousAbility(stAb, affectedCards, layer);
+        return applyContinuousAbility(stAb, affectedCards, layer, preList);
     }
 
     /**
@@ -89,7 +89,13 @@ public final class StaticAbilityContinuous {
      * @return a {@link CardCollectionView} of cards that have been affected,
      *         identical to {@code affectedCards}.
      */
-    public static CardCollectionView applyContinuousAbility(final StaticAbility stAb, final CardCollectionView affectedCards, final StaticAbilityLayer layer) {
+    public static CardCollectionView applyContinuousAbility(final StaticAbility stAb, final CardCollectionView affectedCards,
+            final StaticAbilityLayer layer) {
+        return applyContinuousAbility(stAb, affectedCards, layer, CardCollection.EMPTY);
+    }
+
+    static CardCollectionView applyContinuousAbility(final StaticAbility stAb, final CardCollectionView affectedCards,
+            final StaticAbilityLayer layer, final CardCollectionView preList) {
         final Map<String, String> params = stAb.getMapParams();
         final Card hostCard = stAb.getHostCard();
         final Player controller = hostCard.getController();
@@ -169,139 +175,7 @@ public final class StaticAbilityContinuous {
 
         if (layer == StaticAbilityLayer.ABILITIES) {
             if (params.containsKey("AddKeyword")) {
-                addKeywords = Lists.newArrayList(Arrays.asList(params.get("AddKeyword").split(" & ")));
-                final List<String> newKeywords = Lists.newArrayList();
-
-                // Protection with "doesn't remove" effect
-                final String hostCardUID = Integer.toString(hostCard.getId());
-                final String hostCardControllerUID = Integer.toString(hostCard.getController().getId());
-
-                // update keywords with Chosen parts
-                addKeywords.removeIf(input -> {
-                    if (!hostCard.hasChosenColor() && input.contains("ChosenColor")) {
-                        return true;
-                    }
-                    if (!hostCard.hasChosenType() && input.contains("ChosenType")) {
-                        return true;
-                    }
-                    if (!hostCard.hasChosenNumber() && input.contains("ChosenNumber")) {
-                        return true;
-                    }
-                    if (!hostCard.hasChosenPlayer() && input.contains("ChosenPlayer")) {
-                        return true;
-                    }
-                    if (!hostCard.hasNamedCard() && input.contains("ChosenName")) {
-                        return true;
-                    }
-                    if (!hostCard.hasChosenEvenOdd() && (input.contains("ChosenEvenOdd") || input.contains("chosenEvenOdd"))) {
-                        return true;
-                    }
-
-                    if (input.contains("AllColors") || input.contains("allColors")) {
-                        for (byte color : MagicColor.WUBRG) {
-                            final String colorWord = MagicColor.toLongString(color);
-                            String y = input.replaceAll("AllColors", StringUtils.capitalize(colorWord));
-                            y = y.replaceAll("allColors", colorWord);
-                            newKeywords.add(y);
-                        }
-                        return true;
-                    }
-                    if (input.contains("CommanderColorID")) {
-                        if (!hostCard.getController().getCommanders().isEmpty()) {
-                            if (input.contains("NotCommanderColorID")) {
-                                for (MagicColor.Color color : hostCard.getController().getCommanderColorID().inverse()) {
-                                    newKeywords.add(input.replace("NotCommanderColorID", color.getName()));
-                                }
-                                return true;
-                            } else for (MagicColor.Color color : hostCard.getController().getCommanderColorID()) {
-                                newKeywords.add(input.replace("CommanderColorID", color.getName()));
-                            }
-                            return true;
-                        }
-                        return true;
-                    }
-                    // two variants for Red vs. red in keyword
-                    if (input.contains("ColorsYouCtrl") || input.contains("colorsYouCtrl")) {
-                        for (MagicColor.Color color : CardUtil.getColorsFromCards(controller.getCardsIn(ZoneType.Battlefield))) {
-                            String y = input.replaceAll("ColorsYouCtrl", StringUtils.capitalize(color.getName()));
-                            y = y.replaceAll("colorsYouCtrl", color.getName());
-                            newKeywords.add(y);
-                        }
-                        return true;
-                    }
-                    if (input.contains("YourBasic")) {
-                        CardCollectionView lands = hostCard.getController().getLandsInPlay();
-                        final List<String> basic = MagicColor.Constant.BASIC_LANDS;
-                        for (String type : basic) {
-                            if (lands.anyMatch(CardPredicates.isType(type))) {
-                                String y = input.replaceAll("YourBasic", type);
-                                newKeywords.add(y);
-                            }
-                        }
-                        return true;
-                    }
-                    if (input.contains("EachCMCAmongDefined")) {
-                        String keywordDefined = params.get("KeywordDefined");
-                        CardCollectionView definedCards = game.getCardsIn(ZoneType.Battlefield);
-                        definedCards = CardLists.getValidCards(definedCards, keywordDefined, hostCard.getController(),
-                                hostCard, stAb);
-                        for (Card c : definedCards) {
-                            final int cmc = c.getCMC();
-                            String y = (input.replace(" from EachCMCAmongDefined", ":Card.cmcEQ"
-                                    + (cmc) + ":Protection from mana value " + (cmc)));
-                            if (!newKeywords.contains(y)) {
-                                newKeywords.add(y);
-                            }
-                        }
-                        return true;
-                    }
-
-                    return false;
-                });
-
-                addKeywords.addAll(newKeywords);
-
-                addKeywords = addKeywords.stream().map(input -> {
-                    if (hostCard.hasChosenColor()) {
-                        input = input.replaceAll("ChosenColor", StringUtils.capitalize(hostCard.getChosenColor()));
-                        input = input.replaceAll("chosenColor", hostCard.getChosenColor().toLowerCase());
-                    }
-                    if (hostCard.hasChosenType()) {
-                        input = input.replaceAll("ChosenType", hostCard.getChosenType());
-                    }
-                    if (hostCard.hasChosenNumber()) {
-                        input = input.replaceAll("ChosenNumber", String.valueOf(hostCard.getChosenNumber()));
-                    }
-                    if (hostCard.hasChosenPlayer()) {
-                        Player cp = hostCard.getChosenPlayer();
-                        input = input.replaceAll("ChosenPlayerUID", String.valueOf(cp.getId()));
-                        input = input.replaceAll("ChosenPlayerName", Matcher.quoteReplacement(cp.getName()));
-                    }
-                    if (hostCard.hasNamedCard()) {
-                        final String chosenName = hostCard.getNamedCard().replace(",", ";");
-                        input = input.replaceAll("ChosenName", "Card.named" + chosenName);
-                    }
-                    if (hostCard.hasChosenEvenOdd()) {
-                        input = input.replaceAll("ChosenEvenOdd", hostCard.getChosenEvenOdd().toString());
-                        input = input.replaceAll("chosenEvenOdd", hostCard.getChosenEvenOdd().toString().toLowerCase());
-                    }
-                    input = input.replace("HostCardUID", hostCardUID);
-                    input = input.replace("HostCardControllerUID", hostCardControllerUID);
-                    if (params.containsKey("CalcKeywordN")) {
-                        input = input.replace("N", String.valueOf(AbilityUtils.calculateAmount(hostCard, params.get("CalcKeywordN"), stAb)));
-                    }
-                    return input;
-                }).collect(Collectors.toList());
-
-                if (params.containsKey("SharedKeywordsZone")) {
-                    List<ZoneType> zones = ZoneType.listValueOf(params.get("SharedKeywordsZone"));
-                    String[] restrictions = params.containsKey("SharedRestrictions") ? params.get("SharedRestrictions").split(",") : new String[] {"Card"};
-                    addKeywords = CardFactoryUtil.sharedKeywords(addKeywords, restrictions, zones, hostCard, stAb);
-                }
-
-                if (params.containsKey("FromDraftNotes")) {
-                    addKeywords = Lists.newArrayList(hostCard.getController().getDraftNotes().getOrDefault(params.get("FromDraftNotes"), "").split(","));
-                }
+                addKeywords = getAddedKeywords(stAb, preList);
             } else if (params.containsKey("ShareRememberedKeywords")) {
                 List<String> kwToShare = Lists.newArrayList();
                 for (final Object o : hostCard.getRemembered()) {
@@ -1071,6 +945,147 @@ public final class StaticAbilityContinuous {
         players.removeAll(stAb.getIgnoreEffectPlayers());
 
         return players;
+    }
+
+    public static List<String> getAddedKeywords(final StaticAbility stAb, final CardCollectionView preList) {
+        final Map<String, String> params = stAb.getMapParams();
+        final Card hostCard = stAb.getHostCard();
+        final Player controller = hostCard.getController();
+        final Game game = hostCard.getGame();
+        List<String> addKeywords = Lists.newArrayList(Arrays.asList(params.get("AddKeyword").split(" & ")));
+        final List<String> newKeywords = Lists.newArrayList();
+
+        // Protection with "doesn't remove" effect
+        final String hostCardUID = Integer.toString(hostCard.getId());
+        final String hostCardControllerUID = Integer.toString(hostCard.getController().getId());
+
+        // update keywords with Chosen parts
+        addKeywords.removeIf(input -> {
+            if (!hostCard.hasChosenColor() && input.contains("ChosenColor")) {
+                return true;
+            }
+            if (!hostCard.hasChosenType() && input.contains("ChosenType")) {
+                return true;
+            }
+            if (!hostCard.hasChosenNumber() && input.contains("ChosenNumber")) {
+                return true;
+            }
+            if (!hostCard.hasChosenPlayer() && input.contains("ChosenPlayer")) {
+                return true;
+            }
+            if (!hostCard.hasNamedCard() && input.contains("ChosenName")) {
+                return true;
+            }
+            if (!hostCard.hasChosenEvenOdd() && (input.contains("ChosenEvenOdd") || input.contains("chosenEvenOdd"))) {
+                return true;
+            }
+
+            if (input.contains("AllColors") || input.contains("allColors")) {
+                for (byte color : MagicColor.WUBRG) {
+                    final String colorWord = MagicColor.toLongString(color);
+                    String y = input.replaceAll("AllColors", StringUtils.capitalize(colorWord));
+                    y = y.replaceAll("allColors", colorWord);
+                    newKeywords.add(y);
+                }
+                return true;
+            }
+            if (input.contains("CommanderColorID")) {
+                if (!hostCard.getController().getCommanders().isEmpty()) {
+                    if (input.contains("NotCommanderColorID")) {
+                        for (MagicColor.Color color : hostCard.getController().getCommanderColorID().inverse()) {
+                            newKeywords.add(input.replace("NotCommanderColorID", color.getName()));
+                        }
+                        return true;
+                    } else for (MagicColor.Color color : hostCard.getController().getCommanderColorID()) {
+                        newKeywords.add(input.replace("CommanderColorID", color.getName()));
+                    }
+                    return true;
+                }
+                return true;
+            }
+            // two variants for Red vs. red in keyword
+            if (input.contains("ColorsYouCtrl") || input.contains("colorsYouCtrl")) {
+                for (MagicColor.Color color : CardUtil.getColorsFromCards(controller.getCardsIn(ZoneType.Battlefield))) {
+                    String y = input.replaceAll("ColorsYouCtrl", StringUtils.capitalize(color.getName()));
+                    y = y.replaceAll("colorsYouCtrl", color.getName());
+                    newKeywords.add(y);
+                }
+                return true;
+            }
+            if (input.contains("YourBasic")) {
+                CardCollectionView lands = hostCard.getController().getLandsInPlay();
+                final List<String> basic = MagicColor.Constant.BASIC_LANDS;
+                for (String type : basic) {
+                    if (lands.anyMatch(CardPredicates.isType(type))) {
+                        String y = input.replaceAll("YourBasic", type);
+                        newKeywords.add(y);
+                    }
+                }
+                return true;
+            }
+            if (input.contains("EachCMCAmongDefined")) {
+                String keywordDefined = params.get("KeywordDefined");
+                CardCollectionView definedCards = game.getCardsIn(ZoneType.Battlefield);
+                definedCards = CardLists.getValidCards(definedCards, keywordDefined, hostCard.getController(),
+                        hostCard, stAb);
+                for (Card c : definedCards) {
+                    final int cmc = c.getCMC();
+                    String y = (input.replace(" from EachCMCAmongDefined", ":Card.cmcEQ"
+                            + (cmc) + ":Protection from mana value " + (cmc)));
+                    if (!newKeywords.contains(y)) {
+                        newKeywords.add(y);
+                    }
+                }
+                return true;
+            }
+
+            return false;
+        });
+
+        addKeywords.addAll(newKeywords);
+
+        addKeywords = addKeywords.stream().map(input -> {
+            if (hostCard.hasChosenColor()) {
+                input = input.replaceAll("ChosenColor", StringUtils.capitalize(hostCard.getChosenColor()));
+                input = input.replaceAll("chosenColor", hostCard.getChosenColor().toLowerCase());
+            }
+            if (hostCard.hasChosenType()) {
+                input = input.replaceAll("ChosenType", hostCard.getChosenType());
+            }
+            if (hostCard.hasChosenNumber()) {
+                input = input.replaceAll("ChosenNumber", String.valueOf(hostCard.getChosenNumber()));
+            }
+            if (hostCard.hasChosenPlayer()) {
+                Player cp = hostCard.getChosenPlayer();
+                input = input.replaceAll("ChosenPlayerUID", String.valueOf(cp.getId()));
+                input = input.replaceAll("ChosenPlayerName", Matcher.quoteReplacement(cp.getName()));
+            }
+            if (hostCard.hasNamedCard()) {
+                final String chosenName = hostCard.getNamedCard().replace(",", ";");
+                input = input.replaceAll("ChosenName", "Card.named" + chosenName);
+            }
+            if (hostCard.hasChosenEvenOdd()) {
+                input = input.replaceAll("ChosenEvenOdd", hostCard.getChosenEvenOdd().toString());
+                input = input.replaceAll("chosenEvenOdd", hostCard.getChosenEvenOdd().toString().toLowerCase());
+            }
+            input = input.replace("HostCardUID", hostCardUID);
+            input = input.replace("HostCardControllerUID", hostCardControllerUID);
+            if (params.containsKey("CalcKeywordN")) {
+                input = input.replace("N", String.valueOf(AbilityUtils.calculateAmount(hostCard, params.get("CalcKeywordN"), stAb)));
+            }
+            return input;
+        }).collect(Collectors.toList());
+
+        if (params.containsKey("SharedKeywordsZone")) {
+            List<ZoneType> zones = ZoneType.listValueOf(params.get("SharedKeywordsZone"));
+            String[] restrictions = params.containsKey("SharedRestrictions") ? params.get("SharedRestrictions").split(",") : new String[] {"Card"};
+            addKeywords = CardFactoryUtil.sharedKeywords(addKeywords, restrictions, zones, hostCard, stAb, preList);
+        }
+
+        if (params.containsKey("FromDraftNotes")) {
+            addKeywords = Lists.newArrayList(hostCard.getController().getDraftNotes().getOrDefault(params.get("FromDraftNotes"), "").split(","));
+        }
+        return addKeywords;
     }
 
     public static CardCollectionView getAffectedCards(final StaticAbility stAb, final CardCollectionView preList) {

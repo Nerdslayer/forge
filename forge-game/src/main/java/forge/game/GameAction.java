@@ -1154,13 +1154,14 @@ public class GameAction {
                 StaticAbility stAb = staticsForLayer.get(0);
                 // dependency with CDA seems unlikely
                 if (!stAb.isCharacteristicDefining()) {
-                    stAb = findStaticAbilityToApply(layer, staticsForLayer, preList, affectedPerAbility, dependencies);
+                    stAb = findStaticAbilityToApply(layer, staticsForLayer, preList, enteringWith, affectedPerAbility, dependencies);
                 }
                 staticsForLayer.remove(stAb);
+                final CardCollectionView abilityPreList = getStaticAbilityPreList(stAb, preList, enteringWith);
                 final CardCollectionView previouslyAffected = affectedPerAbility.get(stAb);
                 final CardCollectionView affectedHere;
                 if (previouslyAffected == null) {
-                    affectedHere = stAb.applyContinuousAbilityBefore(layer, enteringWith != null && enteringWith.contains(stAb.getHostCard()) ? CardCollection.EMPTY : preList);
+                    affectedHere = stAb.applyContinuousAbilityBefore(layer, abilityPreList);
                     if (affectedHere != null) {
                         affectedPerAbility.put(stAb, affectedHere);
                     }
@@ -1169,7 +1170,7 @@ public class GameAction {
                     // to the same set of objects in each other applicable layer and/or sublayer,
                     // even if the ability generating the effect is removed during this process.
                     affectedHere = previouslyAffected;
-                    stAb.applyContinuousAbility(layer, previouslyAffected);
+                    stAb.applyContinuousAbility(layer, previouslyAffected, abilityPreList);
                 }
                 if (affectedHere != null) {
                     affectedPerLayer.computeIfAbsent(layer, l -> Sets.newHashSet()).addAll(affectedHere);
@@ -1177,7 +1178,8 @@ public class GameAction {
                         for (final StaticAbility st2 : c.getStaticAbilities()) {
                             if (!staticAbilities.contains(st2) && st2.checkMode(StaticAbilityMode.Continuous) && st2.zonesCheck()) {
                                 toAdd.add(st2);
-                                CardCollectionView newAffected = st2.applyContinuousAbilityBefore(layer, enteringWith != null && enteringWith.contains(st2.getHostCard()) ? CardCollection.EMPTY : preList);
+                                CardCollectionView newAffected = st2.applyContinuousAbilityBefore(layer,
+                                        getStaticAbilityPreList(st2, preList, enteringWith));
                                 if (newAffected != null) {
                                     affectedPerLayer.computeIfAbsent(layer, l -> Sets.newHashSet()).addAll(newAffected);
                                 }
@@ -1294,8 +1296,15 @@ public class GameAction {
         game.getTracker().unfreeze();
     }
 
-    private StaticAbility findStaticAbilityToApply(StaticAbilityLayer layer, List<StaticAbility> staticsForLayer, CardCollectionView preList, Map<StaticAbility, CardCollectionView> affectedPerAbility,
-                                                   Table<StaticAbility, StaticAbility, Set<StaticAbilityLayer>> dependencies) {
+    private static CardCollectionView getStaticAbilityPreList(final StaticAbility ability, final CardCollectionView preList,
+            final Set<Card> enteringWith) {
+        // Effects from other permanents entering in this batch do not see the incoming projection.
+        return enteringWith != null && enteringWith.contains(ability.getHostCard()) ? CardCollection.EMPTY : preList;
+    }
+
+    private StaticAbility findStaticAbilityToApply(StaticAbilityLayer layer, List<StaticAbility> staticsForLayer,
+            CardCollectionView preList, Set<Card> enteringWith, Map<StaticAbility, CardCollectionView> affectedPerAbility,
+            Table<StaticAbility, StaticAbility, Set<StaticAbilityLayer>> dependencies) {
         StaticAbility first = staticsForLayer.get(0);
         if (staticsForLayer.size() == 1) {
             return first;
@@ -1318,31 +1327,33 @@ public class GameAction {
                 continue;
             }
 
+            final CardCollectionView abilityPreList = getStaticAbilityPreList(stAb, preList, enteringWith);
             boolean exists = stAb.getHostCard().getStaticAbilities().contains(stAb);
             boolean compareAffected = false;
             CardCollectionView affectedHere = affectedPerAbility.get(stAb);
             if (affectedHere == null) {
-                affectedHere = StaticAbilityContinuous.getAffectedCards(stAb, preList);
+                affectedHere = StaticAbilityContinuous.getAffectedCards(stAb, abilityPreList);
                 compareAffected = true;
             }
-            Iterable<Object> effectResults = generateContinuousEffectChanges(layer, stAb);
+            Collection<?> effectResults = generateContinuousEffectChanges(layer, stAb, abilityPreList);
 
             for (StaticAbility otherStAb : staticsForLayer) {
                 if (stAb == otherStAb) {
                     continue;
                 }
 
+                final CardCollectionView otherPreList = getStaticAbilityPreList(otherStAb, preList, enteringWith);
                 boolean removeFull = true;
                 CardCollectionView affectedOther = affectedPerAbility.get(otherStAb);
                 if (affectedOther == null) {
-                    affectedOther = otherStAb.applyContinuousAbilityBefore(layer, preList);
+                    affectedOther = otherStAb.applyContinuousAbilityBefore(layer, otherPreList);
                     if (affectedOther == null) {
                         // ability was removed
                         continue;
                     }
                 } else {
                     removeFull = false;
-                    otherStAb.applyContinuousAbility(layer, affectedOther);
+                    otherStAb.applyContinuousAbility(layer, affectedOther, otherPreList);
                 }
 
                 // CR 613.8a An effect is said to "depend on" another if
@@ -1351,12 +1362,12 @@ public class GameAction {
                 boolean dependency = exists != stAb.getHostCard().getStaticAbilities().contains(stAb);
                 // ...what it applies to...
                 if (!dependency && compareAffected) {
-                    CardCollectionView affectedAfterOther = StaticAbilityContinuous.getAffectedCards(stAb, preList);
+                    CardCollectionView affectedAfterOther = StaticAbilityContinuous.getAffectedCards(stAb, abilityPreList);
                     dependency = !Iterators.elementsEqual(affectedHere.iterator(), affectedAfterOther.iterator());
                 }
                 // ...or what it does to any of the things it applies to
                 if (!dependency) {
-                    Iterable<Object> effectResultsAfterOther = generateContinuousEffectChanges(layer, stAb);
+                    Collection<?> effectResultsAfterOther = generateContinuousEffectChanges(layer, stAb, abilityPreList);
                     dependency = !effectResults.equals(effectResultsAfterOther);
                 }
 
@@ -1409,13 +1420,15 @@ public class GameAction {
         return statics.get(0);
     }
 
-    private Iterable<Object> generateContinuousEffectChanges(StaticAbilityLayer layer, StaticAbility stAb) {
-        List<Object> result = Collections.emptyList();
+    private Collection<?> generateContinuousEffectChanges(StaticAbilityLayer layer, StaticAbility stAb, CardCollectionView preList) {
         if (layer == StaticAbilityLayer.CONTROL) {
-            result = Lists.newArrayList();
-            result.addAll(AbilityUtils.getDefinedPlayers(stAb.getHostCard(), stAb.getParam("GainControl"), stAb));
+            return Lists.newArrayList(AbilityUtils.getDefinedPlayers(stAb.getHostCard(), stAb.getParam("GainControl"), stAb));
         }
-        return result;
+        if (layer == StaticAbilityLayer.ABILITIES && stAb.hasParam("AddKeyword") && stAb.hasParam("SharedKeywordsZone")) {
+            // Only a change to the granted keywords matters, regardless of source order or duplicates.
+            return new HashSet<>(StaticAbilityContinuous.getAddedKeywords(stAb, preList));
+        }
+        return Collections.emptyList();
     }
 
     public final boolean checkStateEffects(final boolean runEvents) {

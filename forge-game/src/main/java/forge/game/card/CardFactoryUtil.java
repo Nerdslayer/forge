@@ -398,6 +398,11 @@ public class CardFactoryUtil {
      */
     public static List<String> sharedKeywords(final Iterable<String> kw, final String[] restrictions,
             final Iterable<ZoneType> zones, final Card host, CardTraitBase ctb) {
+        return sharedKeywords(kw, restrictions, zones, host, ctb, CardCollection.EMPTY);
+    }
+
+    public static List<String> sharedKeywords(final Iterable<String> kw, final String[] restrictions,
+            final Iterable<ZoneType> zones, final Card host, final CardTraitBase ctb, final CardCollectionView preList) {
         Player p = null;
         if (ctb instanceof SpellAbility) {
             p = ((SpellAbility)ctb).getActivatingPlayer();
@@ -406,6 +411,12 @@ public class CardFactoryUtil {
             p = host.getController();
         }
         CardCollectionView cardlist = p.getGame().getCardsIn(zones);
+        if (!preList.isEmpty()) {
+            final CardCollection sources = new CardCollection(cardlist);
+            sources.removeAll(preList);
+            sources.addAll(CardLists.filter(preList, CardPredicates.inZone(zones), CardPredicates.phasedIn()));
+            cardlist = sources;
+        }
         return getSharedKeywords(kw, CardLists.getValidCards(cardlist, restrictions, p, host, ctb));
     }
 

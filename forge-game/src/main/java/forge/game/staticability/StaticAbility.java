@@ -278,11 +278,12 @@ public class StaticAbility extends CardTraitBase implements IIdentifiable, Clone
         return StaticAbilityContinuous.applyContinuousAbility(this, layer, preList);
     }
 
-    public final CardCollectionView applyContinuousAbility(final StaticAbilityLayer layer, final CardCollectionView affected) {
+    public final CardCollectionView applyContinuousAbility(final StaticAbilityLayer layer, final CardCollectionView affected,
+            final CardCollectionView preList) {
         if (!shouldApplyContinuousAbility(layer, true)) {
             return null;
         }
-        return StaticAbilityContinuous.applyContinuousAbility(this, affected, layer);
+        return StaticAbilityContinuous.applyContinuousAbility(this, affected, layer, preList);
     }
 
     /**
