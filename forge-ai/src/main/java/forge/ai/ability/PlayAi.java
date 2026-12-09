@@ -223,6 +223,9 @@ public class PlayAi extends SpellAbilityAi {
 
                     spell = (Spell) spell.copyWithManaCostReplaced(spell.getActivatingPlayer(), abCost);
                 }
+                if (sa.hasParam("ManaConversion")) {
+                    spell.putParam("ManaConversion", sa.getParam("ManaConversion"));
+                }
                 if (sa.isKeyword(Keyword.MADNESS) && !spell.usesTargeting()) {
                     // The card is already in exile and goes to the graveyard if it is not cast: the usual "is this a
                     // good moment" heuristics have nothing left to decide, only whether the madness cost can be paid

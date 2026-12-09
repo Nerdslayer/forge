@@ -63,6 +63,11 @@ public class LifeLoseEffect extends SpellAbilityEffect {
         sa.setSVar("AFLifeLost", "Number$" + lifeLost);
 
         if (!lossMap.isEmpty()) { // Run triggers if any player actually lost life
+            final Map<Player, Integer> batch = sa.getLoseLifeMap();
+            if (batch != null) {
+                lossMap.forEach((player, lost) -> batch.merge(player, lost, Integer::sum));
+                return;
+            }
             final Map<AbilityKey, Object> runParams = AbilityKey.mapFromPIMap(lossMap);
             sa.getHostCard().getGame().getTriggerHandler().runTrigger(TriggerType.LifeLostAll, runParams, false);
         }
