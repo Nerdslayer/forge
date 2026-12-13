@@ -1095,6 +1095,8 @@ public class Player extends GameEntity implements Comparable<Player> {
         num += StaticAbilitySurveilNum.surveilNumMod(this);
 
         final CardCollection topN = getTopXCardsFromLibrary(num);
+        // The human picker can remove cards from topN.
+        final int cardsSeen = topN.size();
 
         if (!topN.isEmpty()) {
             final Pair<CardCollection, CardCollection> lists = getController().arrangeForSurveil(topN);
@@ -1134,6 +1136,7 @@ public class Player extends GameEntity implements Comparable<Player> {
         if (params != null) {
             runParams.putAll(params);
         }
+        runParams.put(AbilityKey.Amount, cardsSeen);
         getGame().getTriggerHandler().runTrigger(TriggerType.Surveil, runParams, false);
 
         surveilThisTurn++;
