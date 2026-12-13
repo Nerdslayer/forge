@@ -1326,6 +1326,10 @@ public class FDeckEditor extends TabPageScreen<FDeckEditor> {
     }
 
     protected static abstract class CardManagerPage extends DeckEditorPage {
+        public CardManager getCardManager() {
+            return cardManager;
+        }
+
         private final ItemManagerConfig config;
         protected final CardManager cardManager;
 

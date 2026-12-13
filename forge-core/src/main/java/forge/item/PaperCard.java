@@ -407,14 +407,11 @@ public class PaperCard implements Comparable<IPaperCard>, InventoryItemFromSet, 
         return CardEdition.getSortableCollectorNumber(collectorNumber);
     }
 
-    private String sortableCNKey = null;
+    // Keep this field in the multiplayer wire layout. Sorting leaves its saved value untouched.
+    private String sortableCNKey;
+
     public String getCollectorNumberSortingKey(){
-        if (sortableCNKey == null) {
-            // Hardly the case, but just invoke getter rather than direct
-            // attribute to be sure that collectorNumber has been retrieved already!
-            sortableCNKey = makeCollectorNumberSortingKey(getCollectorNumber());
-        }
-        return sortableCNKey;
+        return sortableCNKey == null ? makeCollectorNumberSortingKey(getCollectorNumber()) : sortableCNKey;
     }
 
     @Override

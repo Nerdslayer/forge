@@ -279,6 +279,19 @@ public abstract class ItemManager<T extends InventoryItem> extends FContainer im
         }
     }
 
+    public boolean keepsPrintingsTogether() {
+        return false;
+    }
+
+    public List<Entry<T, Integer>> orderPrintings(List<Entry<T, Integer>> sorted,
+            Function<Entry<T, Integer>, Object> boundary) {
+        return sorted;
+    }
+
+    public boolean showNewCardMarker(Entry<? extends InventoryItem, Integer> entry) {
+        return keepsPrintingsTogether() && fnNewGet != null && !fnNewGet.apply(entry).toString().isEmpty();
+    }
+
     protected boolean allowSortChange() {
         return true;
     }

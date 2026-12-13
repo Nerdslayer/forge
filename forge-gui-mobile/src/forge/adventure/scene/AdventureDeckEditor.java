@@ -9,6 +9,7 @@ import forge.Graphics;
 import forge.adventure.data.AdventureEventData;
 import forge.adventure.data.ItemData;
 import forge.adventure.player.AdventurePlayer;
+import forge.adventure.util.AdventureCardOrder;
 import forge.adventure.util.AdventureEventController;
 import forge.adventure.util.CardUtil;
 import forge.adventure.util.Config;
@@ -83,16 +84,16 @@ public class AdventureDeckEditor extends FDeckEditor {
             if (AdventurePlayer.current().isCommanderMode())
                 return new DeckEditorPage[]{
                         new CollectionCatalogPage(),
-                        new AdventureDeckSectionPage(DeckSection.Commander, ItemManagerConfig.ADVENTURE_EDITOR_POOL),
-                        new AdventureDeckSectionPage(DeckSection.Main, ItemManagerConfig.ADVENTURE_EDITOR_POOL),
-                        new AdventureDeckSectionPage(DeckSection.Sideboard, ItemManagerConfig.ADVENTURE_SIDEBOARD),
+                        new AdventureDeckSectionPage(DeckSection.Commander, ItemManagerConfig.ADVENTURE_EDITOR_POOL, true),
+                        new AdventureDeckSectionPage(DeckSection.Main, ItemManagerConfig.ADVENTURE_EDITOR_POOL, true),
+                        new AdventureDeckSectionPage(DeckSection.Sideboard, ItemManagerConfig.ADVENTURE_SIDEBOARD, true),
                         new CollectionAutoSellPage()
                 };
             else {
                 return new DeckEditorPage[]{
                         new CollectionCatalogPage(),
-                        new AdventureDeckSectionPage(DeckSection.Main, ItemManagerConfig.ADVENTURE_EDITOR_POOL),
-                        new AdventureDeckSectionPage(DeckSection.Sideboard, ItemManagerConfig.ADVENTURE_SIDEBOARD),
+                        new AdventureDeckSectionPage(DeckSection.Main, ItemManagerConfig.ADVENTURE_EDITOR_POOL, true),
+                        new AdventureDeckSectionPage(DeckSection.Sideboard, ItemManagerConfig.ADVENTURE_SIDEBOARD, true),
                         new CollectionAutoSellPage()
                 };
             }
@@ -357,6 +358,9 @@ public class AdventureDeckEditor extends FDeckEditor {
             if (cardIsFavorite(card))
                 sellItem.setTextColor(255, 0, 0);
             menu.addItem(sellItem);
+            if (parentScreen instanceof AdventureDeckEditor editor) {
+                editor.addFavoriteMenuItem(menu, card, cardManager);
+            }
         }
 
         @Override
@@ -408,22 +412,8 @@ public class AdventureDeckEditor extends FDeckEditor {
         }
 
         @Override
-        public void setCardFavorited(PaperCard card, boolean isFavorite) {
-            AdventurePlayer player = Current.player();
-            if (isFavorite)
-                player.favoriteCards.add(card);
-            else
-                player.favoriteCards.remove(card);
-        }
-
-        @Override
         protected boolean cardIsFavorite(PaperCard card) {
-            return Current.player().favoriteCards.contains(card);
-        }
-
-        @Override
-        protected boolean allowFavoriteCards() {
-            return true;
+            return Current.player().isCardFavorite(card);
         }
 
         @Override
@@ -434,7 +424,7 @@ public class AdventureDeckEditor extends FDeckEditor {
 
     private static class CollectionCatalogPage extends CatalogPage {
         protected CollectionCatalogPage() {
-            super(new AdventureCardManager(), ItemManagerConfig.ADVENTURE_EDITOR_POOL, Forge.getLocalizer().getMessage("lblInventory"), CATALOG_ICON);
+            super(new AdventureCardManager(true), ItemManagerConfig.ADVENTURE_EDITOR_POOL, Forge.getLocalizer().getMessage("lblInventory"), CATALOG_ICON);
         }
 
         @Override
@@ -526,16 +516,14 @@ public class AdventureDeckEditor extends FDeckEditor {
 
         @Override
         public void setCardFavorited(PaperCard card, boolean isFavorite) {
-            AdventurePlayer player = Current.player();
-            if (isFavorite)
-                player.favoriteCards.add(card);
-            else
-                player.favoriteCards.remove(card);
+            if (parentScreen instanceof AdventureDeckEditor editor) {
+                editor.setCardFavorite(card, isFavorite, cardManager);
+            }
         }
 
         @Override
         protected boolean cardIsFavorite(PaperCard card) {
-            return Current.player().favoriteCards.contains(card);
+            return Current.player().isCardFavorite(card);
         }
 
         @Override
@@ -942,7 +930,8 @@ public class AdventureDeckEditor extends FDeckEditor {
     }
 
     public void refresh() {
-        FThreads.invokeInBackgroundThread(() -> {
+        // Keep pool rebuilds on the same thread as filter results, row ordering and selection.
+        FThreads.invokeInEdtLater(() -> {
             for (TabPage<FDeckEditor> page : tabPages) {
                 if (page instanceof CollectionAutoSellPage p)
                     p.refresh();
@@ -950,6 +939,28 @@ public class AdventureDeckEditor extends FDeckEditor {
                     p.scheduleRefresh();
                 else if (page instanceof CardManagerPage p)
                     p.refresh();
+            }
+        });
+    }
+
+    private void addFavoriteMenuItem(FDropDownMenu menu, PaperCard card, CardManager manager) {
+        boolean favorite = Current.player().isCardFavorite(card);
+        boolean hd = Forge.hdbuttons;
+        FImage icon = favorite ? (hd ? FSkinImage.HDSTAR_OUTLINE : FSkinImage.STAR_OUTLINE)
+                : (hd ? FSkinImage.HDSTAR_FILLED : FSkinImage.STAR_FILLED);
+        String label = Forge.getLocalizer().getMessage(favorite ? "lblRemoveFavorites" : "lblAddFavorites");
+        menu.addItem(new FMenuItem(label, icon, event -> setCardFavorite(card, !favorite, manager)));
+    }
+
+    private void setCardFavorite(PaperCard card, boolean favorite, CardManager source) {
+        if (!Current.player().setCardFavorite(card, favorite)) {
+            return;
+        }
+        FThreads.invokeInEdtLater(() -> {
+            for (TabPage<FDeckEditor> page : tabPages) {
+                if (page instanceof CardManagerPage cards && cards.getCardManager() instanceof AdventureCardManager manager) {
+                    manager.refreshFavorites(manager == source ? card : manager.getSelectedItem());
+                }
             }
         });
     }
@@ -1114,8 +1125,8 @@ public class AdventureDeckEditor extends FDeckEditor {
     private static final Function<Map.Entry<? extends InventoryItem, Integer>, Object> fnDeckGet = from -> Integer.valueOf(decksUsingMyCards.count(from.getKey())).toString();
     private static final Function<Map.Entry<InventoryItem, Integer>, Comparable<?>> fnPriceCompare = from -> Current.player().cardSellPrice((PaperCard) from.getKey());
     private static final Function<Map.Entry<? extends InventoryItem, Integer>, Object> fnPriceGet = from -> Current.player().cardSellPrice((PaperCard) from.getKey());
-    private static final Function<Map.Entry<InventoryItem, Integer>, Comparable<?>> fnFavoriteCompare = from -> Current.player().favoriteCards.contains((PaperCard) from.getKey());
-    private static final Function<Map.Entry<? extends InventoryItem, Integer>, Object> fnFavoriteGet = from -> Current.player().favoriteCards.contains((PaperCard) from.getKey()) ? 1 : 0;
+    private static final Function<Map.Entry<InventoryItem, Integer>, Comparable<?>> fnFavoriteCompare = from -> Current.player().isCardFavorite((PaperCard) from.getKey());
+    private static final Function<Map.Entry<? extends InventoryItem, Integer>, Object> fnFavoriteGet = from -> Current.player().isCardFavorite((PaperCard) from.getKey()) ? 1 : 0;
 
     @Override
     protected Map<ColumnDef, ItemColumn> getColOverrides(ItemManagerConfig config) {
@@ -1210,8 +1221,44 @@ public class AdventureDeckEditor extends FDeckEditor {
     };
     protected static class AdventureCardManager extends CardManager {
 
+        private final boolean keepPrintingsTogether;
+
         public AdventureCardManager() {
+            this(false);
+        }
+
+        private AdventureCardManager(boolean keepPrintingsTogether) {
             super(false);
+            this.keepPrintingsTogether = keepPrintingsTogether;
+        }
+
+        @Override
+        public boolean keepsPrintingsTogether() {
+            return keepPrintingsTogether;
+        }
+
+        @Override
+        public List<Map.Entry<PaperCard, Integer>> orderPrintings(
+                List<Map.Entry<PaperCard, Integer>> sorted,
+                Function<Map.Entry<PaperCard, Integer>, Object> boundary) {
+            return AdventureCardOrder.group(sorted, model, boundary);
+        }
+
+        private void refreshFavorites(PaperCard selected) {
+            if (getPool() == null) {
+                return;
+            }
+            updateView(false, selected == null ? List.of() : List.of(selected));
+            var view = getCurrentView();
+            for (int index = 0; selected != null && index < view.getCount(); index++) {
+                if (view.getItemAtIndex(index) == selected && view.isSelectableForRestore(index)) {
+                    if (getSelectedIndex() != index) {
+                        view.setSelectedIndex(index);
+                    }
+                    return;
+                }
+            }
+            view.setSelectedIndex(-1, false);
         }
 
         @Override
@@ -1313,7 +1360,13 @@ public class AdventureDeckEditor extends FDeckEditor {
 
     protected static class AdventureDeckSectionPage extends DeckSectionPage {
         protected AdventureDeckSectionPage(DeckSection deckSection, ItemManagerConfig config) {
-            super(new AdventureCardManager(), deckSection, config, deckSection.getLocalizedShortName(), iconFromDeckSection(deckSection));
+            this(deckSection, config, false);
+        }
+
+        protected AdventureDeckSectionPage(DeckSection deckSection, ItemManagerConfig config,
+                boolean keepPrintingsTogether) {
+            super(new AdventureCardManager(keepPrintingsTogether), deckSection, config,
+                    deckSection.getLocalizedShortName(), iconFromDeckSection(deckSection));
             cardManager.setBtnAdvancedSearchOptions(deckSection == DeckSection.Main);
         }
 
@@ -1332,6 +1385,9 @@ public class AdventureDeckEditor extends FDeckEditor {
             super.addPerCardItems(menu, card);
             if (parentScreen instanceof AdventureDeckEditor adventureEditor) {
                 adventureEditor.addChangeArtMenuItem(menu, card);
+                if (adventureEditor.editsRunDeck()) {
+                    adventureEditor.addFavoriteMenuItem(menu, card, cardManager);
+                }
             }
         }
 

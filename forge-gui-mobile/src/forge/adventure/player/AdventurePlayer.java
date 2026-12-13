@@ -39,6 +39,7 @@ import java.util.function.Predicate;
 public class AdventurePlayer implements Serializable, SaveFileContent {
     public static final int MIN_DECK_COUNT = 10;
     public static final int VICTORY_SHARDS = 1;
+    private static final int FAVORITE_REWARD_KEEP_COUNT = 4;
     // this is a purely arbitrary limit, could be higher or lower; just meant as some sort of reasonable limit for the user
     private int maxDeckCount = 20;
     // Player profile data.
@@ -167,7 +168,38 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
 
     public final ItemPool<PaperCard> newCards = new ItemPool<>(PaperCard.class);
     public final ItemPool<PaperCard> autoSellCards = new ItemPool<>(PaperCard.class);
-    public final Set<PaperCard> favoriteCards = new HashSet<>();
+    private final Map<AdventureCardKey, PaperCard> favoriteCards =
+            Collections.synchronizedMap(new LinkedHashMap<>());
+
+    public boolean isCardFavorite(PaperCard card) {
+        return card != null && favoriteCards.containsKey(AdventureCardKey.of(card));
+    }
+
+    public boolean setCardFavorite(PaperCard card, boolean favorite) {
+        AdventureCardKey key = AdventureCardKey.of(card);
+        if (favorite) {
+            return favoriteCards.putIfAbsent(key, card) == null;
+        }
+        return favoriteCards.remove(key) != null;
+    }
+
+    public boolean canAutoSellReward(PaperCard card) {
+        if (!isCardFavorite(card)) {
+            return true;
+        }
+        AdventureCardKey key = AdventureCardKey.of(card);
+        int kept = 0;
+        for (Map.Entry<PaperCard, Integer> entry : cards) {
+            PaperCard owned = entry.getKey();
+            if (key.equals(AdventureCardKey.of(owned))) {
+                kept += Math.max(0, entry.getValue() - autoSellCards.count(owned));
+                if (kept >= FAVORITE_REWARD_KEEP_COUNT) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     public void create(String n, Deck startingDeck, boolean male, int race, int avatar, boolean isFantasy,
                        boolean isUsingCustomDeck, DifficultyData difficultyData, AdventureModes adventureMode) {
@@ -888,13 +920,13 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
                     autoSellCards.add(pc);
             }
         }
-        if (data.containsKey("favoriteCards")) {
-            PaperCard[] items = (PaperCard[]) data.readObject("favoriteCards");
+        if (data.readObject("favoriteCards") instanceof PaperCard[] items) {
             for (PaperCard pc : items) {
-                if (isUnsupported.test(pc))
+                if (isUnsupported.test(pc)) {
                     unsupportedCards.add(pc);
-                else
-                    favoriteCards.add(pc);
+                } else if (pc != null) {
+                    setCardFavorite(pc, true);
+                }
             }
         }
 
@@ -1042,7 +1074,11 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
 
         data.storeObject("newCards", newCards.toFlatList().toArray(new PaperCard[0]));
         data.storeObject("autoSellCards", autoSellCards.toFlatList().toArray(new PaperCard[0]));
-        data.storeObject("favoriteCards", favoriteCards.toArray(new PaperCard[0]));
+        PaperCard[] favorites;
+        synchronized (favoriteCards) {
+            favorites = favoriteCards.values().toArray(new PaperCard[0]);
+        }
+        data.storeObject("favoriteCards", favorites);
 
         return data;
     }
@@ -1114,9 +1150,8 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
 
         replaceAllCopies(newCards, currentArt, replacementArt);
         replaceAllCopies(autoSellCards, currentArt, replacementArt);
-        if (favoriteCards.remove(currentArt)) {
-            favoriteCards.add(replacementArt);
-        }
+        AdventureCardKey favoriteKey = AdventureCardKey.of(currentArt);
+        favoriteCards.replace(favoriteKey, currentArt, replacementArt);
         if (unsupportedCards.remove(currentArt)) {
             unsupportedCards.add(replacementArt);
         }

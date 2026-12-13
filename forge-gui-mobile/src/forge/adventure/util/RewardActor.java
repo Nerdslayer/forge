@@ -282,6 +282,9 @@ public class RewardActor extends Actor implements Disposable, ImageFetcher.Callb
             return;
         if (flipProcess < 1)
             return;
+        if (sell && !AdventurePlayer.current().canAutoSellReward(reward.getCard())) {
+            return;
+        }
         if ((!reward.isAutoSell && sell) || (reward.isAutoSell && !sell)) {
             updateAutoSell();
         }

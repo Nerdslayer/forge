@@ -144,6 +144,10 @@ public abstract class ItemView<T extends InventoryItem> {
         }
     }
 
+    public boolean isSelectableForRestore(int index) {
+        return getItemAtIndex(index) != null;
+    }
+
     public final T getSelectedItem() {
         return getItemAtIndex(getSelectedIndex());
     }

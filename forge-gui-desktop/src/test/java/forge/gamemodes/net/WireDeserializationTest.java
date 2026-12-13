@@ -1,5 +1,6 @@
 package forge.gamemodes.net;
 
+import forge.item.PaperCard;
 import io.netty.handler.codec.serialization.ClassResolvers;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -8,6 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InvalidClassException;
 import java.io.ObjectOutputStream;
+import java.io.ObjectStreamClass;
 import java.io.Serializable;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -68,6 +70,14 @@ public class WireDeserializationTest {
 
         final Object decoded = decode(encode(graph));
         Assert.assertEquals(decoded, graph, "Allowlisted traffic must still round-trip");
+    }
+
+    @Test
+    public void testPaperCardRetainsCollectorNumberKeyInWireDescriptor() {
+        // Thin descriptors rely on both peers having the same serialized fields.
+        var field = ObjectStreamClass.lookup(PaperCard.class).getField("sortableCNKey");
+        Assert.assertNotNull(field);
+        Assert.assertEquals(field.getType(), String.class);
     }
 
     /**

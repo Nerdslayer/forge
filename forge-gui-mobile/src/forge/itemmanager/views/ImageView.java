@@ -68,6 +68,9 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
     private Supplier<List<Integer>> selectedIndices = Suppliers.memoize(() -> new ArrayList<>(512));
     private int columnCount = 4;
     private float scrollHeight = 0;
+    private boolean hasNewCards;
+    private FSkinFont newCardLabelFont;
+    private float newCardLabelSpace;
     private ColumnDef pileBy = null;
     private GroupDef groupBy = null;
     private ItemInfo focalItem;
@@ -435,6 +438,7 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
     }
 
     @Override
+    @SuppressWarnings({"rawtypes", "unchecked"})
     protected void onRefresh() {
         Group otherItems = groupBy == null ? groups.get().get(0) : null;
 
@@ -443,11 +447,37 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
             group.piles.clear();
         }
         clearSelection();
+        hasNewCards = false;
 
         if (model.getOrderedList() != null) {
-            for (Entry<T, Integer> itemEntry : new ArrayList<>(model.getOrderedList())) {
+            List<Entry<T, Integer>> entries = new ArrayList<>(model.getOrderedList());
+            if (itemManager.keepsPrintingsTogether()) {
+                // Match the same group and pile boundaries used when laying out the grid.
+                Map<Integer, Map<Comparable, Object>> pilesByGroup = new HashMap<>();
+                entries = itemManager.orderPrintings(entries, entry -> {
+                    int groupIndex = groupBy == null ? -1 : groupBy.getItemGroupIndex(entry.getKey());
+                    if (groupIndex < 0) {
+                        groupIndex = groupBy == null ? 0 : groupBy.getGroups().length;
+                    }
+                    if (pileBy == null) {
+                        return groupIndex;
+                    }
+                    ColumnDef column = groupBy == null ? pileBy
+                            : groupBy.getGroupPileBy(groupIndex, pileBy);
+                    Comparable key = column.fnSort.apply(new AbstractMap.SimpleImmutableEntry<>(
+                            entry.getKey(), 1));
+                    if (key == null) {
+                        return groupIndex;
+                    }
+                    return pilesByGroup.computeIfAbsent(groupIndex, ignored -> new TreeMap<>())
+                            .computeIfAbsent(key, ignored -> new Object());
+                });
+            }
+            for (Entry<T, Integer> itemEntry : entries) {
                 T item = itemEntry.getKey();
                 int qty = itemEntry.getValue();
+                boolean newCard = itemManager.showNewCardMarker(itemEntry);
+                hasNewCards |= newCard;
                 int groupIndex = groupBy == null ? -1 : groupBy.getItemGroupIndex(item);
 
                 Group group;
@@ -471,10 +501,10 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
                 }
 
                 if (showQtyOnCard(item)) {
-                    group.add(new ItemInfo(item, group, qty));
+                    group.add(new ItemInfo(item, group, qty, newCard));
                 } else {
                     for (int i = 0; i < qty; i++) {
-                        group.add(new ItemInfo(item, group));
+                        group.add(new ItemInfo(item, group, 1, newCard));
                     }
                 }
             }
@@ -537,7 +567,9 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
         }
         float itemHeight = itemWidth * FCardPanel.ASPECT_RATIO;
         float dx = itemWidth + gap;
-        float dy = pileBy == null ? itemHeight + gap : itemHeight * PILE_SPACING_Y;
+        newCardLabelFont = hasNewCards && itemWidth > 0 ? FSkinFont.forHeight(itemWidth * 0.09f) : null;
+        newCardLabelSpace = newCardLabelFont == null ? 0 : newCardLabelFont.getLineHeight() + SEL_BORDER_SIZE;
+        float dy = pileBy == null ? itemHeight + gap + newCardLabelSpace : itemHeight * PILE_SPACING_Y;
 
         for (int i = 0; i < groups.get().size(); i++) {
             Group group = groups.get().get(i);
@@ -597,16 +629,16 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
                         y += dy;
                     }
 
-                    itemInfo.setBounds(x, y, itemWidth, itemHeight);
+                    itemInfo.setBounds(x, y + newCardLabelSpace, itemWidth, itemHeight);
 
                     if (pile.items.isEmpty()) {
-                        pile.setBounds(0, y, groupWidth, itemHeight);
+                        pile.setBounds(0, y, groupWidth, itemHeight + newCardLabelSpace);
                         group.piles.add(pile);
                     }
                     pile.items.add(itemInfo);
                     x += dx;
                 }
-                y += itemHeight;
+                y += itemHeight + newCardLabelSpace;
                 group.scrollWidth = groupWidth;
             } else {
                 x = 0;
@@ -622,6 +654,9 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
                         if (itemInfo == null)
                             continue;
                         itemInfo.pos = CardStackPosition.BehindVert;
+                    if (itemInfo.newCard) {
+                        y += newCardLabelSpace;
+                    }
                         itemInfo.setBounds(x, y, itemWidth, itemHeight);
                         y += dy;
                     }
@@ -769,6 +804,11 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
             return orderedItems.get().get(index).item;
         }
         return null;
+    }
+
+    @Override
+    public boolean isSelectableForRestore(int index) {
+        return index >= 0 && index < getCount() && !orderedItems.get().get(index).group.isCollapsed;
     }
 
     @Override
@@ -1115,7 +1155,8 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
                 if (itemInfo.getBottom() < visibleTop) {
                     continue;
                 }
-                if (itemInfo.getTop() >= visibleBottom) {
+                float top = itemInfo.getTop() - (itemInfo.newCard ? newCardLabelSpace : 0);
+                if (top >= visibleBottom) {
                     break;
                 }
                 if (itemInfo.selected) {
@@ -1135,6 +1176,7 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
 
     private class ItemInfo extends FDisplayObject implements Entry<InventoryItem, Integer>, ImageFetcher.Callback {
         private final T item;
+        private final boolean newCard;
         private Integer cardPrice;
         private final Group group;
         private int index, draftRank, qty;
@@ -1148,14 +1190,11 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
         private Texture dpImg = null;
         //private TextureRegion tr;
 
-        private ItemInfo(T item0, Group group0) {
-            this(item0, group0, 1);
-        }
-
-        private ItemInfo(T item0, Group group0, int qty0) {
+        private ItemInfo(T item0, Group group0, int qty0, boolean newCard0) {
             item = item0;
             group = group0;
             qty = qty0;
+            newCard = newCard0;
 
             if (item instanceof DeckProxy) {
                 deckSelectMode = true;
@@ -1276,6 +1315,16 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
                     else if (cardPrice != null) {
                         drawCardLabel(g, "{CS} " + cardPrice, Color.GOLD, x, y, w, h);
                     }
+                }
+                if (newCard && newCardLabelFont != null) {
+                    String label = Forge.getLocalizer().getMessage("lblNew");
+                    float labelHeight = newCardLabelFont.getLineHeight();
+                    float labelWidth = Math.min(w, newCardLabelFont.getBounds(label).width + PADDING);
+                    float labelX = x + (w - labelWidth) / 2;
+                    float labelY = y - newCardLabelSpace;
+                    g.fillRect(Color.GOLD, labelX, labelY, labelWidth, labelHeight);
+                    g.drawText(label, newCardLabelFont, Color.BLACK,
+                            labelX, labelY, labelWidth, labelHeight, true, Align.center, true);
                 }
                 // spire colors
                 if (markedColors != null && !markedColors.isEmpty()) {

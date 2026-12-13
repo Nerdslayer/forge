@@ -192,7 +192,14 @@ public final class ItemListView<T extends InventoryItem> extends ItemView<T> {
 
     @Override
     protected void onRefresh() {
-        list.setListData(new ArrayList<>(model.getOrderedList()));
+        List<Entry<T, Integer>> ordered = model.getOrderedList();
+        if (itemManager.keepsPrintingsTogether()) {
+            List<Entry<T, Integer>> grouped = itemManager.orderPrintings(ordered, entry -> null);
+            for (int index = 0; index < grouped.size(); index++) {
+                ordered.set(index, grouped.get(index));
+            }
+        }
+        list.setListData(new ArrayList<>(ordered));
     }
 
     @Override
