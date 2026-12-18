@@ -1248,17 +1248,21 @@ public class AdventureDeckEditor extends FDeckEditor {
             if (getPool() == null) {
                 return;
             }
-            updateView(false, selected == null ? List.of() : List.of(selected));
             var view = getCurrentView();
+            float scrollValue = view.getScrollValue();
+            updateView(false, selected == null ? List.of() : List.of(selected));
+            int selectedIndex = -1;
             for (int index = 0; selected != null && index < view.getCount(); index++) {
                 if (view.getItemAtIndex(index) == selected && view.isSelectableForRestore(index)) {
-                    if (getSelectedIndex() != index) {
-                        view.setSelectedIndex(index);
-                    }
-                    return;
+                    selectedIndex = index;
+                    break;
                 }
             }
-            view.setSelectedIndex(-1, false);
+            if (selectedIndex == -1 || getSelectedIndex() != selectedIndex) {
+                view.setSelectedIndex(selectedIndex, false);
+            }
+            // Keep the catalog viewport in place even if the favorited card moves after sorting.
+            view.setScrollValue(scrollValue);
         }
 
         @Override
