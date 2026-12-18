@@ -41,6 +41,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     public static final int VICTORY_SHARDS = 1;
     private static final int FAVORITE_REWARD_KEEP_COUNT = 4;
     // this is a purely arbitrary limit, could be higher or lower; just meant as some sort of reasonable limit for the user
+    private static final int MAX_DECK_COUNT = 100;
     private int maxDeckCount = 20;
     // Player profile data.
     private String name;
@@ -210,7 +211,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
 
         this.maxDeckCount = Config.instance().getConfigData().maxNumberOfDecks; // Get the MAX_DECK_COUNT from the config file
         // Sanity Check make sure the number is not insane and make sure it is at least 20
-        this.maxDeckCount = Math.max(Math.min(this.maxDeckCount, 99), 20);
+        this.maxDeckCount = Math.max(Math.min(this.maxDeckCount, MAX_DECK_COUNT), 20);
 
         clearDecks(); // Reset the empty decks to now already have the commander in the command zone.
         announceExcludedStarterCards = CardUtil.keepAllowedPrints(startingDeck);
@@ -759,8 +760,8 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             }
         }
 
-        // Set max deck count to either the value in the config or the current player deck count and then ensure it is bound by 20 and 99
-        this.maxDeckCount = Math.min(Math.max(Math.max(data.containsKey("deckCount") ? data.readInt("deckCount") : 20, Config.instance().getConfigData().maxNumberOfDecks), 20), 99);
+        // Set max deck count to either the value in the config or the current player deck count and then ensure it is bound by 20 and MAX_DECK_COUNT
+        this.maxDeckCount = Math.min(Math.max(Math.max(data.containsKey("deckCount") ? data.readInt("deckCount") : 20, Config.instance().getConfigData().maxNumberOfDecks), 20), MAX_DECK_COUNT);
 
 
         // Load decks
