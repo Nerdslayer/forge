@@ -113,3 +113,32 @@ Object - Duel effect for this enemy, in the same format as an item effect. The t
 ## **ignoreBiomeEffect**
 ## **ignoreDungeonEffect**
 Boolean - True to skip the plane's global effect, the biome effect or the dungeon effect in duels with this enemy. See [Duel effect layers](Configure-Planes.md#duel-effect-layers).
+
+## Personal deck and reward changes
+
+Save `adventure/enemy-patches.json` in your Forge user directory and restart Forge. On Windows the default location is `%APPDATA%\Forge\adventure\enemy-patches.json`. Forge applies this file in memory when it loads Adventure resources. Updating the installed decks leaves the profile file in place. Existing planes and saves keep their names.
+
+Use the path of the file Forge actually selects, relative to `res/adventure/`, with forward slashes. A plane-specific file or an active optional deck replacement has its own key. Use the enemy's internal `name` under the corresponding enemy definition file. This example assumes the named printing is installed.
+
+```json
+{
+  "schemaVersion": 1,
+  "decks": {
+    "common/decks/standard/insect.dck": [
+      {"add": "Hive Scout|ABC", "replace": ["Nantuko Slicer|YDMU", "Nantuko Slicer|YDMU"]}
+    ]
+  },
+  "rewards": {
+    "common/world/enemies.json": {
+      "Dragonfly": [
+        {"type": "card", "cardName": "Hive Scout|ABC", "count": 1, "probability": 0.02}
+      ]
+    }
+  }
+}
+```
+
+- Give each added name and edition one entry per section. Each listed cut pays for one copy. The default section is `Main`. For a single extra sideboard card use `"section": "Sideboard", "replace": []`.
+- Use cards absent from the original deck. A matching quantity is treated as already applied. A partial quantity, missing printing, or unavailable cut skips that swap and logs `Adventure profile patch skipped`. A reprint of a cut can still match by name.
+- Named card drops require the card in one of the enemy's effective decks. Filtered `deckCard` drops use the normal [reward rules](Create-Rewards.md) for the selected deck. Give each reward a positive count and a probability greater than zero and at most one. Existing named drops and identical filter entries are preserved.
+- To retire a customization, remove its entries from the profile. Previously hand-edited installation files still need their original versions restored.

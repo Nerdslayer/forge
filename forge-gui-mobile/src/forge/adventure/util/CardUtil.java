@@ -16,7 +16,6 @@ import forge.deck.CardPool;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.deck.DeckgenUtil;
-import forge.deck.io.DeckSerializer;
 import forge.game.GameFormat;
 import forge.game.GameType;
 import forge.item.BoosterPack;
@@ -885,7 +884,7 @@ public class CardUtil {
             FileHandle fileHandle = Config.instance().getFile(path);
             Deck deck = null;
             if (fileHandle != null) {
-                deck = DeckSerializer.fromFile(fileHandle.file());
+                deck = AdventureContentPacks.get().loadDeck(fileHandle.file().toPath());
             }
             if (deck == null) {
                 deck = DeckgenUtil.getRandomOrPreconOrThemeDeck(colors, true, false, true);

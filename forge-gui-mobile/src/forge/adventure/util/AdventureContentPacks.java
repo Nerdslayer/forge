@@ -13,6 +13,8 @@ import forge.adventure.data.AdventureQuestData;
 import forge.adventure.data.ItemData;
 import forge.adventure.data.PointOfInterestData;
 import forge.StaticData;
+import forge.deck.Deck;
+import forge.localinstance.properties.ForgeConstants;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -36,10 +38,12 @@ public final class AdventureContentPacks {
     }
 
     private final Dependencies dependencies;
+    private final AdventureProfilePatches patches;
     private final Path resourceRoot;
     private final Path packRoot;
     private final String plane;
     private final Map<String, EnemyData> enemies = new java.util.LinkedHashMap<>();
+    private final Map<Path, List<EnemyData>> enemyDefinitions = new HashMap<>();
     private final Map<String, PointOfInterestData> points = new java.util.LinkedHashMap<>();
     private final Set<String> enabledEnemies = new java.util.LinkedHashSet<>();
     private final Set<String> enabledPoints = new java.util.LinkedHashSet<>();
@@ -55,11 +59,19 @@ public final class AdventureContentPacks {
     private final Set<String> enabledMaps = new HashSet<>();
 
     AdventureContentPacks(Path resourceRoot, String plane, Dependencies dependencies) {
+        this(resourceRoot, plane, dependencies, null);
+    }
+
+    AdventureContentPacks(Path resourceRoot, String plane, Dependencies dependencies, Path profile) {
         this.resourceRoot = resourceRoot.toAbsolutePath().normalize();
+        this.patches = new AdventureProfilePatches(this.resourceRoot, profile);
         this.packRoot = this.resourceRoot.resolve("optional");
         this.plane = plane;
         this.dependencies = dependencies;
         load();
+        // A later group may provide the effective deck for an earlier group's enemy.
+        enemyDefinitions.forEach(this::applyRewards);
+        enemyDefinitions.clear();
     }
 
     public static AdventureContentPacks get() {
@@ -83,13 +95,28 @@ public final class AdventureContentPacks {
                     var deck = forge.deck.io.DeckSerializer.fromFile(path.toFile());
                     return deck == null ? 0 : deck.getMain().countAll();
                 }
-            });
+            }, Path.of(ForgeConstants.USER_ADVENTURE_DIR, "enemy-patches.json"));
         }
         return current;
     }
 
     public static void reset() {
         current = null;
+    }
+
+    Deck loadDeck(Path file) {
+        return patches.loadDeck(file);
+    }
+
+    public void applyRewards(Path file, Iterable<EnemyData> freshEnemies) {
+        patches.applyRewards(file, freshEnemies, path -> {
+            try {
+                return loadDeck(dependencies.resource(resolveDeck(path)));
+            } catch (IOException | IllegalStateException error) {
+                System.err.println("Cannot check Adventure deck " + path + ": " + error.getMessage());
+                return null;
+            }
+        });
     }
 
     private Path resource(String name) throws IOException {
@@ -288,6 +315,9 @@ public final class AdventureContentPacks {
         for (var point : ownedPoints) enabledPoints.add(point.name);
         decks.putAll(overrides);
         enabledDecks.addAll(groupDecks);
+        if (ownedEnemies.length > 0) {
+            enemyDefinitions.put(folder.resolve(group.get("enemyDefinitions").getAsString()), java.util.Arrays.asList(ownedEnemies));
+        }
         enabledMaps.addAll(groupMaps);
         biomes.addAll(additions);
         for (var quest : ownedQuests) quests.put(quest.getID(), quest);

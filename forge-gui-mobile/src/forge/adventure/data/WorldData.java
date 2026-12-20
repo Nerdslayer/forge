@@ -65,8 +65,8 @@ public class WorldData implements Serializable {
             Json json = new Json();
             FileHandle handle = Config.instance().getFile(Paths.ENEMIES);
             if (handle.exists()) {
-                Array readList =  json.fromJson(Array.class, EnemyData.class, handle);
-                allEnemies = readList;
+                allEnemies = json.fromJson(Array.class, EnemyData.class, handle);
+                enemyContent.applyRewards(handle.file().toPath(), allEnemies);
             }
         }
         return AdventureContentPacks.get().mergeEnemies(allEnemies);
