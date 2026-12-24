@@ -136,8 +136,10 @@ public class ShopActor extends MapActor {
     private void refreshDailyStock() {
         long day = LocalDate.now().toEpochDay();
         long seed = new Random(dailyStockSeedOffset ^ objectId ^ (day << 32)).nextLong();
-        if (rewardData == null || seed != loadChanges.getShopSeed(objectId)) {
-            loadChanges.setRotatingShopSeed(objectId, seed);
+        // Daily purchases and catalog offers belong to the root location, even in a side room.
+        PointOfInterestChanges changes = stage.getChanges();
+        if (rewardData == null || seed != changes.getShopSeed(objectId)) {
+            changes.setRotatingShopSeed(objectId, seed);
             generateStock(seed);
         }
     }
