@@ -1024,6 +1024,11 @@ public class AdventureDeckEditor extends FDeckEditor {
         backDrop = backdrop;
     }
 
+    AdventureDeckEditor(Deck deck, TextureRegion backdrop) {
+        super(new AdventureEditorConfig(), deck);
+        backDrop = backdrop;
+    }
+
     public AdventureDeckEditor(AdventureEventData event, TextureRegion backdrop) {
         super(new AdventureEventEditorConfig(event), event.registeredDeck);
         currentEvent = event;
@@ -1141,6 +1146,9 @@ public class AdventureDeckEditor extends FDeckEditor {
 
     @Override
     public Deck getDeck() {
+        // The gallery can open an inactive deck without switching the player's equipment.
+        if (editsRunDeck())
+            return super.getDeck();
         AdventureEventData currentEvent = getCurrentEvent();
         if (currentEvent == null)
             return Current.player().getSelectedDeck();

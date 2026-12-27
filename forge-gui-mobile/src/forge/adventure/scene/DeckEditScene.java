@@ -3,6 +3,7 @@ package forge.adventure.scene;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import forge.Adventure;
 import forge.adventure.data.AdventureEventData;
+import forge.deck.Deck;
 import forge.screens.FScreen;
 
 /**
@@ -12,6 +13,7 @@ import forge.screens.FScreen;
 public class DeckEditScene extends ForgeScene {
 
     AdventureEventData currentEvent;
+    private AdventureDeckEditor galleryEditor;
 
     private DeckEditScene() {}
 
@@ -26,11 +28,18 @@ public class DeckEditScene extends ForgeScene {
     }
 
     public void loadEvent(AdventureEventData event){
+        galleryEditor = null;
         currentEvent = event;
+    }
+
+    void loadDeck(Deck deck) {
+        currentEvent = null;
+        galleryEditor = new AdventureDeckEditor(deck, backDrop);
     }
 
     @Override
     public boolean leave() {
+        galleryEditor = null;
         Adventure.getInstance().renderTransitionScreen = true;
         return super.leave();
     }
@@ -45,6 +54,8 @@ public class DeckEditScene extends ForgeScene {
 
     @Override
     public FScreen getScreen() {
+        if (galleryEditor != null)
+            return galleryEditor;
         return currentEvent == null
             ? new AdventureDeckEditor(false, backDrop)
             :  new AdventureDeckEditor(currentEvent, backDrop);

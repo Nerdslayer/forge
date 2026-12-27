@@ -42,6 +42,12 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     private static final int FAVORITE_REWARD_KEEP_COUNT = 4;
     // this is a purely arbitrary limit, could be higher or lower; just meant as some sort of reasonable limit for the user
     private static final int MAX_DECK_COUNT = 100;
+    // Older saves used the translated lblEmptyDeck as their only vacancy marker.
+    // Keep the historical spellings even if the translations change.
+    private static final Set<String> LEGACY_EMPTY_DECK_NAMES = Set.of(
+            "Empty Deck", "Leeres Kartendeck", "Baraja de cartas vacía", "Jeu de cartes vide",
+            "Mazzo di carte vuoto", "空のトランプデッキ", "빈 트럼프 덱", "Baralho de cartas vazio",
+            "Пустая колода", "空套牌");
     private int maxDeckCount = 20;
     // Player profile data.
     private String name;
@@ -53,6 +59,9 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     // Deck data
     private Deck deck;
     private final ArrayList<Deck> decks = new ArrayList<>(MIN_DECK_COUNT);
+    // Names can change or repeat. An assigned deck (even an empty draft) and its art follow the deck.
+    private final Set<Deck> assignedDecks = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Map<Deck, String> deckCovers = new IdentityHashMap<>();
     private int selectedDeckIndex = 0;
     private final DifficultyData difficultyData = new DifficultyData();
 
@@ -119,6 +128,8 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
 
     private void clearDecks() {
         decks.clear();
+        assignedDecks.clear();
+        deckCovers.clear();
         for (int i = 0; i < MIN_DECK_COUNT; i++)
             decks.add(new Deck(Forge.getLocalizer().getMessage("lblEmptyDeck")));
         deck = decks.get(0);
@@ -217,6 +228,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         announceExcludedStarterCards = CardUtil.keepAllowedPrints(startingDeck);
         deck = startingDeck;
         decks.set(0, deck);
+        assignedDecks.add(deck);
 
         cards.addAllFlat(deck.getAllCardsInASinglePool(true, true).toFlatList());
 
@@ -238,7 +250,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         avatarIndex = avatar;
         isFemale = !male;
 
-        setColorIdentity(DeckProxy.getColorIdentity(deck));
+        refreshDeckColorIdentity();
 
         life = maxLife = difficultyData.startingLife;
         shards = difficultyData.startingShards;
@@ -292,8 +304,13 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
 
             selectedDeckIndex = slot;
             deck = decks.get(selectedDeckIndex);
-            setColorIdentity(DeckProxy.getColorIdentity(deck));
+            refreshDeckColorIdentity();
         }
+    }
+
+    /** Recalculate the active deck's colors without changing the selection or equipment. */
+    public void refreshDeckColorIdentity() {
+        setColorIdentity(DeckProxy.getColorIdentity(deck));
     }
 
     public void updateDifficulty(DifficultyData diff) {
@@ -832,8 +849,20 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             }
         }
 
-        // Load deck loadouts (equipment tied to each deck)
+        // A saved vacancy flag takes precedence over the name, but never hide a deck containing cards.
+        String emptyName = Forge.getLocalizer().getMessage("lblEmptyDeck");
         for (int i = 0; i < getDeckCount(); i++) {
+            Deck loaded = decks.get(i);
+            String emptyKey = "deckEmpty_" + i;
+            boolean vacant = data.containsKey(emptyKey) ? data.readBool(emptyKey)
+                    : emptyName.equals(loaded.getName()) || LEGACY_EMPTY_DECK_NAMES.contains(loaded.getName());
+            if (vacant && loaded.isEmpty())
+                loaded.setName(emptyName);
+            else
+                assignedDecks.add(loaded);
+            String cover = data.readString("deckCover_" + i);
+            if (cover != null)
+                deckCovers.put(loaded, cover);
             HashMap<String, Long> loadout = null;
             if (data.containsKey("deckLoadout_slots_" + i) && data.containsKey("deckLoadout_items_" + i)) {
                 try {
@@ -1041,6 +1070,10 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         data.store("deckCount", getDeckCount());
         for (int i = 0; i < getDeckCount(); i++) {
             data.store("deck_name_" + i, decks.get(i).getName());
+            data.store("deckEmpty_" + i, isEmptyDeck(i));
+            String cover = deckCovers.get(decks.get(i));
+            if (cover != null)
+                data.store("deckCover_" + i, cover);
             data.storeObject("deck_" + i, decks.get(i).getMain().toCardList("\n").split("\n"));
             if (decks.get(i).get(DeckSection.Sideboard) != null)
                 data.storeObject("sideBoardCards_" + i, decks.get(i).get(DeckSection.Sideboard).toCardList("\n").split("\n"));
@@ -1156,12 +1189,25 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         if (unsupportedCards.remove(currentArt)) {
             unsupportedCards.add(replacementArt);
         }
+        String oldImage = currentArt.getImageKey(false);
         for (Deck ownedDeck : decks) {
+            int replaced = 0;
             for (Map.Entry<DeckSection, CardPool> section : ownedDeck) {
-                replaceAllCopies(section.getValue(), currentArt, replacementArt);
+                replaced += replaceAllCopies(section.getValue(), currentArt, replacementArt);
             }
+            // Foils and flagged copies share an image key but are separate inventory entries.
+            if (replaced > 0 && oldImage.equals(deckCovers.get(ownedDeck)) && !hasCoverArt(ownedDeck, oldImage))
+                deckCovers.put(ownedDeck, replacementArt.getImageKey(false));
         }
         return true;
+    }
+
+    private static boolean hasCoverArt(Deck deck, String key) {
+        for (var section : deck)
+            for (var entry : section.getValue())
+                if (key.equals(entry.getKey().getImageKey(false)))
+                    return true;
+        return false;
     }
 
     private static int replaceAllCopies(ItemPool<PaperCard> pool, PaperCard currentArt, PaperCard replacementArt) {
@@ -1472,11 +1518,6 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
 
     public boolean isHardorInsaneDifficulty() {
         return "Hard".equalsIgnoreCase(difficultyData.name) || "Insane".equalsIgnoreCase(difficultyData.name);
-    }
-
-    public void renameDeck(String text) {
-        deck = (Deck) deck.copyTo(text);
-        decks.set(selectedDeckIndex, deck);
     }
 
     public int cardSellPrice(PaperCard card) {
@@ -1795,47 +1836,111 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         return unseenFinishedQuests;
     }
 
-    /**
-     * Clears a deck by replacing the current selected deck with a new deck
-     */
-    public void clearDeck() {
-        deck = decks.set(selectedDeckIndex, new Deck(Forge.getLocalizer().getMessage("lblEmptyDeck")));
-        ensureDeckLoadoutsSize();
-        deckLoadouts.set(selectedDeckIndex, null);
+    public List<Integer> getVisibleDeckSlots() {
+        if (hasModifierRule(rule -> rule.singleDeck))
+            return List.of(selectedDeckIndex);
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < decks.size(); i++) {
+            if (i == selectedDeckIndex || !isEmptyDeck(i))
+                slots.add(i);
+        }
+        return slots;
     }
 
-    /**
-     * Actually removes the deck from the list of decks.
-     */
-    public void deleteDeck(){
-        int oldIndex = selectedDeckIndex;
-        this.setSelectedDeckSlot(0);
-        decks.remove(oldIndex);
-        if (oldIndex < deckLoadouts.size()) {
-            deckLoadouts.remove(oldIndex);
+    /** Apply a complete permutation of the visible slots without equipping anything. */
+    public void reorderDecks(List<Integer> order) {
+        List<Integer> slots = getVisibleDeckSlots();
+        if (slots.size() != order.size() || !new HashSet<>(order).containsAll(slots))
+            throw new IllegalArgumentException("Expected each visible deck slot exactly once");
+        ensureDeckLoadoutsSize();
+        List<Deck> originals = new ArrayList<>(decks);
+        List<HashMap<String, Long>> loadouts = new ArrayList<>(deckLoadouts);
+        int active = selectedDeckIndex;
+        for (int i = 0; i < slots.size(); i++) {
+            int from = order.get(i), to = slots.get(i);
+            decks.set(to, originals.get(from));
+            deckLoadouts.set(to, loadouts.get(from));
+            if (from == active)
+                selectedDeckIndex = to;
         }
     }
 
-    public void addDeck(){
-        decks.add(new Deck(Forge.getLocalizer().getMessage("lblEmptyDeck")));
-        deckLoadouts.add(null);
+    public void renameDeck(int slot, String name) {
+        Deck target = decks.get(slot);
+        target.setName(name);
+        assignedDecks.add(target);
     }
 
-    /**
-     * Attempts to copy a deck to an empty slot.
-     *
-     * @return int - index of new copy slot, or -1 if no slot was available
-     */
-    public int copyDeck() {
-        int i = findEmptyDeckSlot();
-        if (i < 0)
-            return -1;
-        decks.set(i, (Deck) deck.copyTo(deck.getName() + " (" + Forge.getLocalizer().getMessage("lblCopy") + ")"));
-        // Copy loadout from source deck to new slot
+    public void deleteDeck(int slot) {
+        if (slot == selectedDeckIndex || hasModifierRule(rule -> rule.lockDeckCards || rule.singleDeck))
+            return;
+        assignedDecks.remove(decks.get(slot));
+        deckCovers.remove(decks.get(slot));
         ensureDeckLoadoutsSize();
-        HashMap<String, Long> sourceLoadout = selectedDeckIndex < deckLoadouts.size() ? deckLoadouts.get(selectedDeckIndex) : null;
-        deckLoadouts.set(i, sourceLoadout != null ? new HashMap<>(sourceLoadout) : null);
-        return i;
+        if (slot < MIN_DECK_COUNT) {
+            decks.set(slot, new Deck(Forge.getLocalizer().getMessage("lblEmptyDeck")));
+            deckLoadouts.set(slot, null);
+        } else {
+            decks.remove(slot);
+            deckLoadouts.remove(slot);
+            if (selectedDeckIndex > slot)
+                selectedDeckIndex--;
+        }
+    }
+
+    /** Put new decks last and copies beside their source, even when reusing a gap in a legacy save. */
+    public int createDeck(String name, @Null Integer copyFrom) {
+        if (name.isBlank() || hasModifierRule(rule -> rule.singleDeck))
+            return -1;
+        int slot = findEmptyDeckSlot(false);
+        if (slot < 0)
+            return -1;
+        Deck source = copyFrom == null ? null : decks.get(copyFrom);
+        Deck created = source == null ? new Deck(name) : (Deck) source.copyTo(name);
+        replaceEmptySlot(slot, created);
+        List<Integer> slots = getVisibleDeckSlots();
+        List<Integer> order = new ArrayList<>(slots);
+        order.remove(Integer.valueOf(slot));
+        int position = order.size();
+        if (source != null) {
+            if (deckCovers.containsKey(source))
+                deckCovers.put(created, deckCovers.get(source));
+            Map<String, Long> equipment = copyFrom == selectedDeckIndex ? equippedItems : deckLoadouts.get(copyFrom);
+            deckLoadouts.set(slot, equipment == null ? null : new HashMap<>(equipment));
+            position = order.indexOf(copyFrom) + 1;
+        }
+        order.add(position, slot);
+        reorderDecks(order);
+        return slots.get(position);
+    }
+
+    /** The commander is the default, followed by a high mana value card from the main deck. */
+    public PaperCard getDeckCover(int slot) {
+        Deck target = decks.get(slot);
+        String key = deckCovers.get(target);
+        List<PaperCard> commanders = target.getCommanders();
+        PaperCard best = commanders.isEmpty() ? null : commanders.get(0);
+        int score = best == null ? -1 : Integer.MAX_VALUE;
+        for (Map.Entry<DeckSection, CardPool> section : target) {
+            for (Map.Entry<PaperCard, Integer> entry : section.getValue()) {
+                PaperCard card = entry.getKey();
+                if (key != null && key.equals(card.getImageKey(false)))
+                    return card;
+                int value = section.getKey() == DeckSection.Main && card.getRules().getManaCost() != null
+                        ? 1 + card.getRules().getManaCost().getCMC() : 0;
+                if (value > score || (value == score && card.compareTo(best) < 0)) {
+                    best = card;
+                    score = value;
+                }
+            }
+        }
+        return best;
+    }
+
+    public void setDeckCover(int slot, PaperCard card) {
+        Deck target = decks.get(slot);
+        if (target.count(card) > 0)
+            deckCovers.put(target, card.getImageKey(false));
     }
 
     /**
@@ -1844,23 +1949,31 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
      * @return int - index of the slot used, or -1 if no slot was available
      */
     public int addDeckToEmptySlot(Deck newDeck) {
-        int i = findEmptyDeckSlot();
+        int i = findEmptyDeckSlot(true);
         if (i < 0)
             return -1;
-        decks.set(i, newDeck);
-        // The player may have the empty slot selected, so refresh the selected deck from it
-        if (i == selectedDeckIndex)
-            setSelectedDeckSlot(i, false);
+        replaceEmptySlot(i, newDeck);
         return i;
     }
 
-    /** Adds deck slots up to the maximum while searching, so a returned index is always valid. */
-    private int findEmptyDeckSlot() {
+    private void replaceEmptySlot(int i, Deck newDeck) {
+        deckCovers.remove(decks.set(i, newDeck));
+        assignedDecks.add(newDeck);
+        ensureDeckLoadoutsSize();
+        deckLoadouts.set(i, null);
+        // The player may have the empty slot selected, so refresh the selected deck from it
+        if (i == selectedDeckIndex)
+            setSelectedDeckSlot(i, false);
+    }
+
+    /** Reward decks can fill an empty active slot. Creating or copying in the gallery must leave it alone. */
+    private int findEmptyDeckSlot(boolean includeActive) {
         if (hasModifierRule(modifier -> modifier.singleDeck))
-            return isEmptyDeck(selectedDeckIndex) ? selectedDeckIndex : -1;
+            return includeActive && isEmptyDeck(selectedDeckIndex) ? selectedDeckIndex : -1;
         for (int i = 0; i < maxDeckCount; i++) {
-            if (i >= getDeckCount()) addDeck();
-            if (isEmptyDeck(i))
+            if (i >= getDeckCount())
+                decks.add(new Deck(Forge.getLocalizer().getMessage("lblEmptyDeck")));
+            if ((includeActive || i != selectedDeckIndex) && isEmptyDeck(i))
                 return i;
         }
         return -1;
@@ -1873,7 +1986,8 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     }
 
     public boolean isEmptyDeck(int deckIndex) {
-        return decks.get(deckIndex).isEmpty() && decks.get(deckIndex).getName().equals(Forge.getLocalizer().getMessage("lblEmptyDeck"));
+        Deck target = decks.get(deckIndex);
+        return !assignedDecks.contains(target) && target.isEmpty();
     }
 
     public void removeEvent(AdventureEventData completedEvent) {
@@ -1933,7 +2047,8 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             return;
         }
 
-        int leftInPool = Current.player().getCards().count(card) - 1;
+        int leftInPool = cards.count(card) - 1;
+        boolean activeChanged = false;
 
         for (final Deck deck : decks) {
             int cntInDeck = deck.count(card);
@@ -1941,6 +2056,8 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             if (nToRemoveFromThisDeck <= 0) {
                 continue;
             }
+            if (deck == this.deck && cntInDeck > 0)
+                activeChanged = true;
 
             for(DeckSection section : DeckSection.values()) {
                 if (section == DeckSection.Main || deck.get(section) == null) {
@@ -1963,7 +2080,9 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
 
             deck.getMain().remove(card, nToRemoveFromThisDeck);
         }
-        Current.player().getCards().remove(card, 1);
+        cards.remove(card, 1);
+        if (activeChanged)
+            refreshDeckColorIdentity();
     }
 
     public CardPool getCollectionCards(boolean allCards) {

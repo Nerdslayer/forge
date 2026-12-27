@@ -1,0 +1,286 @@
+package forge.adventure;
+
+import forge.adventure.data.ConfigData;
+import forge.adventure.data.DifficultyData;
+import forge.adventure.data.ModifierData;
+import forge.adventure.data.SettingData;
+import forge.adventure.player.AdventurePlayer;
+import forge.adventure.util.Config;
+import forge.adventure.util.SaveFileData;
+import forge.ai.AITest;
+import forge.deck.Deck;
+import forge.deck.DeckSection;
+import forge.model.FModel;
+import org.testng.annotations.Test;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+import static org.mockito.Mockito.*;
+import static org.testng.Assert.*;
+
+public class AdventureDeckGalleryTest extends AITest {
+    private void withPlayer(Consumer<AdventurePlayer> check) {
+        var config = mock(Config.class);
+        var configData = new ConfigData();
+        configData.difficulties = new DifficultyData[0];
+        configData.maxNumberOfDecks = 100;
+        when(config.getConfigData()).thenReturn(configData);
+        var settings = new SettingData();
+        settings.bindEquipmentLoadoutsToDecks = true;
+        when(config.getSettingData()).thenReturn(settings);
+        try (var configs = mockStatic(Config.class)) {
+            configs.when(Config::instance).thenReturn(config);
+            var data = new SaveFileData();
+            data.store("name", "Player");
+            data.store("difficultyName", "Test");
+            data.store("deckName", "Starter");
+            data.storeObject("deckCards", new String[0]);
+            data.storeObject("cards", new String[0]);
+            var player = new AdventurePlayer();
+            player.load(data);
+            check.accept(player);
+        }
+    }
+
+    @Test
+    public void losingTheLastCardOfAColorUpdatesOnlyTheActiveDeckIdentity() {
+        withPlayer(player -> {
+            var db = FModel.getMagicDb().getCommonCards();
+            var red = db.getCard("Lightning Bolt", "M10");
+            var blue = db.getCard("Island", "M10");
+            var green = db.getCard("Giant Growth", "M10");
+            player.addCard(red, 2);
+            player.addCard(blue);
+            player.addCard(green);
+            player.getDeck(0).getMain().add(red, 2);
+            int slot = player.createDeck("Travel", null);
+            var active = player.getDeck(slot);
+            active.getMain().add(blue);
+            active.getMain().add(red);
+            active.getOrCreate(DeckSection.Sideboard).add(green);
+            player.setSelectedDeckSlot(slot);
+            assertTrue(player.getColorIdentity().hasGreen());
+
+            player.removeLostCardFromPools(red);
+            assertEquals(player.getDeck(0).count(red), 1);
+            assertTrue(player.getColorIdentity().hasRed());
+            player.removeLostCardFromPools(green);
+            assertFalse(player.getColorIdentity().hasGreen());
+            player.removeLostCardFromPools(red);
+            assertFalse(player.getColorIdentity().hasRed());
+            assertTrue(player.getColorIdentity().hasBlue());
+            assertSame(player.getSelectedDeck(), active);
+            assertEquals(player.getSelectedDeckIndex(), slot);
+        });
+    }
+
+    @Test
+    public void coversFollowThePrintingAcrossCopiesReorderingAndReloads() {
+        withPlayer(player -> {
+            var db = FModel.getMagicDb().getCommonCards();
+            var first = db.getCard("Lightning Bolt", "M10");
+            var second = db.getCard("Lightning Bolt", "M11");
+            var commander = db.getCard("Isamaru, Hound of Konda");
+            var active = player.getSelectedDeck();
+            assertNull(player.getDeckCover(0));
+            active.getMain().add(first);
+            active.getOrCreate(DeckSection.Sideboard).add(second);
+            active.getOrCreate(DeckSection.Commander).add(commander);
+            assertEquals(player.getDeckCover(0), commander);
+            player.setDeckCover(0, second);
+            int copy = player.createDeck("Starter", 0);
+            assertEquals(player.getDeckCover(copy), second);
+            player.setDeckCover(copy, first);
+            player.renameDeck(copy, "Renamed");
+            player.reorderDecks(List.of(copy, 0));
+            assertSame(player.getSelectedDeck(), active);
+            assertEquals(player.getSelectedDeckIndex(), 1);
+            assertEquals(player.getDeckCover(0), first);
+            assertEquals(player.getDeckCover(1), second);
+            player.load(player.save());
+            assertEquals(player.getDeckCover(0), first);
+            assertEquals(player.getDeckCover(1), second);
+            player.getSelectedDeck().get(DeckSection.Sideboard).removeAll(second);
+            assertEquals(player.getDeckCover(1), commander);
+            player.getCards().add(first);
+            assertTrue(player.changeCardArt(first, second));
+            assertEquals(player.getDeckCover(0), second);
+        });
+    }
+
+    @Test
+    public void artChangesOnlyMoveCoversThatLostTheirLastMatchingImage() {
+        withPlayer(player -> {
+            var db = FModel.getMagicDb().getCommonCards();
+            var regular = db.getCard("Lightning Bolt", "M10");
+            var foil = regular.getFoiled();
+            var replacement = db.getCard("Lightning Bolt", "M11");
+            player.addCard(regular);
+            player.addCard(foil);
+            player.getDeck(0).getMain().add(db.getCard("Shivan Dragon", "M10"));
+            player.getDeck(0).getMain().add(foil);
+            player.setDeckCover(0, foil);
+            int mixed = player.createDeck("Mixed", 0);
+            player.getDeck(mixed).getOrCreate(DeckSection.Sideboard).add(regular);
+            int plain = player.createDeck("Regular", null);
+            player.getDeck(plain).getMain().add(regular);
+            player.getDeck(plain).getMain().add(db.getCard("Shivan Dragon", "M10"));
+            player.setDeckCover(plain, regular);
+
+            assertTrue(player.changeCardArt(regular, replacement));
+            assertEquals(player.getDeckCover(0), foil);
+            assertEquals(player.getDeckCover(mixed), foil);
+            assertEquals(player.getDeck(mixed).count(replacement), 1);
+            assertEquals(player.getDeckCover(plain), replacement);
+            player.load(player.save());
+            assertEquals(player.getDeckCover(0), foil);
+            assertEquals(player.getDeckCover(mixed), foil);
+            assertEquals(player.getDeckCover(plain), replacement);
+        });
+    }
+
+    @Test
+    public void legacyTranslatedPlaceholdersAreVacantOnlyWhenTheyHaveNoCards() {
+        withPlayer(player -> {
+            int draft = player.createDeck("Work in progress", null);
+            int filled = player.createDeck("Deck with cards", null);
+            player.getDeck(filled).getMain().add(FModel.getMagicDb().getCommonCards().getCard("Island"));
+            var legacy = player.save();
+            legacy.keySet().removeIf(key -> key.startsWith("deckEmpty_"));
+            legacy.store("deck_name_" + filled, "Jeu de cartes vide");
+            legacy.store("deck_name_3", "Jeu de cartes vide");
+            legacy.store("deck_name_4", "空套牌");
+            legacy.store("deck_name_5", "Baraja de cartas vacía");
+            for (boolean fixedSlots : List.of(false, true)) {
+                if (fixedSlots)
+                    legacy.remove("deckCount");
+                player.load(legacy);
+                assertEquals(player.getVisibleDeckSlots(), List.of(0, draft, filled));
+                assertEquals(player.getDeck(filled).getName(), "Jeu de cartes vide");
+                assertEquals(player.getDeck(filled).getMain().countAll(), 1);
+                assertTrue(player.save().readBool("deckEmpty_3"));
+                assertEquals(player.createDeck("Next", null), 3);
+            }
+        });
+    }
+
+    @Test
+    public void explicitVacanciesSurviveRenamingMovingAndReloadingEmptyDrafts() {
+        withPlayer(player -> {
+            int draft = player.createDeck("Empty Deck", null);
+            assertEquals(draft, 1);
+            player.setSelectedDeckSlot(2, false);
+            player.renameDeck(2, "Jeu de cartes vide");
+            player.setSelectedDeckSlot(0, false);
+            player.reorderDecks(List.of(2, 0, draft));
+            var saved = player.save();
+            assertTrue(saved.containsKey("deckEmpty_0"));
+            assertFalse(saved.readBool("deckEmpty_0"));
+            assertTrue(saved.readBool("deckEmpty_3"));
+            saved.store("deck_name_3", "Old translated label");
+            player.load(saved);
+            assertEquals(player.getVisibleDeckSlots(), List.of(0, 1, 2));
+            assertEquals(player.getDeck(0).getName(), "Jeu de cartes vide");
+            assertEquals(player.getDeck(2).getName(), "Empty Deck");
+            assertEquals(player.addDeckToEmptySlot(new Deck("Reward")), 3);
+            player.deleteDeck(0);
+            player.load(player.save());
+            assertEquals(player.getVisibleDeckSlots(), List.of(1, 2, 3));
+        });
+    }
+
+    @Test
+    public void movingAcrossGapsPreservesEquipmentAndRejectsInvalidOrders() {
+        withPlayer(player -> {
+            player.createDeck("Remove", null);
+            player.createDeck("Travel", null);
+            player.deleteDeck(1);
+            var saved = player.save();
+            saved.storeObject("deckLoadout_slots_2", new String[]{"Boots"});
+            saved.storeObject("deckLoadout_items_2", new Long[]{42L});
+            player.load(saved);
+            assertEquals(player.getVisibleDeckSlots(), List.of(0, 2));
+            assertThrows(IllegalArgumentException.class, () -> player.reorderDecks(List.of(2, 2)));
+            assertThrows(IllegalArgumentException.class, () -> player.reorderDecks(List.of(0, 1)));
+            int copy = player.createDeck("Copy", 2);
+            assertEquals(copy, 2);
+            assertEquals(player.getDeck(1).getName(), "Travel");
+            player.reorderDecks(List.of(1, 2, 0));
+            assertEquals(player.getSelectedDeckIndex(), 2);
+            var reordered = player.save();
+            for (int slot : List.of(0, 1)) {
+                assertEquals((String[]) reordered.readObject("deckLoadout_slots_" + slot), new String[]{"Boots"});
+                assertEquals((Long[]) reordered.readObject("deckLoadout_items_" + slot), new Long[]{42L});
+            }
+            player.load(reordered);
+            assertEquals(player.getSelectedDeck().getName(), "Starter");
+            player.deleteDeck(2);
+            assertEquals(player.getVisibleDeckSlots(), List.of(0, 1, 2));
+        });
+    }
+
+    @Test
+    public void singleDeckAndLockedCardsRemainEnforcedForNonzeroSlots() {
+        withPlayer(player -> {
+            int second = player.createDeck("Other", null);
+            player.setSelectedDeckSlot(second, false);
+            var single = new ModifierData();
+            single.name = "Single";
+            single.singleDeck = true;
+            var locked = new ModifierData();
+            locked.name = "Locked";
+            locked.lockDeckCards = true;
+            Config.instance().getConfigData().modifiers = new ModifierData[]{single, locked};
+            player.setModifiers(Map.of(single.name, ""));
+            assertEquals(player.getVisibleDeckSlots(), List.of(second));
+            assertEquals(player.createDeck("Copy", second), -1);
+            assertEquals(player.createDeck("New", null), -1);
+            assertThrows(IllegalArgumentException.class, () -> player.reorderDecks(List.of(second, 0)));
+            player.setModifiers(Map.of(locked.name, ""));
+            player.deleteDeck(0);
+            assertEquals(player.getVisibleDeckSlots(), List.of(0, second));
+            assertEquals(player.getSelectedDeckIndex(), second);
+        });
+    }
+
+    @Test
+    public void galleryCreationPreservesAnEmptyActiveSlotFromAnOldSave() {
+        withPlayer(player -> {
+            player.setSelectedDeckSlot(1, false);
+            var active = player.getSelectedDeck();
+            assertTrue(player.isEmptyDeck(1));
+            assertEquals(player.createDeck("Draft", null), 2);
+            assertEquals(player.createDeck("Copy", 0), 1);
+            assertSame(player.getSelectedDeck(), active);
+            assertEquals(player.getSelectedDeckIndex(), 2);
+            assertTrue(player.isEmptyDeck(2));
+            var reward = new Deck("Reward");
+            assertEquals(player.addDeckToEmptySlot(reward), 2);
+            assertSame(player.getSelectedDeck(), reward);
+        });
+    }
+
+    @Test
+    public void atCapacityReusesVacanciesAndKeepsTheActiveDeckThroughDeletion() {
+        withPlayer(player -> {
+            for (int i = 1; i < 100; i++)
+                assertEquals(player.createDeck("Deck " + i, null), i);
+            assertEquals(player.createDeck("Full", null), -1);
+            var slots = new ArrayList<>(player.getVisibleDeckSlots());
+            Collections.reverse(slots);
+            player.reorderDecks(slots);
+            var active = player.getSelectedDeck();
+            player.deleteDeck(60);
+            assertSame(player.getDeck(98), active);
+            assertEquals(player.getSelectedDeckIndex(), 98);
+            player.deleteDeck(3);
+            assertEquals(player.createDeck("Last", null), 98);
+            assertEquals(player.getDeck(98).getName(), "Last");
+            assertSame(player.getDeck(97), active);
+        });
+    }
+}
