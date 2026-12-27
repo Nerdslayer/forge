@@ -35,6 +35,7 @@ import forge.adventure.character.MapActor;
 import forge.adventure.character.PlayerSprite;
 import forge.adventure.data.EffectData;
 import forge.adventure.data.PointOfInterestData;
+import forge.adventure.player.AdventurePlayer;
 import forge.adventure.pointofintrest.PointOfInterest;
 import forge.adventure.scene.RewardScene;
 import forge.adventure.scene.Scene;
@@ -364,6 +365,7 @@ public abstract class GameStage extends Stage {
         dialog.getButtonTable().clear();
         dialog.clearListeners();
         DeckProxy dp = new DeckProxy(deck, "Constructed", GameType.Constructed, null);
+        ColorSet colorSet = AdventurePlayer.getDeckColorIdentity(deck);
         FImageComplex cardArt = CardRenderer.getCardArt(dp.getHighestCMCCard());
         if (cardArt != null && cardArt.getTextureRegion() != null) {
             TextureRegion textureRegion = cardArt.getTextureRegion();
@@ -377,7 +379,6 @@ public abstract class GameStage extends Stage {
             image.setWidth(60);
             image.setHeight(80);
             image.setPosition(24, 10);
-            ColorSet colorSet = DeckProxy.getColorIdentity(deck);
             TypingLabel deckColors = Controls.newTypingLabel(Controls.colorIdToTypingString(colorSet, true).toUpperCase());
             deckColors.skipToTheEnd();
             deckColors.setAlignment(Align.center);
@@ -395,7 +396,7 @@ public abstract class GameStage extends Stage {
             dialog.getContentTable().add(group).height(100).width(100).center();
             dialog.getContentTable().row();
         } else {
-            TypingLabel label = Controls.newTypingLabel("[%120]" + Controls.colorIdToTypingString(DeckProxy.getColorIdentity(deck)).toUpperCase() + "\n[%]" + deck.getName());
+            TypingLabel label = Controls.newTypingLabel("[%120]" + Controls.colorIdToTypingString(colorSet).toUpperCase() + "\n[%]" + deck.getName());
             label.skipToTheEnd();
             label.setAlignment(Align.center);
             dialog.getContentTable().add(label).align(Align.center);

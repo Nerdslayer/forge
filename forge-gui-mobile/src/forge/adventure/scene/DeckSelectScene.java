@@ -24,7 +24,6 @@ import forge.adventure.util.Current;
 import forge.adventure.util.KeyBinding;
 import forge.deck.Deck;
 import forge.deck.DeckFormat;
-import forge.deck.DeckProxy;
 import forge.gui.GuiBase;
 import forge.item.PaperCard;
 import forge.util.CardTranslation;
@@ -212,7 +211,7 @@ public class DeckSelectScene extends UIScene {
     private static void stats(Table parent, Deck deck, int x, int y, int w) {
         int count = sizeOf(deck);
         boolean shortDeck = count < minimum();
-        mana(parent, DeckProxy.getColorIdentity(deck), x, y + 1, 10);
+        mana(parent, AdventurePlayer.getDeckColorIdentity(deck), x, y + 1, 10);
         String number = shortDeck ? "! " + count + "/" + minimum() : tr("lblNAffectedCards", count);
         text(parent, number, x + 54, y, w - 54, 12, shortDeck ? WARNING : MUTED, Align.right);
     }

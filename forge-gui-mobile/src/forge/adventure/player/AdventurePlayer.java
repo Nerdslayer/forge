@@ -21,7 +21,6 @@ import forge.adventure.world.WorldSave;
 import forge.card.ColorSet;
 import forge.deck.CardPool;
 import forge.deck.Deck;
-import forge.deck.DeckProxy;
 import forge.deck.DeckSection;
 import forge.item.InventoryItem;
 import forge.item.PaperCard;
@@ -308,9 +307,19 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         }
     }
 
+    /** Adventure uses only the main deck, even when the cover comes from another section. */
+    public static ColorSet getDeckColorIdentity(Deck deck) {
+        if (deck == null)
+            return ColorSet.C;
+        int colors = 0;
+        for (var entry : deck.getMain())
+            colors |= entry.getKey().getRules().getColorIdentity().getColor();
+        return ColorSet.fromMask(colors);
+    }
+
     /** Recalculate the active deck's colors without changing the selection or equipment. */
     public void refreshDeckColorIdentity() {
-        setColorIdentity(DeckProxy.getColorIdentity(deck));
+        setColorIdentity(getDeckColorIdentity(deck));
     }
 
     public void updateDifficulty(DifficultyData diff) {

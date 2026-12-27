@@ -988,7 +988,8 @@ public class RewardActor extends Actor implements Disposable, ImageFetcher.Callb
         batch.draw(FSkinImage.ADV_DECKBOX.getTextureRegion(), boxX, boxY, boxW, boxH);
         // Colour symbols run down the left edge of the window, as in the deck award dialog
         // Textra caps inline sizes well below what the preview needs, so the symbols are scaled with the batch instead
-        TextraLabel colors = Controls.newTextraLabel("[%200]" + Controls.colorIdToTypingString(DeckProxy.getColorIdentity(reward.getDeck()), true));
+        var deckColors = AdventurePlayer.getDeckColorIdentity(reward.getDeck());
+        TextraLabel colors = Controls.newTextraLabel("[%200]" + Controls.colorIdToTypingString(deckColors, true));
         colors.setAlignment(Align.top);
         colors.setBounds(0, 0, 28, boxH * 46 / 80 / scale);
         Matrix4 transform = batch.getTransformMatrix().cpy();

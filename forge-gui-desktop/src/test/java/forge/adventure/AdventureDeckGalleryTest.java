@@ -8,6 +8,7 @@ import forge.adventure.player.AdventurePlayer;
 import forge.adventure.util.Config;
 import forge.adventure.util.SaveFileData;
 import forge.ai.AITest;
+import forge.card.ColorSet;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.model.FModel;
@@ -47,6 +48,35 @@ public class AdventureDeckGalleryTest extends AITest {
     }
 
     @Test
+    public void deckColorsFollowOnlyTheMainDeckEvenWithAnOffColorCover() {
+        withPlayer(player -> {
+            var db = FModel.getMagicDb().getCommonCards();
+            var red = db.getCard("Lightning Bolt", "M10");
+            var white = db.getCard("Isamaru, Hound of Konda");
+            var deck = player.getSelectedDeck();
+            var sideboard = deck.getOrCreate(DeckSection.Sideboard);
+            sideboard.add(red);
+            deck.getOrCreate(DeckSection.Commander).add(white);
+            player.setDeckCover(0, red);
+            player.refreshDeckColorIdentity();
+            assertEquals(player.getDeckCover(0), red);
+            assertSame(player.getColorIdentity(), ColorSet.C);
+
+            sideboard.removeAll(red);
+            deck.getMain().add(red);
+            player.refreshDeckColorIdentity();
+            assertSame(player.getColorIdentity(), ColorSet.R);
+
+            deck.getMain().removeAll(red);
+            sideboard.add(red);
+            deck.getMain().add(db.getCard("Island", "M10"));
+            player.load(player.save());
+            assertEquals(player.getDeckCover(0), red);
+            assertSame(player.getColorIdentity(), ColorSet.U);
+        });
+    }
+
+    @Test
     public void losingTheLastCardOfAColorUpdatesOnlyTheActiveDeckIdentity() {
         withPlayer(player -> {
             var db = FModel.getMagicDb().getCommonCards();
@@ -63,13 +93,13 @@ public class AdventureDeckGalleryTest extends AITest {
             active.getMain().add(red);
             active.getOrCreate(DeckSection.Sideboard).add(green);
             player.setSelectedDeckSlot(slot);
-            assertTrue(player.getColorIdentity().hasGreen());
+            assertSame(player.getColorIdentity(), ColorSet.UR);
 
             player.removeLostCardFromPools(red);
             assertEquals(player.getDeck(0).count(red), 1);
             assertTrue(player.getColorIdentity().hasRed());
             player.removeLostCardFromPools(green);
-            assertFalse(player.getColorIdentity().hasGreen());
+            assertSame(player.getColorIdentity(), ColorSet.UR);
             player.removeLostCardFromPools(red);
             assertFalse(player.getColorIdentity().hasRed());
             assertTrue(player.getColorIdentity().hasBlue());
