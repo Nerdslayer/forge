@@ -22,9 +22,8 @@ import forge.Singletons;
 import forge.error.ExceptionHandler;
 import forge.gui.GuiBase;
 import forge.gui.card.CardReaderExperiments;
-import forge.util.BuildInfo;
 import forge.view.benchmark.AiBenchmarkCli;
-import io.sentry.Sentry;
+import forge.gui.error.BugReporter;
 
 /**
  * Main class for Forge's swing application view.
@@ -68,16 +67,7 @@ public final class Main {
             System.exit(AiBenchmarkCli.run(args));
         }
 
-        Sentry.init(options -> {
-            options.setEnableExternalConfiguration(true);
-            options.setRelease(BuildInfo.getVersionString());
-            options.setEnvironment(System.getProperty("os.name"));
-            options.setTag("Java Version", System.getProperty("java.version"));
-            options.setShutdownTimeoutMillis(5000);
-            // these belong to sentry.properties, but somehow some OS/Zip tool discards it?
-            if (options.getDsn() == null || options.getDsn().isEmpty())
-                options.setDsn("https://87bc8d329e49441895502737c069067b@sentry.asgardsrealm.net/3");
-        }, true);
+        BugReporter.initSentry();
 
         // HACK - temporary solution to "Comparison method violates it's general contract!" crash
         //System.setProperty("java.util.Arrays.useLegacyMergeSort", "true");
@@ -95,8 +85,19 @@ public final class Main {
         ExceptionHandler.registerErrorHandling();
         GuiBase.logHWInfo();
 
+        // "puzzle <file>" is a normal GUI launch that drops straight into the board laid out in that file.
+        if ("puzzle".equals(mode)) {
+            if (args.length < 2) {
+                System.out.println("Usage: puzzle <path to .pzl file>");
+                System.exit(1);
+            }
+            if (!StartupPuzzle.setPending(args[1])) {
+                System.exit(1);
+            }
+        }
+
         // Start splash screen first, then data models, then controller.
-        if (args.length == 0) {
+        if (args.length == 0 || "puzzle".equals(mode)) {
             Singletons.initializeOnce(true);
 
             // Controller can now step in and take over.
@@ -119,7 +120,7 @@ public final class Main {
                 break;
 
             default:
-                System.out.println("Unknown mode.\nKnown modes are 'sim', 'parse', 'server', 'benchmark'");
+                System.out.println("Unknown mode.\nKnown modes are 'sim', 'parse', 'server', 'puzzle', 'benchmark'");
                 break;
         }
 

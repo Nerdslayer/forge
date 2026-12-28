@@ -44,6 +44,7 @@ public abstract class HudScene extends Scene implements InputProcessor, IAfterMa
     @Override
     public boolean leave() {
         stage.leave();
+        stage.saveWorldZoom();
         return super.leave();
     }
 

@@ -1032,6 +1032,10 @@ public class CardProperty {
             if (!card.isUntapped()) {
                 return false;
             }
+        } else if (property.startsWith("isAbilitySick")) {
+            if (!card.isAbilitySick()) {
+                return false;
+            }
         } else if (property.startsWith("faceDown")) {
             if (!card.isFaceDown()) {
                 return false;
@@ -1845,6 +1849,10 @@ public class CardProperty {
             if (!card.isSaddled()) {
                 return false;
             }
+        } else if (property.equals("IsDiving")) {
+            if (!card.isDiving()) {
+                return false;
+            }
         } else if (property.equals("SaddledThisTurn")) {
             if (!hasTimestampMatch(card, source.getSaddledByThisTurn())) return false;
         } else if (property.equals("VisitedThisTurn")) {
@@ -1979,6 +1987,10 @@ public class CardProperty {
             }
         } else if (property.equals("IsCommander")) {
             if (!card.isCommander()) {
+                return false;
+            }
+        } else if (property.equals("NoOtherCommanderCastFromCommandZone")) {
+            if (card.getOwner().isCommanderLockedInCommandZone(card)) {
                 return false;
             }
         } else if (property.startsWith("NotedFor")) {

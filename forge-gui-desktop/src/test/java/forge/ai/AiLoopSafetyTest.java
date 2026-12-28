@@ -10,6 +10,7 @@ import forge.game.phase.StackResolutionTracker;
 import forge.game.player.Player;
 import forge.game.spellability.SpellAbility;
 import forge.game.zone.ZoneType;
+import org.mockito.Mockito;
 import org.testng.AssertJUnit;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -77,7 +78,20 @@ public class AiLoopSafetyTest extends AITest {
     }
 
     @Test(timeOut = 30000)
+    public void optionalBlinkLoopStopsAtThePerTurnLimit() {
+        checkOptionalBlinkLoop(RunawayLoop.LIMIT);
+    }
+
+    @Test(timeOut = 30000)
     public void optionalBlinkLoopIsDeclinedAtResolutionLimit() {
+        // Isolate the stack safeguard. The per-turn guard normally stops these two identical triggers first.
+        try (var loop = Mockito.mockStatic(RunawayLoop.class, Mockito.CALLS_REAL_METHODS)) {
+            loop.when(() -> RunawayLoop.triggerExceeded(Mockito.any(), Mockito.any())).thenReturn(false);
+            checkOptionalBlinkLoop(StackResolutionTracker.WARNING_INTERVAL);
+        }
+    }
+
+    private void checkOptionalBlinkLoop(int expectedLimit) {
         Game game = initAndCreateGame();
         Player ai = game.getPlayers().get(1);
         PhaseType startingPhase = game.getPhaseHandler().getPhase();
@@ -92,7 +106,12 @@ public class AiLoopSafetyTest extends AITest {
             game.getPhaseHandler().mainLoopStep();
         }
 
-        AssertJUnit.assertTrue("the setup should exercise the 200-resolution safeguard", steps >= 400);
+        AssertJUnit.assertTrue("the setup should exercise the " + expectedLimit + "-resolution safeguard, steps=" + steps,
+                steps >= 2 * expectedLimit);
+        if (expectedLimit == RunawayLoop.LIMIT) {
+            AssertJUnit.assertTrue("the per-turn guard should stop the loop before the stack safeguard",
+                    steps < 2 * StackResolutionTracker.WARNING_INTERVAL);
+        }
         AssertJUnit.assertFalse("the AI should decline the optional trigger instead of drawing", game.isGameOver());
         AssertJUnit.assertFalse("the loop should end and allow the phase to advance",
                 game.getPhaseHandler().is(startingPhase));

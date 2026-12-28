@@ -30,6 +30,7 @@ import forge.card.SetExclusions;
 import forge.card.CardType;
 import forge.deck.CardArchetypeLDAGenerator;
 import forge.deck.CardRelationMatrixGenerator;
+import forge.deck.DeckFormat;
 import forge.deck.io.DeckPreferences;
 import forge.error.ExceptionHandler;
 import forge.game.GameFormat;
@@ -48,7 +49,6 @@ import forge.gamemodes.planarconquest.ConquestUtil;
 import forge.gamemodes.quest.QuestController;
 import forge.gamemodes.quest.QuestWorld;
 import forge.gamemodes.quest.data.QuestPreferences;
-import forge.gamemodes.tournament.TournamentData;
 import forge.gui.FThreads;
 import forge.gui.card.CardPreferences;
 import forge.gui.interfaces.IProgressBar;
@@ -263,8 +263,6 @@ public final class FModel {
         return a;
     });
 
-    // Someone should take care of 2 gauntlets here
-    private static TournamentData tournamentData;
     private static GauntletData gauntletData;
     private static final Supplier<LimitedMatch> limitedMatch = Suppliers.memoize(LimitedMatch::new);
 
@@ -295,6 +293,7 @@ public final class FModel {
     private static final CardPoolCache brawlCommander = new CardPoolCache(() -> ItemPool.createFrom(getMagicDb().getCommonCards().getAllCards(getFormats().get("Brawl").getFilterPrinted().and(PaperCardPredicates.fromRules(CardRulesPredicates.CAN_BE_BRAWL_COMMANDER))), PaperCard.class));
     private static final CardPoolCache oathbreakerCommander = new CardPoolCache(() -> ItemPool.createFrom(getMagicDb().getCommonCards().getAllCards(PaperCardPredicates.fromRules(CardRulesPredicates.CAN_BE_OATHBREAKER.or(CardRulesPredicates.CAN_BE_SIGNATURE_SPELL))), PaperCard.class));
     private static final CardPoolCache tinyLeadersCommander = new CardPoolCache(() -> ItemPool.createFrom(getMagicDb().getCommonCards().getAllCards(PaperCardPredicates.fromRules(CardRulesPredicates.CAN_BE_TINY_LEADERS_COMMANDER)), PaperCard.class));
+    private static final CardPoolCache duelCommanderCommander = new CardPoolCache(() -> ItemPool.createFrom(getMagicDb().getCommonCards().getAllCards(DeckFormat.DuelCommander.isLegalCommanderPredicate()), PaperCard.class));
     private static final CardPoolCache commanderPool = new CardPoolCache(() -> ItemPool.createFrom(getMagicDb().getCommonCards().getAllCards(PaperCardPredicates.CAN_BE_COMMANDER), PaperCard.class));
     private static final CardPoolCache avatarPool = new CardPoolCache(() -> ItemPool.createFrom(getMagicDb().getVariantCards().getAllCards(PaperCardPredicates.fromRules(CardRulesPredicates.IS_VANGUARD)), PaperCard.class));
     private static final CardPoolCache conspiracyPool = new CardPoolCache(() -> ItemPool.createFrom(getMagicDb().getVariantCards().getAllCards(PaperCardPredicates.fromRules(CardRulesPredicates.IS_CONSPIRACY)), PaperCard.class));
@@ -304,6 +303,14 @@ public final class FModel {
     private static final CardPoolCache stickerSheetPool = new CardPoolCache(() -> ItemPool.createFrom(getMagicDb().getVariantCards().getAllCards(PaperCardPredicates.fromRules(CardRulesPredicates.IS_STICKER_SHEET)), PaperCard.class));
 
     public static void initialize(final IProgressBar progressBar, Function<ForgePreferences, Void> adjustPrefs) {
+        initialize(progressBar, adjustPrefs, true);
+    }
+
+    /**
+     * With loadDeckGen false, the data card-based deck generation draws on is left for the caller to load later with
+     * {@link #loadDeckGenMatrix()}, so starting up does not wait on it.
+     */
+    public static void initialize(final IProgressBar progressBar, Function<ForgePreferences, Void> adjustPrefs, final boolean loadDeckGen) {
         ImageKeys.initializeDirs(
             ForgeConstants.CACHE_CARD_PICS_DIR, ForgeConstants.CACHE_CARD_PICS_SUBDIR,
             ForgeConstants.CACHE_TOKEN_PICS_DIR, ForgeConstants.CACHE_ICON_PICS_DIR,
@@ -415,6 +422,12 @@ public final class FModel {
         getMagicDb().setCommanderPredicate(getFormats().get("Commander").getFilterRules());
         getMagicDb().setOathbreakerPredicate(getFormats().get("Oathbreaker").getFilterRules());
         getMagicDb().setBrawlPredicate(getFormats().get("Brawl").getFilterRules());
+        GameFormat duelCommander = getFormats().get("Duel Commander");
+        getMagicDb().setDuelCommanderPredicate(duelCommander.getFilterRules());
+        // isLegalCommander never sees the paper-card filter, so a commander is checked against both lists here
+        getMagicDb().setDuelCommanderCommanderPredicate(rules -> !duelCommander.getBannedCardNames().contains(rules.getName())
+                && !duelCommander.getBannedAsCommanderCardNames().contains(rules.getName()));
+        getMagicDb().setDuelCommanderCompanionPredicate(rules -> !duelCommander.getBannedAsCompanionCardNames().contains(rules.getName()));
 
         getMagicDb().setFilteredHandsEnabled(getPreferences().getPrefBoolean(FPref.FILTERED_HANDS));
         try {
@@ -456,12 +469,8 @@ public final class FModel {
         }
 
         // Generate Deck Gen matrix
-        if(getPreferences().getPrefBoolean(FPref.DECKGEN_CARDBASED) && !loadCardsLazily) {
-            boolean commanderDeckGenMatrixLoaded=CardRelationMatrixGenerator.initialize();
-            deckGenMatrixLoaded=CardArchetypeLDAGenerator.initialize();
-            if(!commanderDeckGenMatrixLoaded){
-                deckGenMatrixLoaded=false;
-            }
+        if (loadDeckGen && !loadCardsLazily) {
+            loadDeckGenMatrix();
         }
     }
 
@@ -475,7 +484,18 @@ public final class FModel {
         });
     }
 
-    private static boolean deckGenMatrixLoaded = false;
+    /** Loads the data card-based deck generation draws on, when the preference asks for it. Needs every card read. */
+    public static synchronized void loadDeckGenMatrix() {
+        if (deckGenMatrixLoaded || !getPreferences().getPrefBoolean(FPref.DECKGEN_CARDBASED)) {
+            return;
+        }
+        final boolean commanderLoaded = CardRelationMatrixGenerator.initialize();
+        final boolean archetypesLoaded = CardArchetypeLDAGenerator.initialize();
+        // Set last, so a thread that sees it also sees the data
+        deckGenMatrixLoaded = commanderLoaded && archetypesLoaded;
+    }
+
+    private static volatile boolean deckGenMatrixLoaded = false;
 
     public static boolean isdeckGenMatrixLoaded(){
         return deckGenMatrixLoaded;
@@ -511,6 +531,10 @@ public final class FModel {
 
     public static ItemPool<PaperCard> getTinyLeadersCommander() {
         return tinyLeadersCommander.get();
+    }
+
+    public static ItemPool<PaperCard> getDuelCommanderCommander() {
+        return duelCommanderCommander.get();
     }
 
     public static ItemPool<PaperCard> getCommanderPool() {
@@ -639,10 +663,6 @@ public final class FModel {
     public static IStorage<ThemedChaosDraft> getThemedChaosDrafts() {
         return themedChaosDrafts.get();
     }
-
-    public static TournamentData getTournamentData() { return tournamentData; }
-
-    public static void setTournamentData(TournamentData tournamentData0) { tournamentData = tournamentData0;  }
 
     private static final class CardPoolCache implements Supplier<ItemPool<PaperCard>> {
         private final Supplier<ItemPool<PaperCard>> source;

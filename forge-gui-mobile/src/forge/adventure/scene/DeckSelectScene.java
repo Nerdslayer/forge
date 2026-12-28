@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
@@ -70,7 +71,6 @@ public class DeckSelectScene extends UIScene {
     public DeckSelectScene() {
         super(Forge.isLandscapeMode() ? "ui/deck_selector.json" : "ui/deck_selector_portrait.json");
         // A plane may still ship the legacy selector with its own fixed buttons.
-        ui.setSize(width, height);
         ui.clearChildren();
         if (screenImage != null)
             ui.addActor(screenImage);
@@ -98,6 +98,8 @@ public class DeckSelectScene extends UIScene {
     @Override
     public void enter() {
         super.enter();
+        // The gallery is built in code, so UIActor cannot anchor it on the scaled canvas.
+        root.setPosition(ui.getWidth() / 2, ui.getHeight() / 2, Align.center);
         GameHUD.getInstance().updateBGM();
         player().refreshDeckColorIdentity();
         order = null;
@@ -337,6 +339,7 @@ public class DeckSelectScene extends UIScene {
     private void enableDrag(Button tile, int from, ClickListener tap) {
         tile.addListener(new DragListener() {
             private Table ghost;
+            private final Vector2 cursor = new Vector2();
 
             @Override
             public void dragStart(InputEvent event, float x, float y, int pointer) {
@@ -350,7 +353,8 @@ public class DeckSelectScene extends UIScene {
 
             @Override
             public void drag(InputEvent event, float x, float y, int pointer) {
-                ghost.setPosition(event.getStageX() - ghost.getWidth() / 2, event.getStageY() - ghost.getHeight() / 2);
+                root.stageToLocalCoordinates(cursor.set(event.getStageX(), event.getStageY()));
+                ghost.setPosition(cursor.x, cursor.y, Align.center);
             }
 
             @Override

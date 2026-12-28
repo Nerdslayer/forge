@@ -1751,6 +1751,15 @@ public class CardFactoryUtil {
             parsedTrigger.setOverridingAbility(sa);
 
             inst.addTrigger(parsedTrigger);
+        } else if (keyword.equals("Schooling")) {
+            final String trigScript = "Mode$ SpellCast | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | TriggerDescription$ Schooling (" + inst.getReminderText() + ")";
+            final String abString = "AB$ Token | Cost$ SubCounter<1/P1P1> | TokenScript$ u_1_1_fish";
+            SpellAbility sa = AbilityFactory.getAbility(abString, card);
+
+            final Trigger parsedTrigger = TriggerHandler.parseTrigger(trigScript, card, intrinsic);
+            parsedTrigger.setOverridingAbility(sa);
+
+            inst.addTrigger(parsedTrigger);
         } else if (keyword.equals("Soulbond")) {
             // Setup ETB trigger for card with Soulbond keyword
             final String actualTriggerSelf = "Mode$ ChangesZone | Destination$ Battlefield | "
@@ -2956,7 +2965,7 @@ public class CardFactoryUtil {
             final Cost evokedCost = new Cost(k[1], false);
             final SpellAbility sa = card.getFirstSpellAbility();
 
-            final SpellAbility newSA = sa.copyWithDefinedCost(evokedCost);
+            final SpellAbility newSA = sa.copyWithManaCostReplaced(host.getController(), evokedCost);
 
             final StringBuilder desc = new StringBuilder();
             boolean onlyMana = evokedCost.isOnlyManaCost();

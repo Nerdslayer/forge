@@ -3,6 +3,7 @@ package forge.adventure.scene;
 import forge.adventure.util.AdventureContentPacks;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import forge.Forge;
 import forge.adventure.data.EffectData;
@@ -99,10 +100,11 @@ public class TileMapScene extends HudScene {
 
         float camX = stage.getCamera().position.x;
         float camY = stage.getCamera().position.y;
-        float intWidth = Scene.getIntendedWidth();
-        float intHeight = Scene.getIntendedHeight();
+        float zoom = ((OrthographicCamera) stage.getCamera()).zoom;
+        float viewWidth = Scene.getIntendedWidth() * zoom;
+        float viewHeight = Scene.getIntendedHeight() * zoom;
 
-        getTiledMapRenderer().setView(stage.getCamera().combined, camX - intWidth / 2.0f, camY - intHeight / 2.0f, intWidth, intHeight);
+        getTiledMapRenderer().setView(stage.getCamera().combined, camX - viewWidth / 2.0f, camY - viewHeight / 2.0f, viewWidth, viewHeight);
         if (!Forge.isLandscapeMode()) {
             stage.getCamera().position.x = stage.getPlayerSprite().getX();
         }
@@ -205,6 +207,7 @@ public class TileMapScene extends HudScene {
         oldMap = point.getData().map;
         map = new TemplateTmxMapLoader().load(Config.instance().getCommonFilePath(point.getData().map));
         pointOfInterestChangesKey = point.getID();
+        TemplateTmxMapLoader.padTilesets(map);
         ((MapStage) stage).setPointOfInterest(getPointOfInterestChanges());
         stage.getPlayerSprite().setPosition(0, 0);
         WorldSave.getCurrentSave().getWorld().setSeed(point.getSeedOffset());
@@ -234,7 +237,8 @@ public class TileMapScene extends HudScene {
         if (!AdventureContentPacks.get().availableMap(targetMap)) throw new IllegalStateException("Optional map unavailable");
         if (rootPoint != null && !AdventureContentPacks.get().available(rootPoint.getData())) throw new IllegalStateException("Optional location unavailable");
         map = new TemplateTmxMapLoader().load(Config.instance().getFilePath(targetMap));
-        pointOfInterestChangesKey = getPointOfInterestChangesKey(targetMap);
+        pointOfInterestChangesKey = PointOfInterestChanges.changesKey(rootPoint.getID(), targetMap);
+        TemplateTmxMapLoader.padTilesets(map);
         ((MapStage) stage).setPointOfInterest(getPointOfInterestChanges(targetMap));
         stage.getPlayerSprite().setPosition(0, 0);
         WorldSave.getCurrentSave().getWorld().setSeed(rootPoint.getSeedOffset());
@@ -248,21 +252,11 @@ public class TileMapScene extends HudScene {
     }
 
     public PointOfInterestChanges getPointOfInterestChanges(String targetMap) {
-        if (rootPoint.getID().endsWith(targetMap)) {
-            return getPointOfInterestChanges();
-        }
-        return WorldSave.getCurrentSave().getPointOfInterestChanges(rootPoint.getID() + targetMap);
+        return WorldSave.getCurrentSave().getPointOfInterestChanges(PointOfInterestChanges.changesKey(rootPoint.getID(), targetMap));
     }
 
     public String getPointOfInterestChangesKey() {
         return pointOfInterestChangesKey;
-    }
-
-    private String getPointOfInterestChangesKey(String targetMap) {
-        if (rootPoint.getID().endsWith(targetMap)) {
-            return rootPoint.getID();
-        }
-        return rootPoint.getID() + targetMap;
     }
 
 
@@ -272,6 +266,7 @@ public class TileMapScene extends HudScene {
     }
 
     public void loadNext(String targetMap, int entryTargetObject) {
+        MapStage.getInstance().recordFloorProgress();
         nextMap = targetMap;
         nextSpawnPoint = entryTargetObject;
     }

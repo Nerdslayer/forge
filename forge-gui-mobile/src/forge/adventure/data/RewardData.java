@@ -206,9 +206,18 @@ public class RewardData implements Serializable {
         if (editions != null && editions.length > 0) {
             return Arrays.stream(editions).allMatch(config.getExcludedEditionCodes()::contains);
         }
-        if (sourceDeck != null && !sourceDeck.isEmpty())
-            return CardUtil.withAllowedPrints(CardUtil.getDeck(sourceDeck, false, false, "", false, false).getAllCardsInASinglePool().toFlatList()).isEmpty();
+        Deck deck = deckToCheck();
+        if (deck != null)
+            return CardUtil.withAllowedPrints(deck.getAllCardsInASinglePool().toFlatList()).isEmpty();
         return false;
+    }
+
+    private Deck deckToCheck() {
+        if (commanderPrecon != null && !commanderPrecon.isEmpty())
+            return FModel.getDecks().getCommanderPrecons().get(commanderPrecon);
+        if (sourceDeck != null && !sourceDeck.isEmpty())
+            return CardUtil.getDeck(sourceDeck, false, false, "", false, false);
+        return null;
     }
 
     /** True when the player's exclusions leave out some of the cards this reward would give. */
@@ -229,8 +238,9 @@ public class RewardData implements Serializable {
             return Arrays.stream(editions).anyMatch(code -> config.getExcludedEditionCodes().contains(code)
                     || config.getPartlyExcludedEditionCodes().contains(code));
         }
-        if (sourceDeck != null && !sourceDeck.isEmpty()) {
-            List<PaperCard> cards = CardUtil.getDeck(sourceDeck, false, false, "", false, false).getAllCardsInASinglePool().toFlatList();
+        Deck deck = deckToCheck();
+        if (deck != null) {
+            List<PaperCard> cards = deck.getAllCardsInASinglePool().toFlatList();
             return CardUtil.withAllowedPrints(cards).size() < cards.size();
         }
         return false;
@@ -507,6 +517,10 @@ public class RewardData implements Serializable {
         if (edition == null && editions != null && editions.length > 0) {
             edition = editions[rewardRandom.nextInt(editions.length)];
         }
+        // reward data may name an edition by its alias, such as CON for Conflux, but prints carry the code
+        CardEdition named = StaticData.instance().getEditions().get(edition);
+        if (named != null)
+            edition = named.getCode();
         PaperCard card = resolveNamedPrint(request, cardName, edition, allCardVariants);
         if (card == null)
             return null;

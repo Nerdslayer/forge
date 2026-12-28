@@ -72,6 +72,9 @@ public class CardMockTestCase {
      */
     private static Localizer localizerBeforeMocking;
 
+    /** The {@link StaticData} to put back after every method. */
+    private StaticData staticDataBeforeMocking;
+
     @BeforeMethod
     protected void initMocks() throws Exception {
         // BaseGameSimulationTest.runGame() calls this again part-way through a test, and
@@ -81,6 +84,7 @@ public class CardMockTestCase {
         staticDataStateCaptured = true;
         initForgeSingletons();
         initCardImageMocks();
+        staticDataBeforeMocking = StaticData.instance();
         initForgePreferences();
         initializeStaticData();
         // StaticData.instance() is a process-wide singleton independent of FModel. Tests
@@ -98,6 +102,7 @@ public class CardMockTestCase {
         if (fModelMock != null) {
             fModelMock.close();
             fModelMock = null;
+            setStaticDataInstance(staticDataBeforeMocking);
         }
         if (staticDataStateCaptured) {
             setStaticDataInstance(staticDataBeforeTest);
@@ -222,8 +227,8 @@ public class CardMockTestCase {
 
     /**
      * Points both {@code FModel.getMagicDb()} and {@link StaticData#instance()} at this class's
-     * database. The singleton needs setting too because {@link StaticData}'s constructor assigns it,
-     * so a class that builds its own database leaves it pointing there for the rest of the JVM.
+     * database. The singleton needs setting too because {@link StaticData}'s constructor assigns it.
+     * {@link #releaseMocks()} puts the previous one back.
      */
     protected void useStaticData(StaticData data) {
         fModelMock.when(FModel::getMagicDb).thenReturn(data);

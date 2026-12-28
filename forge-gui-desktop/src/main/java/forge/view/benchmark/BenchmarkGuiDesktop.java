@@ -46,6 +46,11 @@ final class BenchmarkGuiDesktop implements IGuiBase {
     }
 
     @Override
+    public String getGuiName() {
+        return "Desktop Benchmark";
+    }
+
+    @Override
     public String getUserAgent() {
         return "Forge/" + getCurrentVersion() + " (gui-desktop-benchmark)";
     }

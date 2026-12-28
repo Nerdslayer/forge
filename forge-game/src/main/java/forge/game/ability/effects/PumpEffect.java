@@ -350,7 +350,7 @@ public class PumpEffect extends SpellAbilityEffect {
         List<String> keywords = Lists.newArrayList();
         if (sa.hasParam("KW")) {
             keywords.addAll(Arrays.asList(sa.getParam("KW").split(" & ")));
-        } else if (sa.hasParam("KWChoice")) {
+        } else if (sa.hasParam("KWChoice") && !tgtCards.isEmpty()) {
             List<String> options = Arrays.asList(sa.getParam("KWChoice").split(","));
             String chosen = activator.getController().chooseKeywordForPump(options, sa,
                     Localizer.getInstance().getMessage("lblChooseKeyword"), tgtCards.get(0));
@@ -491,6 +491,13 @@ public class PumpEffect extends SpellAbilityEffect {
 
         if (sa.hasParam("ForgetImprinted")) {
             host.removeImprintedCards(AbilityUtils.getDefinedCards(host, sa.getParam("ForgetImprinted"), sa));
+        }
+
+        if (sa.hasParam("StoreDieResult")) {
+            int result = AbilityUtils.calculateAmount(host, sa.getParam("StoreDieResult"), sa);
+            for (Card c: tgtCards) {
+                c.addStoredRolls(List.of(result));
+            }
         }
 
         List<ZoneType> pumpZones = sa.hasParam("PumpZone") ? ZoneType.listValueOf(sa.getParam("PumpZone"))

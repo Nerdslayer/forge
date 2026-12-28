@@ -1,6 +1,7 @@
 package forge.ai.ability;
 
 import forge.ai.*;
+import forge.ai.simulation.StackLoops;
 import forge.game.Game;
 import forge.game.ability.AbilityUtils;
 import forge.game.ability.ApiType;
@@ -142,11 +143,11 @@ public class CopySpellAbilityAi extends SpellAbilityAi {
         if ("TriggeredSpellAbility".equals(sa.getParam("Defined"))) {
             for (SpellAbility copied : AbilityUtils.getDefinedSpellAbilities(sa.getHostCard(), "TriggeredSpellAbility", sa)) {
                 if (copied.getActivatingPlayer() != null && copied.getActivatingPlayer().equals(aiPlayer)
-                        && forge.ai.simulation.StackLoops.copyIsTheLoop(aiPlayer, copied)) {
+                        && StackLoops.copyIsTheLoop(aiPlayer, copied)) {
                     return new AiAbilityDecision(100, AiPlayDecision.WillPlay); // Basalt Monolith: the copy is the loop
                 }
                 if (copied.getActivatingPlayer() != null && copied.getActivatingPlayer().equals(aiPlayer)
-                        && !copied.isManaAbility() && copied.getApi() != ApiType.CopySpellAbility
+                        && !copied.isManaAbility() && copied.getApi() != null && copied.getApi() != ApiType.CopySpellAbility
                         && !(SpellApiToAi.Converter.get(copied.getApi()) instanceof CannotPlayAi)
                         && !ComputerUtilCard.isCardRemAIDeck(copied.getHostCard())) {
                     return costsSpellsFromHand(aiPlayer, sa) ? new AiAbilityDecision(0, AiPlayDecision.CantAfford)

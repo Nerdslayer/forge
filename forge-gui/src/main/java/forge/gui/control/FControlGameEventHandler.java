@@ -157,6 +157,13 @@ public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
     @Subscribe
     public void receiveGameEvent(final GameEvent ev) {
         ev.visit(this);
+        if (matchController.isLibgdxPort() && FModel.getPreferences().getPrefBoolean(FPref.UI_COIN_DICE_ANIMATION)
+                && ((ev instanceof GameEventRollDie roll && roll.planar() != null)
+                || (ev instanceof GameEventFlipCoin flip && humanController != null
+                && (!flip.startingToss() || humanController.getLocalPlayerView() != null)))) {
+            // Mobile animations play their own sounds when they start.
+            return;
+        }
         SoundSystem.instance.receiveEvent(ev);
     }
 
@@ -437,22 +444,6 @@ public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
         // This should remove sword/shield icons from combatants by the time game moves to M2
         processCards(event.attackers(), cardsUpdate);
         return processCards(event.blockers(), cardsUpdate);
-    }
-
-    @Override
-    public Void visit(final GameEventCombatUpdate event) {
-        if (!GuiBase.isNetPlay(matchController))
-            return null; //not needed if single player only...
-
-        final List<CardView> cards = new ArrayList<>();
-        cards.addAll(event.attackers());
-        cards.addAll(event.blockers());
-
-        needCombatUpdate = true;
-        refreshFieldUpdate = true;
-
-        processCards(cards, cardsRefreshDetails);
-        return processCards(cards, cardsUpdate);
     }
 
     @Override
