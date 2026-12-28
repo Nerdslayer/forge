@@ -131,6 +131,21 @@ public class AdventureDeckGalleryTest extends AITest {
     }
 
     @Test
+    public void deckColorsIgnoreManaProductionAndTransformedFaces() {
+        var db = FModel.getMagicDb().getCommonCards();
+        var deck = new Deck();
+        deck.getMain().add(db.getCard("Arid Mesa"));
+        deck.getMain().add(db.getCard("Mountain"));
+        deck.getMain().add(db.getCard("Boros Signet"));
+        assertSame(AdventurePlayer.getDeckColorIdentity(deck), ColorSet.C);
+
+        deck.getMain().add(db.getCard("Ajani, Nacatl Pariah"));
+        assertSame(AdventurePlayer.getDeckColorIdentity(deck), ColorSet.W);
+        deck.getMain().add(db.getCard("Lightning Bolt"));
+        assertSame(AdventurePlayer.getDeckColorIdentity(deck), ColorSet.RW);
+    }
+
+    @Test
     public void deckColorsFollowOnlyTheMainDeckEvenWithAnOffColorCover() {
         withPlayer(player -> {
             var db = FModel.getMagicDb().getCommonCards();
@@ -152,7 +167,7 @@ public class AdventureDeckGalleryTest extends AITest {
 
             deck.getMain().removeAll(red);
             sideboard.add(red);
-            deck.getMain().add(db.getCard("Island", "M10"));
+            deck.getMain().add(db.getCard("Cancel", "M10"));
             player.load(player.save());
             assertEquals(player.getDeckCover(0), red);
             assertSame(player.getColorIdentity(), ColorSet.U);
@@ -164,7 +179,7 @@ public class AdventureDeckGalleryTest extends AITest {
         withPlayer(player -> {
             var db = FModel.getMagicDb().getCommonCards();
             var red = db.getCard("Lightning Bolt", "M10");
-            var blue = db.getCard("Island", "M10");
+            var blue = db.getCard("Cancel", "M10");
             var green = db.getCard("Giant Growth", "M10");
             player.addCard(red, 2);
             player.addCard(blue);

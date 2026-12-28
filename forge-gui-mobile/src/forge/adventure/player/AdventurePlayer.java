@@ -315,13 +315,13 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         }
     }
 
-    /** Adventure uses only the main deck, even when the cover comes from another section. */
+    /** Use main-deck card colors. Color identity also counts mana abilities and reverse faces. */
     public static ColorSet getDeckColorIdentity(Deck deck) {
         if (deck == null)
             return ColorSet.C;
         int colors = 0;
         for (var entry : deck.getMain())
-            colors |= entry.getKey().getRules().getColorIdentity().getColor();
+            colors |= entry.getKey().getRules().getColor().getColor();
         return ColorSet.fromMask(colors);
     }
 
