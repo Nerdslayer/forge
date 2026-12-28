@@ -12,7 +12,7 @@ import java.util.Map;
 /** Screen-independent coordinates, with positive Y pointing down. Each sector has unbounded depth. */
 public final class ChampionWeb {
     public static final double SECTOR = Math.PI * 2 / 5;
-    public static final float CORE_RADIUS = 82;
+    public static final float CORE_RADIUS = 117;
     public record Node(ChampionPart part, float x, float y) {
         public float distance() {
             return (float) Math.hypot(x, y);
@@ -85,17 +85,32 @@ public final class ChampionWeb {
         Map<ChampionPart, Integer> depths = new HashMap<>();
         Map<ChampionPart, Float> order = new HashMap<>();
         int layers = 0;
+        double radius = CORE_RADIUS - 45;
+        List<ChampionPart> core = new ArrayList<>();
+        for (ChampionPart part : parts) {
+            if (part.central()) {
+                core.add(part);
+            } else if (part.position() != null) {
+                // Dense, interlinked branches use authored spacing. New unpositioned branches
+                // can keep growing beyond them without moving the landmarks the player knows.
+                var position = part.position();
+                double offset = Math.toRadians(position.degrees());
+                web.radial(part, sector(part) * SECTOR + offset, position.radius());
+                order.put(part, (float) (2 * offset / SECTOR));
+                depths.put(part, 0);
+                radius = Math.max(radius, position.radius());
+            }
+        }
         for (ChampionPart part : parts) {
             layers = Math.max(layers, depth(part, depths));
         }
-        List<ChampionPart> core = new ArrayList<>();
-        for (ChampionPart part : parts) {
-            if (part.central()) core.add(part);
-        }
+        // A seventh icon fits inside a six-node ring. Keep the hub in the first catalog
+        // position so its branches fan out without squeezing the five starting labels.
+        if (core.size() >= 7) web.radial(core.remove(0), 0, 0);
+        double orbit = core.size() <= 1 ? 0 : Math.max(40, 40 / Math.sin(Math.PI / core.size()));
         for (int i = 0; i < core.size(); i++) {
-            web.radial(core.get(i), Math.PI * 2 * i / core.size() - Math.PI / 2, core.size() == 1 ? 0 : 38);
+            web.radial(core.get(i), Math.PI * 2 * i / core.size() - Math.PI / 2, orbit);
         }
-        double radius = CORE_RADIUS - 45;
         for (int level = 1; level <= layers; level++) {
             List<List<ChampionPart>> lanes = new ArrayList<>();
             for (int c = 0; c < 5; c++) lanes.add(new ArrayList<>());
@@ -105,11 +120,13 @@ public final class ChampionWeb {
                 float bias = 0;
                 int count = 0;
                 int seam = 0;
+                boolean longLink = false;
                 for (String name : part.parents()) {
                     ChampionPart parent = ChampionPart.named(name);
                     if (parent.color() == part.color()) {
                         bias += order.getOrDefault(parent, 0f);
                         count++;
+                        if (level - depths.get(parent) >= 3) longLink = true;
                     } else {
                         seam += side(part, parent);
                     }
@@ -117,7 +134,12 @@ public final class ChampionWeb {
                 for (ChampionPart child : parts) {
                     if (child.parents().contains(part.name())) seam += side(part, child);
                 }
-                order.put(part, bias / Math.max(1, count) + 2 * Math.signum(seam));
+                // A shortcut back to an early prerequisite would run over the intervening chain.
+                float preferred = bias / Math.max(1, count) + 2 * Math.signum(seam);
+                if (seam == 0 && longLink && count > 1 && Math.abs(preferred) < .45f) {
+                    preferred = preferred > 0 ? .45f : -.45f;
+                }
+                order.put(part, preferred);
             }
             // Grow a ring when a lane needs more room. No fixed outside radius or final tier.
             radius += 110;
@@ -149,7 +171,7 @@ public final class ChampionWeb {
                 Node from = web.nodes.get(name);
                 ChampionPart parent = from.part;
                 if (parent.color() == child.color() || (side(parent, child) != 0 && child.parents().size() <= 2
-                        && Math.hypot(from.x - to.x, from.y - to.y) <= 265)) {
+                        && Math.hypot(from.x - to.x, from.y - to.y) <= (child.position() == null ? 265 : 380))) {
                     web.links.add(new Link(from, to));
                 }
             }
@@ -174,29 +196,26 @@ public final class ChampionWeb {
         for (ChampionPart part : central) {
             lanes.stream().min(Comparator.comparingInt(List::size)).orElseThrow().add(part);
         }
-        // Work clockwise in half-steps. Place the most crowded color first. A group of four
-        // can borrow a little room from an adjacent group of one without crossing its links.
+        // Space the spokes along the perimeter, not by equal angle. On the short edge of a
+        // rectangular map, equal angles bunch labels together near the middle of the edge.
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < lanes.size(); i++) {
             if (!lanes.get(i).isEmpty()) order.add(i);
         }
         order.sort(Comparator.comparingInt((Integer i) -> lanes.get(i).size()).reversed());
-        int[] centers = new int[5];
-        int steps = 4;
-        while (!placeLanes(lanes, order, centers, steps)) steps += 2;
-        double unit = SECTOR / steps;
+        int[] starts = new int[5];
+        int places = 14;
+        while (!placeLanes(lanes, order, starts, places)) places += 2;
         for (int i : order) {
             List<ChampionPart> lane = lanes.get(i);
-            int first = centers[i] - lane.size() + 1;
-            int last = centers[i] + lane.size() - 1;
+            double first = spoke(starts[i], places);
+            double last = spoke(starts[i] + lane.size() - 1, places);
             int previous = (i + 4) % 5;
-            web.boundaries[previous] = Math.min(web.boundaries[previous],
-                    (first - .75) * unit + (i == 0 ? Math.PI * 2 : 0));
-            web.boundaries[i] = Math.max(web.boundaries[i], (last + .75) * unit);
+            web.boundaries[previous] = Math.min(web.boundaries[previous], first - .1 + (i == 0 ? Math.PI * 2 : 0));
+            web.boundaries[i] = Math.max(web.boundaries[i], last + .1);
             for (int j = 0; j < lane.size(); j++) {
                 ChampionPart part = lane.get(j);
-                double angle = (first + 2 * j) * unit;
-                // Use the corners of the available rectangle as well as the middle of each edge.
+                double angle = spoke(starts[i] + j, places);
                 web.radial(part, angle, 1 / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle))));
                 Node selected = web.node(center), other = web.node(part);
                 web.links.add(center.parents().contains(part.name()) ? new Link(other, selected) : new Link(selected, other));
@@ -205,25 +224,36 @@ public final class ChampionWeb {
         return web;
     }
 
-    private static boolean placeLanes(List<List<ChampionPart>> lanes, List<Integer> order, int[] centers, int steps) {
-        int circle = steps * 5;
+    // Four intervals along the wide edges, three along the short ones. Keep the angle unwrapped
+    // when white runs past twelve o'clock so neighboring color boundaries remain ordered.
+    private static double spoke(int position, int places) {
+        double offset = position * 14.0 / places;
+        boolean left = offset > 7;
+        double t = left ? 14 - offset : offset;
+        double angle = t <= 2 ? Math.atan(t / 2) : t <= 5 ? Math.atan2(1, (3.5 - t) / 1.5)
+                : Math.PI - Math.atan((7 - t) / 2);
+        return left ? Math.PI * 2 - angle : angle;
+    }
+
+    private static boolean placeLanes(List<List<ChampionPart>> lanes, List<Integer> order, int[] starts, int places) {
         for (int i : order) {
             int size = lanes.get(i).size();
-            if (size > steps) return false;
+            if (size > places / 2) return false;
+            int ideal = (int) Math.round(i * places / 5.0 - (size - 1) / 2.0);
             boolean found = false;
-            for (int attempt = 0; attempt <= steps; attempt++) {
-                int position = i * steps + (attempt % 2 == 0 ? attempt / 2 : -(attempt + 1) / 2);
+            for (int attempt = 0; attempt <= places / 2; attempt++) {
+                int position = ideal + (attempt % 2 == 0 ? attempt / 2 : -(attempt + 1) / 2);
                 boolean fits = true;
                 for (int other : order) {
                     if (other == i) break;
-                    int delta = Math.abs(centers[other] - position);
-                    if (Math.min(delta, circle - delta) < size + lanes.get(other).size()) {
+                    int gap = Math.floorMod(position - starts[other], places);
+                    if (gap < lanes.get(other).size() || gap + size > places) {
                         fits = false;
                         break;
                     }
                 }
                 if (fits) {
-                    centers[i] = position;
+                    starts[i] = position;
                     found = true;
                     break;
                 }

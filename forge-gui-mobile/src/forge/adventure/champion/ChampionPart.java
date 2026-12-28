@@ -9,13 +9,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A permanent, character-wide unlock. Names are stable save keys, independent of web placement. */
+/** A character-wide unlock. The key persists across display renames and also identifies body art. */
 public record ChampionPart(Slot slot, String name, char color, String icon, List<String> parents, String types,
                            Form base, Form mastered, Feat feat, int target, int price,
-                           Feat masteryFeat, int masteryTarget, int masteryPrice) {
+                           Feat masteryFeat, int masteryTarget, int masteryPrice, String key, Position position) {
     public enum Slot { Body, Head, Arms, Legs, Essence }
 
     public static final String COLORS = "WUBRG";
+    static final String COST_SYMBOLS = "X" + COLORS;
+
+    /** Optional placement in the overview. Degrees are relative to the middle of this color. */
+    public record Position(int radius, int degrees) {}
 
     /** Negative generic mana can replace generic mana only. An empty color string never removes a pip. */
     public record Form(int generic, String mana, int power, int toughness, List<String> abilities) {
@@ -23,7 +27,7 @@ public record ChampionPart(Slot slot, String name, char color, String icon, List
             String[] fields = value.split(" ", 3);
             String cost = fields[0];
             int pos = 0;
-            while (pos < cost.length() && COLORS.indexOf(cost.charAt(pos)) < 0) {
+            while (pos < cost.length() && COST_SYMBOLS.indexOf(cost.charAt(pos)) < 0) {
                 pos++;
             }
             String[] stats = fields[1].split("/");
@@ -34,6 +38,7 @@ public record ChampionPart(Slot slot, String name, char color, String icon, List
     }
 
     private static final class Catalog {
+        private static final Map<String, ChampionPart> BY_KEY = new LinkedHashMap<>();
         private static final Map<String, ChampionPart> BY_NAME = load();
 
         private static Map<String, ChampionPart> load() {
@@ -48,16 +53,22 @@ public record ChampionPart(Slot slot, String name, char color, String icon, List
                     continue;
                 }
                 String[] f = line.split("\\|");
-                if (slot == null || (f.length != 12 && f.length != 13)) {
+                if (slot == null || f.length < 12 || f.length > 14) {
                     throw new IllegalArgumentException("Bad Champion part definition: " + line);
                 }
                 List<String> parents = f[3].isEmpty() ? List.of() : List.of(f[3].split(","));
-                ChampionPart part = new ChampionPart(slot, f[0], f[1].charAt(0), f[2], parents, f[4],
+                String[] sector = f[1].split(" ");
+                Position position = sector.length == 1 ? null
+                        : new Position(Integer.parseInt(sector[1]), Integer.parseInt(sector[2]));
+                ChampionPart part = new ChampionPart(slot, f[0], sector[0].charAt(0), f[2], parents, f[4],
                         Form.parse(f[5]), Form.parse(f[6]), Feat.valueOf(f[7]), Integer.parseInt(f[8]),
-                        Integer.parseInt(f[9]), Feat.valueOf(f.length == 13 ? f[12] : f[7]),
-                        Integer.parseInt(f[10]), Integer.parseInt(f[11]));
+                        Integer.parseInt(f[9]), Feat.valueOf(f.length >= 13 && !f[12].isEmpty() ? f[12] : f[7]),
+                        Integer.parseInt(f[10]), Integer.parseInt(f[11]), f.length == 14 ? f[13] : f[0], position);
                 if (parts.put(part.name, part) != null) {
                     throw new IllegalArgumentException("Duplicate Champion part " + part.name);
+                }
+                if (BY_KEY.put(part.key, part) != null) {
+                    throw new IllegalArgumentException("Duplicate Champion save key " + part.key);
                 }
             }
             for (ChampionPart part : parts.values()) {
@@ -73,6 +84,11 @@ public record ChampionPart(Slot slot, String name, char color, String icon, List
 
     public static ChampionPart named(String name) {
         return Catalog.BY_NAME.get(name);
+    }
+
+    // Never fall back to the display name. The saved key "Bird" now belongs to Drake.
+    static ChampionPart saved(String key) {
+        return Catalog.BY_KEY.get(key);
     }
 
     public static java.util.Collection<ChampionPart> all() {

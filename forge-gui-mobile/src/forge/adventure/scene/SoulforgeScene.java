@@ -64,6 +64,7 @@ public final class SoulforgeScene extends UIScene {
     private boolean mastery, debug, portrait;
     private ChampionBuild equipped;
     private SoulforgePreview preview, comparison;
+    private SoulforgePreview.Requirements requirements;
     private boolean previewOnly;
     private ChampionProgress progress;
     private String countLabel, placement;
@@ -168,7 +169,9 @@ public final class SoulforgeScene extends UIScene {
             }
         }
         countLabel = owned + " / " + total + " unlocked";
+        requirements = SoulforgePreview.requirements(skin, selected, progress, width - left);
         detail = selected == null ? FOOTER : portrait ? 214 : 188;
+        if (requirements != null) detail += requirements.extraHeight();
         map.update(left, top + TOOLS, width - left, height - top - TOOLS - detail, slot, selected,
                 progress, equipped.get(slot), debug);
         if (mode == Mode.BROWSE) buildControls();
@@ -555,7 +558,7 @@ public final class SoulforgeScene extends UIScene {
             g.text(map.zoomPercent() + "%", width - 156, top, 55, TOOLS, 13, CREAM, Align.center);
             legend(g);
         } else {
-            SoulforgePreview.detail(g, selected, progress, mastery, left, height - detail, width - left, detail);
+            SoulforgePreview.detail(g, selected, progress, mastery, requirements, left, height - detail, width - left, detail);
         }
         if (debug) {
             g.fill(left + 8, map.y + 8, 156, 25, INK, .92f);
@@ -723,7 +726,7 @@ public final class SoulforgeScene extends UIScene {
 
     private void guide(SoulforgeSkin g, float x, float y, float w) {
         guideRow(g, x, y + 66, w, "Body", "Build for this deck",
-                "Select a part, then tap the card art to compare it with your current build. Equip applies it to this deck.");
+                "Tap the art to compare builds. Equip applies to this deck. A cost of −{1} +{R} adds red and removes one generic mana if possible.");
         guideRow(g, x, y + 166, w, "deck", "Add one copy",
                 "Open the deck editor from the card panel and add your Champion from Collection. Select the card name to rename it.");
         guideRow(g, x, y + 266, w, "web", "Discover new branches",
@@ -731,7 +734,7 @@ public final class SoulforgeScene extends UIScene {
         guideRow(g, x, y + 366, w, "star", "Earn parts in battle",
                 "Unlock every prerequisite to start a goal. Track it to see progress after battle. Changing decks keeps your progress.");
         guideRow(g, x, y + 466, w, "master", "Master an ability",
-                "Toggle Mastered to compare effects. Spend shards on ready upgrades. Once earned, either version is free to equip across all decks.");
+                "Toggle Mastered to compare effects. Spend shards once to use either version in any deck.");
     }
 
     private static void guideRow(SoulforgeSkin g, float x, float y, float w, String icon, String label, String text) {

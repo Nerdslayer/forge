@@ -14,7 +14,8 @@ import static forge.adventure.scene.SoulforgeSkin.*;
 
 /** Derive the displayed card from the exact rules object passed to the game. */
 final class SoulforgePreview {
-    private final String body, name, cost, type, stats, rules;
+    private final String body, name, type, stats, rules;
+    private final String[] cost;
     private final boolean preview;
     private final int accent;
 
@@ -22,10 +23,12 @@ final class SoulforgePreview {
         ChampionPart part = build.get(Slot.Body).part();
         this.preview = preview;
         name = build.name();
-        body = part.name();
+        body = part.key();
         accent = tint(part.color());
         var face = build.card().getMainFace();
-        cost = face.getManaCost().toString().replace("{", "").replace("}", "");
+        // Keep X and a following generic cost separate, including costs above nine.
+        String mana = face.getManaCost().toString();
+        cost = mana.substring(1, mana.length() - 1).split("\\}\\{");
         type = face.getType().toString();
         stats = face.getPower() + "/" + face.getToughness();
         rules = face.getOracleText().replace("\\n", "\n");
@@ -39,7 +42,7 @@ final class SoulforgePreview {
         float typeY = artY + artH - 4;
         float rulesY = typeY + titleH - 2;
         float base = y + h - 11;
-        int count = cost.length() - (cost.length() > 1 && Character.isDigit(cost.charAt(1)) ? 1 : 0);
+        int count = cost.length;
         float space = inner - (allowRename ? 27 : 11);
         // Leave a readable title even on an Avatar with extra colored costs from several slots.
         float titleWidth = g.measure(name, w * .055f, true);
@@ -81,27 +84,60 @@ final class SoulforgePreview {
         return value >= 0 ? "+" + value : Integer.toString(value);
     }
 
+    /** A swap like -1R removes one generic and adds red. A positive adjustment is one added cost. */
+    private static String mana(ChampionPart.Form form, boolean adjustment) {
+        StringBuilder cost = new StringBuilder();
+        int generic = form.generic();
+        if (adjustment) cost.append(generic < 0 ? "−" : "+");
+        if (generic != 0 || form.mana().isEmpty()) cost.append('{').append(Math.abs(generic)).append('}');
+        if (generic < 0 && !form.mana().isEmpty()) cost.append(" +");
+        for (char symbol : ChampionCard.orderedMana(form.mana()).toCharArray()) cost.append('{').append(symbol).append('}');
+        return cost.toString();
+    }
+
     static String effect(ChampionPart part, boolean mastery) {
         var form = part.form(mastery);
         List<String> pieces = new ArrayList<>();
         if (part.slot() == Slot.Body) {
-            pieces.add((form.generic() == 0 && !form.mana().isEmpty() ? "" : String.valueOf(form.generic())) + form.mana());
+            pieces.add(mana(form, false));
             pieces.add(form.power() + "/" + form.toughness() + " " + part.types());
         } else {
             if (form.generic() != 0 || !form.mana().isEmpty()) {
-                pieces.add("Cost" + (form.generic() != 0 ? " " + signed(form.generic()) : "")
-                        + (form.mana().isEmpty() ? "" : " +" + form.mana()));
+                pieces.add("Cost " + mana(form, true));
             }
             if (form.power() != 0 || form.toughness() != 0)
                 pieces.add(signed(form.power()) + "/" + signed(form.toughness()));
             if (!part.types().isEmpty()) pieces.add("Adds " + part.types());
         }
-        if (!form.abilities().isEmpty()) pieces.add(ChampionCard.abilityText(form.abilities()).replace("\n", "  "));
+        if (!form.abilities().isEmpty()) pieces.add(ChampionCard.abilityText(form.abilities()).replace("\n", "  ·  "));
         return String.join("  ·  ", pieces);
     }
 
+    // A narrow screen can need a second line for either the missing parents or the goal.
+    // Measure on selection or resize, before the map and controls take their share of the screen.
+    record Requirements(String parents, String hint, float parentsHeight, float hintHeight) {
+        float extraHeight() {
+            return (parentsHeight - 22) + (hintHeight - 21);
+        }
+    }
+
+    static Requirements requirements(SoulforgeSkin g, ChampionPart part, ChampionProgress progress, float width) {
+        if (part == null || progress.available(part)) return null;
+        List<String> missing = new ArrayList<>();
+        for (String key : part.parents()) {
+            if (!progress.unlocked(ChampionPart.named(key))) missing.add(key);
+        }
+        String parents = "Requires " + String.join(", ", missing);
+        String hint = part.target() > 0 ? "Next goal  ·  " + part.feat().description + "  ·  " + part.target()
+                : "Unlocks automatically when all requirements are met";
+        if (part.name().equals("Changeling")) hint = "Then cast " + part.target() + " Shapeshifter creatures";
+        if (part.name().equals("Avatar")) hint = "Unlock an Elemental body of each color";
+        return new Requirements(parents, hint, Math.max(22, g.paragraphHeight(parents, width - 230, 13) + 1),
+                Math.max(21, g.paragraphHeight(hint, width - 230, 12) + 1));
+    }
+
     static void detail(SoulforgeSkin g, ChampionPart part, ChampionProgress progress, boolean mastery,
-                       float x, float y, float w, float h) {
+                       Requirements requirements, float x, float y, float w, float h) {
         boolean owned = progress.unlocked(part), complete = progress.mastered(part);
         g.fill(x, y, w, h, PANEL);
         g.sprite("gradient", x, y, w, h - 10, LIT, .64f);
@@ -109,21 +145,15 @@ final class SoulforgePreview {
         g.icon("diamond", x + w / 2, y, 16, GOLD, 1);
         float titleSpace = w - (progress.visible(part) && !complete ? 352 : 220);
         g.heading(part.name(), x + 20, y + 13, titleSpace, 38, 26, tint(part.color()), Align.left);
-        g.paragraph(effect(part, mastery), x + 21, y + 62, w - 42, h - 140, 15, CREAM, false);
+        float extra = requirements == null ? 0 : requirements.extraHeight();
+        g.paragraph(effect(part, mastery), x + 21, y + 62, w - 42, h - 140 - extra, 15, CREAM, false);
 
         int count = progress.count(part), goal = progress.goal(part);
-        float row = y + h - 64, left = x + 21, available = w - 230;
-        if (!progress.available(part)) {
-            List<String> missing = new ArrayList<>();
-            for (String key : part.parents()) {
-                if (!progress.unlocked(ChampionPart.named(key))) missing.add(key);
-            }
-            g.text("Requires " + String.join(", ", missing), left, row, available, 22, 13, GOLD, Align.left);
-            String hint = goal > 0 ? "Next goal  ·  " + part.feat().description + "  ·  " + goal
-                    : "Unlocks automatically when all requirements are met";
-            if (part.name().equals("Changeling")) hint = "Then cast 10 Shapeshifter creatures";
-            if (part.name().equals("Avatar")) hint = "Unlock an Elemental body of each color";
-            g.text(hint, left, row + 24, available, 21, 12, FAINT, Align.left);
+        float row = y + h - 64 - extra, left = x + 21, available = w - 230;
+        if (requirements != null) {
+            g.paragraph(requirements.parents(), left, row, available, requirements.parentsHeight(), 13, GOLD, false);
+            g.paragraph(requirements.hint(), left, row + 7 + requirements.parentsHeight(), available,
+                    requirements.hintHeight(), 12, FAINT, false);
         } else if (complete) {
             g.icon("master", left + 12, row + 23, 24, GOLD, 1);
             g.text("Mastered for all decks", left + 32, row + 5, available - 32, 36, 14, GOLD, Align.left);
@@ -134,7 +164,12 @@ final class SoulforgePreview {
                 task += "  ·  " + progress.price(part) + " shards";
                 if (owned && !mastery) task += "  ·  Toggle Mastered to preview";
             }
-            g.text(task, left, row + 2, available - 77, 23, 13, progress.ready(part) ? ICE : PAPER, Align.left);
+            int color = progress.ready(part) ? ICE : PAPER;
+            if (g.measure(task, 13, false) > available - 77) {
+                g.paragraph(task, left, row - 7, available - 77, 36, 13, color, false);
+            } else {
+                g.text(task, left, row + 2, available - 77, 23, 13, color, Align.left);
+            }
             g.text(count + " / " + goal, left + available - 78, row + 2, 78, 23, 13, CREAM, Align.right);
             g.fill(left, row + 34, available, 6, INK);
             g.fill(left, row + 34, available * count / Math.max(goal, 1), 6, progress.ready(part) ? ICE : GOLD);

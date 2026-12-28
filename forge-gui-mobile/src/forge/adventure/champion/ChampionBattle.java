@@ -6,14 +6,17 @@ import forge.game.GameStage;
 import forge.game.card.Card;
 import forge.game.card.CardView;
 import forge.game.card.CounterEnumType;
+import forge.game.event.CardDrawn;
 import forge.game.event.GameEventAttackersDeclared;
 import forge.game.event.GameEventBlockersDeclared;
 import forge.game.event.GameEventCardChangeZone;
 import forge.game.event.GameEventCardCounters;
 import forge.game.event.GameEventCardDamaged;
+import forge.game.event.GameEventCardSacrificed;
 import forge.game.event.GameEventGameOutcome;
 import forge.game.event.GameEventPlayerDamaged;
 import forge.game.event.GameEventPlayerLivesChanged;
+import forge.game.event.GameEventPlayerPoisoned;
 import forge.game.event.GameEventScry;
 import forge.game.event.GameEventSpellAbilityCast;
 import forge.game.keyword.Keyword;
@@ -26,12 +29,27 @@ import forge.game.zone.ZoneType;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Only installed on the real Adventure games, never AI simulations. Keep the game thread off the save. */
 public final class ChampionBattle {
     private final List<Map<Feat, Integer>> finished = new ArrayList<>();
+
+    // All qualifying creatures must share a single type. A Changeling counts once for each type.
+    private static boolean shareType(List<Card> creatures, int minimum) {
+        if (creatures.size() < minimum) return false;
+        Map<String, Integer> counts = new HashMap<>();
+        for (Card card : creatures) {
+            for (String type : card.getType().getCreatureTypes()) {
+                if (counts.merge(type, 1, Integer::sum) >= minimum) return true;
+            }
+        }
+        return false;
+    }
 
     public void trackGame(Game game, RegisteredPlayer adventurer) {
         for (Player player : game.getPlayers()) {
@@ -55,6 +73,8 @@ public final class ChampionBattle {
     private final class Round {
         private final Player player;
         private final Map<Feat, Integer> earned = new EnumMap<>(Feat.class);
+        private int spellTurn = -1;
+        private int instantsAndSorceries;
         private boolean ended;
 
         Round(Player player) {
@@ -89,23 +109,34 @@ public final class ChampionBattle {
         }
 
         private void cast(Card card) {
-            if (player.getGame().getPhaseHandler().getPlayerTurn() != player) {
+            var phase = player.getGame().getPhaseHandler();
+            if (phase.getPlayerTurn() != player) {
                 add(Feat.FLASH, 1);
             }
             if (card.getCastFrom() != null && card.getCastFrom().is(ZoneType.Graveyard)) {
                 add(Feat.GRAVE_CAST, 1);
+            }
+            if (card.isArtifact()) add(Feat.ARTIFACT, 1);
+            if (card.isEnchantment()) add(Feat.ENCHANTMENT, 1);
+            if (card.isInstantOrSorcery()) {
+                if (spellTurn != phase.getTurn()) {
+                    spellTurn = phase.getTurn();
+                    instantsAndSorceries = 0;
+                }
+                add(Feat.SPELL, 1);
+                instantsAndSorceries++;
+                if (instantsAndSorceries == 2) add(Feat.SPELL_PAIR, 1);
+                if (instantsAndSorceries == 3 && phase.getPlayerTurn() == player) add(Feat.SPELL_CHAIN, 1);
             }
             if (!card.isCreature()) {
                 add(Feat.NONCREATURE, 1);
                 return;
             }
             var type = card.getType();
-            if (type.hasCreatureType("Human")) add(Feat.HUMAN, 1);
-            if (type.hasCreatureType("Goblin")) add(Feat.GOBLIN, 1);
-            if (type.hasCreatureType("Elf")) add(Feat.ELF, 1);
-            if (type.hasCreatureType("Zombie")) add(Feat.ZOMBIE, 1);
-            if (type.hasCreatureType("Shapeshifter")) add(Feat.SHAPESHIFTER, 1);
-            if (type.hasCreatureType("Elemental")) add(Feat.ELEMENTAL, 1);
+            if (player.getCreaturesInPlay().anyMatch(card::sharesCreatureTypeWith)) add(Feat.KIN_CAST, 1);
+            for (Feat feat : Feat.CREATURE_TYPES) {
+                if (type.hasCreatureType(feat.creatureType)) add(feat, 1);
+            }
             if (card.isWhite()) add(Feat.WHITE, 1);
             if (card.isBlue()) add(Feat.BLUE, 1);
             if (card.isBlack()) add(Feat.BLACK, 1);
@@ -113,18 +144,30 @@ public final class ChampionBattle {
             if (card.isGreen()) add(Feat.GREEN, 1);
             if (card.getColor().isMulticolor()) add(Feat.MULTICOLOR, 1);
             if (card.hasKeyword(Keyword.FLYING)) add(Feat.FLYER, 1);
-            if (card.getNetPower() == 0) add(Feat.ZERO, 1);
-            if (card.getNetPower() >= 5) add(Feat.BIG, 1);
+            int power = card.getNetPower();
+            if (power == 0) add(Feat.ZERO, 1);
+            if (power >= 3) add(Feat.MIGHT, 1);
+            if (power >= 5) add(Feat.BIG, 1);
+            if (power >= 6) add(Feat.TITANIC, 1);
+            if (card.getCMC() == 1) add(Feat.ONE_DROP, 1);
             if (card.getCMC() >= 6) add(Feat.EXPENSIVE, 1);
         }
 
         @Subscribe
+        public void draw(CardDrawn event) {
+            if (!mine(event.player())) return;
+            if (player.getNumDrawnThisTurn() > 1) add(Feat.EXTRA_DRAW, 1);
+            if (shareType(player.getCreaturesInPlay(), 3)) add(Feat.KIN_DRAW, 1);
+        }
+
+        @Subscribe
         public void attack(GameEventAttackersDeclared event) {
-            int attackers = 0;
+            Set<Integer> attackers = new HashSet<>();
             int flyers = 0;
             for (CardView attacker : event.attackersMap().values()) {
                 if (!mine(attacker.getController())) continue;
-                attackers++;
+                attackers.add(attacker.getId());
+                if (attacker.isToken()) add(Feat.TOKEN_ATTACK, 1);
                 var state = attacker.getCurrentState();
                 if (state.hasKeyword(Keyword.FLYING)) flyers++;
                 if (state.hasHaste()) add(Feat.HASTE, 1);
@@ -133,9 +176,15 @@ public final class ChampionBattle {
                 if (state.hasKeyword(Keyword.FIRST_STRIKE)) add(Feat.FIRST_STRIKE, 1);
                 if (state.getPower() >= 5) add(Feat.LARGE_ATTACK, 1);
             }
-            add(Feat.ATTACK, attackers);
-            if (attackers >= 3) add(Feat.PACK, 1);
-            if (attackers >= 5) add(Feat.ARMY, 1);
+            if (attackers.isEmpty()) return;
+            var attacking = player.getCreaturesInPlay().filter(c -> attackers.contains(c.getId()));
+            for (Card card : attacking) {
+                if (card.enteredThisTurn()) add(Feat.NEW_ATTACK, 1);
+            }
+            if (!earned.containsKey(Feat.KIN_ATTACK) && shareType(attacking, 5)) add(Feat.KIN_ATTACK, 1);
+            add(Feat.ATTACK, attackers.size());
+            if (attackers.size() >= 3) add(Feat.PACK, 1);
+            if (attackers.size() >= 5) add(Feat.ARMY, 1);
             if (flyers >= 3) add(Feat.FLOCK, 1);
         }
 
@@ -166,6 +215,7 @@ public final class ChampionBattle {
             var state = card.getCurrentState();
             add(Feat.HIT, event.amount());
             if (state.hasKeyword(Keyword.FLYING)) add(Feat.FLYING_HIT, event.amount());
+            if (state.hasKeyword(Keyword.LIFELINK)) add(Feat.LIFELINK, event.amount());
             if (state.hasKeyword(Keyword.SKULK)) add(Feat.SKULK, event.amount());
             if (state.hasTrample()) add(Feat.TRAMPLE, event.amount());
             if (state.hasKeyword(Keyword.DOUBLE_STRIKE)) add(Feat.DOUBLE, event.amount());
@@ -180,13 +230,34 @@ public final class ChampionBattle {
         }
 
         @Subscribe
+        public void poison(GameEventPlayerPoisoned event) {
+            if (mine(event.source()) && !mine(event.receiver())) add(Feat.POISON, event.amount());
+        }
+
+        @Subscribe
+        public void sacrifice(GameEventCardSacrificed event) {
+            if (mine(event.card().getController()) && event.card().getCurrentState().isCreature()) {
+                add(Feat.SACRIFICE, 1);
+            }
+        }
+
+        @Subscribe
         public void zone(GameEventCardChangeZone event) {
             if (event.to() == null || event.card() == null) return;
             ZoneType from = event.from() == null ? null : event.from().zoneType();
             ZoneType to = event.to().zoneType();
             var state = event.card().getCurrentState();
-            if (from == ZoneType.Battlefield && to == ZoneType.Graveyard && mine(event.from().player()) && state.isCreature()) {
-                add(Feat.DEATH, 1);
+            if (from == ZoneType.Battlefield && to == ZoneType.Graveyard && mine(event.from().player())) {
+                // Use battlefield types and controllers even if a whole group died together.
+                var before = player.getGame().getLastStateBattlefield();
+                Card dying = before.stream().filter(c -> c.getId() == event.card().getId()).findFirst().orElse(null);
+                var type = dying == null ? state.getType() : dying.getType();
+                if (type.isCreature()) {
+                    add(Feat.DEATH, 1);
+                    var others = dying == null ? player.getCreaturesInPlay() : before;
+                    if (others.anyMatch(c -> c.getId() != event.card().getId() && c.getController() == player
+                            && c.isCreature() && type.sharesCreaturetypeWith(c.getType()))) add(Feat.KIN_DEATH, 1);
+                }
             }
             if (!mine(event.to().player())) return;
             if (to == ZoneType.Hand && from == ZoneType.Library) add(Feat.CARD, 1);
@@ -196,7 +267,8 @@ public final class ChampionBattle {
                 if (from == ZoneType.Library) add(Feat.RAMP, 1);
             }
             if (state.isCreature() && event.card().isToken()) add(Feat.TOKEN, 1);
-            if (state.isCreature() && from == ZoneType.Graveyard) add(Feat.REVIVE, 1);
+            if (state.isCreature() && from == ZoneType.Graveyard && mine(event.from().player())
+                    && !event.card().isToken()) add(Feat.REVIVE, 1);
         }
 
         @Subscribe
@@ -223,7 +295,10 @@ public final class ChampionBattle {
                 // GameStage is already GameOver here. Don't count a token, clone or stolen Champion.
                 var result = player.getGame().getOutcome();
                 if (result != null && result.isWinner(player.getRegisteredPlayer())) {
-                    for (Card card : player.getCreaturesInPlay()) {
+                    var creatures = player.getCreaturesInPlay();
+                    if (earned.containsKey(Feat.REVIVE)) earned.put(Feat.REVIVE_WIN, 1);
+                    if (shareType(creatures, 5)) earned.put(Feat.KIN_WIN, 1);
+                    for (Card card : creatures) {
                         if (!card.isToken() && card.getOwner() == player && card.getPaperCard() instanceof ChampionCard) {
                             earned.put(Feat.WIN, 1);
                             break;

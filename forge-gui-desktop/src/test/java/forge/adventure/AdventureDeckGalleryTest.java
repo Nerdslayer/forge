@@ -103,7 +103,7 @@ public class AdventureDeckGalleryTest extends AITest {
             int copy = player.createDeck("Starter", 0);
             assertEquals(forge.build(player.getDeck(copy)), creature);
             assertEquals(player.getDeck(copy).getMain().count(creature.card()), 1);
-            var bird = creature.with(ChampionPart.named("Hatchling"), false);
+            var bird = creature.with(ChampionPart.named("Bird"), false);
             player.equipChampion(player.getDeck(copy), bird);
             assertEquals(player.getDeckCover(copy), bird.card());
             assertTrue(player.isCardFavorite(bird.card()));

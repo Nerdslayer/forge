@@ -17,6 +17,8 @@ import static forge.adventure.scene.SoulforgeSkin.*;
 
 /** The map owns only display state. Discovery and equip checks always come from ChampionProgress. */
 final class SoulforgeMap {
+    private static final int[] STARTER_OFFSETS = {0, -4, 4, -8, 8};
+
     private static final class Camera {
         float scale, dx, dy, fit;
         ChampionPart located;
@@ -157,14 +159,15 @@ final class SoulforgeMap {
             Spot located = spot(camera.located);
             if (located != null) placeLabel(located);
             for (Spot spot : spots.values()) if (spot != located && spot.part.parents().isEmpty()) placeLabel(spot);
-            if (camera.scale >= .51f || spots.size() < 30) {
+            if (camera.scale >= .51f || spots.size() < 40) {
                 for (Spot spot : spots.values()) if (spot != located && !spot.part.parents().isEmpty()) placeLabel(spot);
             }
         } else {
             for (Spot spot : spots.values()) {
                 boolean used = equipped != null && equipped.part() == spot.part;
                 spot.labelY = spot.y + spot.radius + (spot.part == selected || used ? 8 : 4);
-                spot.labelWidth = MathUtils.clamp(spot.part.name().length() * 11, 72, 136);
+                spot.labelWidth = spot.part == selected ? MathUtils.clamp(spot.part.name().length() * 13, 136, 220)
+                        : Math.min(136, (width - 150) / 4 - 6);
                 spot.labelX = spot.x - spot.labelWidth / 2;
             }
         }
@@ -186,13 +189,24 @@ final class SoulforgeMap {
                 top = spot.y - size / 2 - 4;
             }
             if (option >= 4) left += w * (option % 2 == 0 ? .34f : -.34f);
-            if (clear(spot, left, top, w, size + 8)) {
-                spot.labelX = left;
-                spot.labelY = top;
-                spot.labelWidth = w;
-                return;
+            if (place(spot, left, top, w, size + 8)) return;
+        }
+        // Starters can be boxed in between the center and their own children. Try a narrower
+        // caption just under the icon before dropping the label like an ordinary branch.
+        if (spot.part.parents().isEmpty()) {
+            float compact = size * (.64f * spot.part.name().length() + .45f);
+            for (int offset : STARTER_OFFSETS) {
+                if (place(spot, spot.x - compact / 2 + offset, spot.y + gap - 2, compact, size + 8)) return;
             }
         }
+    }
+
+    private boolean place(Spot spot, float left, float top, float w, float h) {
+        if (!clear(spot, left, top, w, h)) return false;
+        spot.labelX = left;
+        spot.labelY = top;
+        spot.labelWidth = w;
+        return true;
     }
 
     private boolean clear(Spot spot, float left, float top, float w, float h) {
@@ -345,7 +359,7 @@ final class SoulforgeMap {
         float labelY = spot.labelY;
         float size = selected == null ? labelSize() : part == selected ? 17 : 13;
         String name = spot.known ? part.name() : "Unknown";
-        float limit = selected == null ? spot.labelWidth : 136;
+        float limit = spot.labelWidth;
         if (selected == null) cx = spot.labelX + spot.labelWidth / 2;
         float w = Math.min(g.measure(name, size, false) + 12, limit);
         g.fill(cx - w / 2, labelY, w, size + 8, INK, .96f);

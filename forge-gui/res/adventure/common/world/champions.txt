@@ -1,192 +1,261 @@
-# The corresponding feat counts once all prerequisites are owned. A free part unlocks automatically.
-# Name|Sector (C = center, M = all)|Icon|Prerequisites|Types|Base|Mastered|Feat|Goal|Shards|Mastery goal|Mastery shards|Optional mastery feat
+# Each objective starts when its prerequisites are owned. A free unlock is automatic.
+# Name|Sector (C = colorless, M = all)|Icon|Parents|Types|Base|Mastered|Feat|Goal|Shards|Mastery goal|Mastery shards|Optional mastery feat|Optional permanent key
+# The key defaults to the name. On rename, keep the original key for saves, deck covers and body art.
+# Parents use display names in the same slot. A blank mastery feat reuses the unlock feat.
+# A sector may include an overview radius and clockwise degrees from its color axis. Omit both for automatic placement.
 # Forms are mana cost or adjustment, power/toughness, then comma-separated keywords or Champion powers.
-# Within each sector, list siblings from the counterclockwise edge to the clockwise edge. Names are save keys.
+# Example: -1R removes one generic mana if present, then adds a red mana symbol.
 
 [Body]
-Human|W|Head||Human|1W 1/2|1W 2/2|HUMAN|0|0|20|20
-Cleric|W|cross|Human|Human Cleric|1W 1/3 Lifelink|1W 2/4 Lifelink|HUMAN|6|0|35|25|LIFE
-Human Soldier|W|Guardian|Human|Human Soldier|1W 2/2 Vigilance|1W 2/3 Vigilance|HUMAN|8|0|20|40|VIGILANCE
-Chaplain|W|Researcher|Cleric|Human Cleric|2W 2/3 Lifelink,Vigilance|1W 2/3 Lifelink,Vigilance|WHITE|10|0|45|40|LIFE
-Monk|W|Arms|Cleric|Human Monk|1W 2/2 Prowess|1W 3/3 Prowess|NONCREATURE|10|0|20|40
-Knight|W|Charger|Human Soldier|Human Knight|1WW 3/2 First strike|1WW 3/3 First strike|HUMAN|10|0|16|30|FIRST_STRIKE
-Angel|W|Angel|Human Soldier,Bird|Angel|2W 3/3 Flying,Vigilance|2W 4/4 Flying,Vigilance|FLOCK|0|0|20|75
-Healer|W|leaf|Chaplain,Druid|Human Cleric|1GW 3/4 Vigilance,Lifelink|1GW 4/5 Vigilance,Lifelink|MULTICOLOR|15|20|40|55|LIFE
-Abbot|W|master|Chaplain,Monk|Human Monk|2WW 3/4 Lifelink,Prowess|2WW 4/4 Lifelink,Prowess|WHITE|15|20|30|55|NONCREATURE
-Wisp|W|Ghostwalk|Monk|Spirit|2W 2/2 Flying,First strike|1W 2/2 Flying,First strike|FLYING_HIT|40|20|80|55
-Paladin|W|swords|Knight,Berserker|Human Knight|2WW 3/4 First strike,Vigilance|2WW 4/5 First strike,Vigilance|FIRST_STRIKE|15|20|21|55
-Seraph|W|Angel|Knight,Angel|Angel Knight|3WW 5/5 Flying,Vigilance,Lifelink|2WW 5/5 Flying,Vigilance,Lifelink|LIFE|40|20|46|95
-Herald|W|trumpet|Angel|Angel Soldier|3W 4/3 Flying,Vigilance|2W 4/3 Flying,Vigilance|FLYING_HIT|40|20|80|55
-Kirin|W|antler|Healer|Kirin|2GW 4/5 Flying,Trample,Vigilance|2GW 5/6 Flying,Trample,Vigilance|LIFE|40|40|80|70|TRAMPLE
-Archon|W|master|Healer|Archon|3WW 5/5 Flying,Lifelink|3WW 6/5 Flying,Lifelink|FLYING_HIT|40|40|80|70
-Saint|W|cross|Abbot,Warlock|Human Cleric|2WW 4/4 Lifelink,Prowess,Ward 2|1WW 4/4 Lifelink,Prowess,Ward 2|LIFE|40|40|75|70
-Eidolon|W|Essence|Wisp,Paladin,Shade|Spirit|3WW 4/4 Flying,Double strike|3WW 5/5 Flying,Double strike|FLOCK|4|40|80|70|DOUBLE
-Crusader|W|swords|Paladin|Human Knight|3WW 4/3 Double strike,Vigilance|3WW 5/3 Double strike,Vigilance|FIRST_STRIKE|20|40|80|70|DOUBLE
-Valkyrie|W|Guardian|Seraph,Herald,Marauder|Angel Warrior|4WW 5/6 Flying,Vigilance,Lifelink|3WW 5/6 Flying,Vigilance,Lifelink|LIFE|40|40|80|70
-Archangel|W|Angel|Herald,Griffin|Angel|4WW 6/6 Flying,Vigilance,First strike|4WW 7/7 Flying,Vigilance,First strike|FLYING_HIT|40|40|16|70|FLOCK
-Hatchling|U|egg||Bird|U 1/1 Flying|U 2/2 Flying|FLYER|0|0|20|40
-Bird|U|Bird|Hatchling|Bird|2U 2/2 Flying|1U 2/2 Flying|FLYER|20|0|55|30|FLYING_HIT
-Siren|U|wave|Hatchling|Siren|1U 1/2 Flying,Flash|1U 2/2 Flying,Flash|BLUE|6|0|20|25|FLASH
-Falcon|U|Claws|Bird|Bird|2U 3/2 Flying|1U 3/2 Flying|FLYING_HIT|40|0|80|40
-Owl|U|owl|Bird|Bird|2U 2/3 Flying,Ward 1|2U 3/4 Flying,Ward 1|FLYING_BLOCK|8|0|20|40
-Faerie|U|butterfly|Siren|Faerie|1U 2/1 Flying,Flash|1U 3/1 Flying,Flash|FLYER|10|0|20|40|FLASH
-Merfolk|U|fin|Siren|Merfolk|2U 2/3 Islandwalk|1U 2/3 Islandwalk|BLUE|10|0|20|40
-Griffin|U|Angel|Falcon,Angel|Griffin|2WU 4/4 Flying,First strike|1WU 4/4 Flying,First strike|FLYING_HIT|40|20|24|55|FIRST_STRIKE
-Sphinx|U|eye|Falcon,Owl|Sphinx|3UU 4/5 Flying,Ward 2|3UU 5/5 Flying,Ward 2|FLYER|15|20|30|55
-Wizard|U|Researcher|Owl|Human Wizard|2U 2/3 Prowess,Flash|1U 2/3 Prowess,Flash|NONCREATURE|15|20|25|55
-Illusion|U|Ghostwalk|Faerie|Illusion|2UU 4/4 Flying,Flash|2UU 5/5 Flying,Flash|FLOCK|4|20|20|55|FLASH
-Sea Witch|U|Shadowstep|Faerie,Merfolk|Faerie Warlock|2UU 3/3 Flash,Ward 2|2UU 4/3 Flash,Ward 2|FLASH|10|20|16|55
-Corsair|U|anchor|Merfolk,Vampire|Merfolk Pirate|1UB 3/2 Islandwalk,Menace|UB 3/2 Islandwalk,Menace|MULTICOLOR|15|20|20|55|MENACE
-Skyguard|U|Guardian|Griffin|Bird Knight|2WU 4/5 Flying,Vigilance,Ward 1|2WU 5/6 Flying,Vigilance,Ward 1|FLYER|20|40|16|70|FLYING_BLOCK
-Cloud Drake|U|dragon|Griffin,Pyromancer|Drake|3UU 5/4 Flying,Flash|3UU 6/4 Flying,Flash|FLYING_HIT|40|40|18|70|FLASH
-Oracle|U|eye|Sphinx,Druid|Sphinx|4UU 5/6 Flying,Hexproof|3UU 5/6 Flying,Hexproof|FLYING_HIT|40|40|80|70
-Magus|U|star|Wizard,Illusion|Human Wizard|2UU 3/4 Flash,Prowess,Ward 2|2UU 4/5 Flash,Prowess,Ward 2|NONCREATURE|20|40|26|70
-Leviathan|U|wave|Illusion|Leviathan|5UU 8/8 Trample,Islandwalk|5UU 9/8 Trample,Islandwalk|TRAMPLE|30|40|60|70
-Tempest|U|bolt|Sea Witch,Corsair|Elemental|3UU 5/4 Flying,Flash,Ward 2|2UU 5/4 Flying,Flash,Ward 2|BLUE|20|40|24|70|ELEMENTAL
-Kraken|U|kraken|Corsair|Kraken|4UU 7/7 Islandwalk,Ward 3|4UU 8/8 Islandwalk,Ward 3|EXPENSIVE|10|40|20|70
-Skeleton|B|skull||Skeleton|1B 2/1|1B 2/2|DEATH|0|0|15|30
-Bat|B|bat|Skeleton|Bat|1B 1/1 Flying,Lifelink|1B 2/2 Flying,Lifelink|FLYER|6|0|28|25|LIFE
-Zombie|B|Arms|Skeleton|Zombie|1B 2/2|1B 3/2|ZOMBIE|6|0|16|25
-Vampire|B|fang|Bat,Siren|Vampire|2B 2/2 Flying,Lifelink|2B 3/2 Flying,Lifelink|FLYING_HIT|40|10|46|50
-Specter|B|Ghostwalk|Bat|Specter|2B 2/2 Flying,Menace|2B 3/3 Flying,Menace|MENACE|10|0|20|40
-Ghoul|B|skull|Zombie|Zombie|2B 3/2 Menace|2B 4/2 Menace|ZOMBIE|10|0|20|40|MENACE
-Imp|B|horns|Zombie|Imp|1B 1/2 Flying,Deathtouch|B 1/2 Flying,Deathtouch|DEATH|10|0|12|40|DEATHTOUCH
-Nightwing|B|bat|Vampire|Vampire|2BB 3/4 Flying,Lifelink,Deathtouch|2BB 4/5 Flying,Lifelink,Deathtouch|FLYING_HIT|40|20|80|55
-Shade|B|Shadowstep|Vampire,Specter|Shade|2B 3/2 Skulk,Lifelink|2B 4/2 Skulk,Lifelink|DEATH|15|20|38|55|SKULK
-Wraith|B|Sneaky|Specter|Wraith|3B 4/3 Menace,Deathtouch|2B 4/3 Menace,Deathtouch|MENACE|10|20|20|55
-Fallen Angel|B|Angel|Ghoul,Angel|Angel|3BB 5/4 Flying,Menace|3BB 6/5 Flying,Menace|DEATH|15|20|30|55
-Warlock|B|eye|Ghoul,Imp|Human Warlock|2BB 3/3 Menace,Lifelink|2BB 4/3 Menace,Lifelink|BLACK|15|20|30|55
-Fiend|B|horns|Imp,Revenant|Demon|2BR 4/3 Flying,Haste|1BR 4/3 Flying,Haste|DEATH|15|20|30|55|HASTE
-Bloodlord|B|master|Nightwing,Corsair|Vampire Noble|3BB 5/5 Flying,Lifelink,Ward 2|3BB 6/6 Flying,Lifelink,Ward 2|LIFE|40|40|80|70
-Nightmare|B|Charger|Nightwing|Nightmare Horse|4BB 6/6 Flying,Menace|4BB 7/6 Flying,Menace|MENACE|10|40|20|70
-Reaper|B|scythe|Shade|Spirit|2BB 4/3 Deathtouch,Lifelink|1BB 4/3 Deathtouch,Lifelink|DEATHTOUCH|8|40|15|70
-Gravelord|B|skull|Wraith,Fallen Angel,Abbot|Zombie Wizard|3BB 4/5 Deathtouch,Ward 3|3BB 5/6 Deathtouch,Ward 3|ZOMBIE|20|40|18|70|DEATHTOUCH
-Harbinger|B|Angel|Fallen Angel,Paladin|Angel Horror|4BB 6/6 Flying,Lifelink,Menace|4BB 7/6 Flying,Lifelink,Menace|LIFE|40|40|80|70
-Necromancer|B|Researcher|Warlock,Fiend|Human Wizard|2BB 4/4 Menace,Lifelink,Ward 1|1BB 4/4 Menace,Lifelink,Ward 1|DEATHTOUCH|8|40|12|70|REVIVE
-Archdemon|B|horns|Fiend|Demon|4BB 7/7 Flying,Trample,Menace|4BB 8/8 Flying,Trample,Menace|MENACE|10|40|20|70
-Goblin|R|goblin||Goblin|1R 2/1|R 2/1|GOBLIN|0|0|20|30
-Berserker|R|swords|Goblin|Goblin Berserker|2R 3/2 Haste|2R 4/2 Haste|HIT|60|0|26|35|HASTE
-Shaman|R|flame|Goblin|Goblin Shaman|1R 2/1 Prowess|1R 3/1 Prowess|GOBLIN|6|0|20|25|NONCREATURE
-Revenant|R|skull|Berserker,Zombie|Zombie Warrior|1BR 3/2 Haste,Menace|BR 3/2 Haste,Menace|MULTICOLOR|10|10|20|40
-Raider|R|Claws|Berserker|Goblin Rogue|2R 3/2 First strike|2R 4/3 First strike|GOBLIN|10|0|18|40|FIRST_STRIKE
-Pyromancer|R|bolt|Shaman|Human Shaman|2R 3/2 Prowess,Haste|2R 4/2 Prowess,Haste|RED|10|0|50|40|BURN
-Ogre|R|Arms|Shaman,Beast|Ogre|2R 4/3|1R 4/3|BIG|10|10|16|40
-Hellhound|R|wolf|Revenant|Dog|2BR 4/3 Haste,Menace|2BR 5/4 Haste,Menace|HASTE|10|20|20|55
-Marauder|R|axe|Revenant,Raider|Human Berserker|2RR 4/4 Haste,First strike|2RR 5/4 Haste,First strike|HASTE|10|20|20|55
-Outlaw|R|Sneaky|Raider|Human Rogue|2R 3/3 Menace|1R 3/3 Menace|RED|15|20|24|55|MENACE
-Firekin|R|flame|Pyromancer|Elemental|3R 4/2 Haste,Trample|3R 5/3 Haste,Trample|HASTE|10|20|24|55|ELEMENTAL
-Adept|R|Researcher|Pyromancer,Ogre|Human Shaman|2RR 3/3 Double strike,Prowess|2RR 4/3 Double strike,Prowess|NONCREATURE|15|20|60|55|DOUBLE
-Minotaur|R|Trample|Ogre|Minotaur Warrior|3R 5/3 Trample|2R 5/3 Trample|TRAMPLE|30|20|60|55
-Hellkite|R|dragon|Hellhound,Fiend|Dragon|4RR 6/6 Flying,Haste|4RR 7/7 Flying,Haste|FLYING_HIT|40|40|80|70
-Ravager|R|Claws|Hellhound|Beast|3RR 5/4 Menace,Haste,Trample|3RR 6/4 Menace,Haste,Trample|MENACE|10|40|20|70
-Warchief|R|master|Marauder|Goblin Warrior|3RR 5/4 First strike,Haste,Menace|2RR 5/4 First strike,Haste,Menace|GOBLIN|20|40|26|70
-Duelmaster|R|swords|Outlaw,Firekin|Human Warrior|2RR 4/2 Double strike|2RR 5/3 Double strike|FIRST_STRIKE|20|40|80|70|DOUBLE
-Sunbird|R|Bird|Firekin,Herald,Griffin|Phoenix|3RR 4/4 Flying,Haste,First strike|3RR 5/4 Flying,Haste,First strike|FLOCK|4|40|20|70|HASTE
-Stormcaller|R|bolt|Adept,Minotaur,Sea Witch|Giant Shaman|3RR 4/5 Double strike,Prowess,Haste|2RR 4/5 Double strike,Prowess,Haste|NONCREATURE|20|40|40|70
-Earthshaker|R|Pioneer|Minotaur,Cyclops|Giant|4RR 7/6 Trample,Haste|4RR 8/7 Trample,Haste|HASTE|10|40|90|70|TRAMPLE
-Elf|G|leaf||Elf|G 1/1|G 1/1 @Mana|ELF|0|0|25|25
-Beast|G|Trample|Elf|Beast|2G 3/3|2G 4/3|GREEN|6|0|20|25
-Giant|G|Arms|Beast|Giant|4G 5/5|4G 6/5|BIG|10|0|20|35
-Titan|G|Pioneer|Giant|Giant|5G 6/6 Trample|4G 6/6 Trample|BIG|10|0|60|65|TRAMPLE
-Troll|G|axe|Giant|Troll|2G 3/4|2G 4/5|LARGE_ATTACK|10|0|16|40
-Wolf|G|wolf|Elf Scout|Wolf|2G 3/3 Trample|2G 4/3 Trample|GREEN|10|0|48|40|TRAMPLE
-Druid|G|antler|Elf Scout,Cleric|Elf Druid|2G 2/4 Vigilance,Reach|1G 2/4 Vigilance,Reach|ELF|10|10|12|40|BLOCK_FLYER
-Cyclops|G|eye|Titan,Ogre|Cyclops|4RG 7/7 Trample,Haste|4RG 8/8 Trample,Haste|MULTICOLOR|15|20|30|55
-Colossus|G|Arms|Titan,Troll|Giant|4GG 7/8 Trample|4GG 8/8 Trample|BIG|10|20|20|55
-Boar|G|Trample|Troll|Boar|3G 4/4 Trample|2G 4/4 Trample|ATTACK|15|20|30|55
-Howler|G|wolf|Wolf|Wolf|2GG 4/4 Vigilance,Trample|2GG 5/5 Vigilance,Trample|VIGILANCE|12|20|24|55
-Ranger|G|bow|Wolf,Druid,Specter|Elf Archer|2GG 3/5 Reach,Deathtouch|2GG 4/5 Reach,Deathtouch|BLOCK_FLYER|6|20|16|55
-Dryad|G|leaf|Druid|Dryad|2GW 4/5 Lifelink,Vigilance|1GW 4/5 Lifelink,Vigilance|VIGILANCE|12|20|24|55
-Behemoth|G|horns|Cyclops|Beast|5GG 9/9 Trample,Haste|5GG 10/10 Trample,Haste|TRAMPLE|30|40|60|70
-Wurm|G|fin|Cyclops,Corsair|Wurm|5GG 9/8 Trample,Ward 2|5GG 10/8 Trample,Ward 2|EXPENSIVE|10|40|20|70
-Hydra|G|hydra|Colossus,Illusion,Wraith|Hydra|5GG 8/8 Trample,Reach,Vigilance|4GG 8/8 Trample,Reach,Vigilance|EXPENSIVE|10|40|20|70
-Tusker|G|Trample|Boar,Howler|Elephant|4GG 7/7 Trample,Vigilance|4GG 8/8 Trample,Vigilance|TRAMPLE|30|40|60|70
-Alpha|G|wolf|Howler|Wolf|3GG 5/5 Haste,Vigilance,Trample|3GG 6/5 Haste,Vigilance,Trample|HASTE|10|40|20|70
-Huntmaster|G|bow|Ranger,Dryad|Elf Archer|3GG 5/6 Reach,Deathtouch,Ward 2|2GG 5/6 Reach,Deathtouch,Ward 2|DEATHTOUCH|8|40|16|70
-Treefolk|G|antler|Dryad,Healer|Treefolk|4GG 6/8 Reach,Vigilance,Lifelink|4GG 7/9 Reach,Vigilance,Lifelink|VIGILANCE|12|40|18|70
-Changeling|C|butterfly|Human,Elf,Merfolk,Goblin,Zombie|Shapeshifter|2 2/2 Changeling|1 2/2 Changeling|SHAPESHIFTER|10|0|25|60
-Avatar|M|star|Dawnlight,Tempest,Blight,Firekin,Wildheart|Avatar|WUBRG 5/5 Flying,Trample,Haste,Lifelink,Deathtouch|WUBRG 6/6 Flying,Trample,Haste,Lifelink,Deathtouch|ELEMENTAL|0|0|50|100
-Dawnlight|W|star|Abbot,Wisp|Elemental|3W 4/4 Vigilance,Lifelink|2W 4/4 Vigilance,Lifelink|WHITE|24|25|24|50|ELEMENTAL
-Swiftwing|U|Bird|Bird,Berserker|Bird|1UR 2/2 Flying,Haste|UR 2/2 Flying,Haste|HASTE|12|0|60|40|FLYING_HIT
-Blight|B|scythe|Shade,Wraith|Elemental|2BB 4/3 Deathtouch,Menace|1BB 4/3 Deathtouch,Menace|BLACK|24|25|24|50|ELEMENTAL
-Elf Scout|G|bow|Elf|Elf Scout|1G 2/2 Reach|1G 3/2 Reach|ELF|6|0|8|25|BLOCK_FLYER
-Wildheart|G|leaf|Howler,Dryad|Elemental|3G 5/4 Trample|2G 5/4 Trample|GREEN|24|25|24|50|ELEMENTAL
+Human|W 166 0|Head||Human|1W 1/2|W 1/2|HUMAN|0|0|16|5
+Cleric|W 373 -13|cross|Human|Human Cleric|1W 1/3 Lifelink|1W 2/4 Lifelink|LIFE|20|0|85|5
+Soldier|W 285 3|Guardian|Human|Human Soldier|1W 2/2 Vigilance|1W 2/3 Vigilance|HUMAN|8|0|16|5|VIGILANCE|Human Soldier
+Cat|W 280 -21|Claws|Human|Cat|W 1/1 Lifelink|W 2/1 Lifelink|CAT|8|0|36|5|LIFELINK
+Wall|W 246 23|Guardian|Human|Wall|W 0/4 Defender|W 0/5 Defender|ZERO|8|0|18|5|DEFENDER|Stone Wall
+Rampart|W 345 19|swords|Wall|Wall|1W 1/4 Defender,First strike|1W 2/4 Defender,First strike|DEFENDER|24|0|42|15
+Archive Wall|W 426 28|Researcher|Rampart|Wall|1W 0/4 Defender,@Draw|W 0/4 Defender,@Draw|DEFENDER|60|15|72|30|BLOCK|Wall
+Artificer|W 503 20|gear|Soldier|Dwarf Artificer|2W 2/2 Fabricate 1|1W 2/2 Fabricate 1|ARTIFACT|20|0|42|10|TOKEN
+Chaplain|W 687 -13|Researcher|Cleric|Human Cleric|2W 2/3 @Welcome|1W 2/3 @Welcome|TOKEN|16|0|110|10|LIFE
+Monk|W 584 -18|Arms|Cleric|Human Monk|1W 2/2 Prowess|1W 3/3 Prowess|NONCREATURE|20|0|16|10|SPELL_PAIR
+Knight|W 387 -28|Charger|Soldier|Human Knight|2W 3/3 First strike|1W 3/3 First strike|KNIGHT|12|0|28|10|FIRST_STRIKE
+Angel|W 601 16|Angel|Soldier,Drake|Angel|2W 3/3 Flying,Vigilance|2W 4/4 Flying,Vigilance|FLOCK|0|0|12|15
+Seraph|W 435 5|Angel|Cleric|Angel|4WW 5/5 Flying,Lifelink|3WW 5/5 Flying,Lifelink|LIFE|36|0|72|10|LIFELINK
+Healer|W 852 -24|leaf|Chaplain,Druid|Human Cleric|1GW 3/3 Lifelink,@Heal3|GW 3/3 Lifelink,@Heal3|MULTICOLOR|12|0|85|10|LIFE
+Wisp|W 465 -7|Ghostwalk|Cleric|Spirit|1W 1/1 Flying,@GuardAlly|W 1/1 Flying,@GuardAlly|SPIRIT|12|0|30|10
+Paladin|W 488 -29|swords|Knight,Cleric|Human Knight|WW 3/2 First strike,Lifelink|WW 3/3 First strike,Lifelink|KNIGHT|18|5|72|10|LIFELINK
+Abbot|W 749 -26|master|Chaplain,Monk|Human Monk|2WW 3/3 Prowess,@Teach|1WW 3/3 Prowess,@Teach|SPELL_PAIR|22|20|90|35|NONCREATURE
+Herald|W 822 10|trumpet|Angel,Chaplain|Angel Soldier|W 1/2 Flying,Lifelink|W 2/2 Flying,Lifelink|ANGEL|20|25|165|30|FLYING_HIT
+Kirin|W 918 14|antler|Angel,Healer|Kirin Spirit|2GW 4/4 Flying,Trample|1GW 4/4 Flying,Trample|MULTICOLOR|22|5|90|15|TRAMPLE
+Archon|W 724 8|master|Angel,Eidolon|Archon|2WW 3/4 Flying,Lifelink,@Constellation|1WW 3/4 Flying,Lifelink,@Constellation|ENCHANTMENT|36|25|85|35|TOKEN
+Saint|W 906 -32|cross|Chaplain,Paladin|Human Cleric|W 1/1 Lifelink,@Pridemate|W 2/2 Lifelink,@Pridemate|LIFE|225|35|180|50|COUNTERS
+Eidolon|W 662 1|Essence|Wisp,Monk|Enchantment Spirit|1W 2/2 @AuraGrace|W 2/2 @AuraGrace|ENCHANTMENT|30|15|60|25
+Crusader|W 645 -26|swords|Paladin,Monk|Human Knight|1WW 3/2 Double strike|WW 3/2 Double strike|FIRST_STRIKE|32|25|160|40|DOUBLE
+Valkyrie|W 545 7|Guardian|Seraph,Wisp|Angel Warrior|2WW 3/4 Flying,Vigilance,@Afterlife|1WW 3/4 Flying,Vigilance,@Afterlife|KIN_DEATH|40|25|75|40|TOKEN_ATTACK
+Archangel|W 661 24|Angel|Seraph,Angel|Angel|3WW 5/5 Flying,First strike,Lifelink|2WW 5/5 Flying,First strike,Lifelink|ANGEL|24|30|145|45|LIFELINK
+Dawnlight|W 565 -8|star|Paladin,Wisp|Elemental|1WW 3/3 Vigilance,@PreventCombat|WW 3/3 Vigilance,@PreventCombat|VIGILANCE|32|20|44|25|ELEMENTAL
+Advisor|W 723 31|search|Artificer|Human Advisor|1W 1/3 @Clue|W 1/3 @Clue|ARTIFACT|30|0|52|15|EXTRA_DRAW
+Bird|U 166 0|Bird||Bird|1U 1/1 Flying|U 1/1 Flying|FLYER|0|0|18|5||Hatchling
+Drake|U 462 -19|dragon|Bird|Drake|2U 2/2 Flying|1U 2/2 Flying|FLYER|16|0|55|5|FLYING_HIT|Bird
+Siren|U 372 -27|wave|Bird|Siren|1U 1/1 Flying,Flash|U 1/1 Flying,Flash|BLUE|8|0|16|5|FLASH
+Merfolk|U 272 13|fin|Bird|Merfolk|1U 2/2|1U 2/3|MERFOLK|6|0|20|5
+Djinn|U 330 -3|wave|Bird|Djinn|4UU 5/6 Flying|3UU 5/6 Flying|BLUE|10|0|12|5|EXPENSIVE
+Illusion|U 668 -31|Ghostwalk|Siren|Illusion|U 2/2 @Fragile|U 3/2 @Fragile|ILLUSION|14|0|32|10
+Falcon|U 544 -9|Claws|Drake|Bird|2U 3/2 Flying|1U 3/2 Flying|FLYING_HIT|55|0|122|10
+Owl|U 607 -19|owl|Drake|Bird|2U 2/3 Flying,@Scry2|1U 2/3 Flying,@Scry2|FLYING_BLOCK|5|0|20|10|SCRY
+Jellyfish|U 346 27|kraken|Merfolk|Jellyfish|2U 2/2 @Bounce|1U 2/2 @Bounce|BLUE|22|0|18|10|FLASH
+Rogue|U 555 14|Sneaky|Merfolk|Merfolk Rogue|U 1/1 @Unblockable|U 1/2 @Unblockable|ROGUE|12|0|115|10|HIT
+Griffin|U 646 -9|Angel|Falcon,Angel|Griffin|2WU 4/4 Flying,First strike|1WU 4/4 Flying,First strike|FIRST_STRIKE|14|5|110|15|FLYING_HIT
+Sphinx|U 750 -16|eye|Owl|Sphinx|3UU 4/5 Flying,Ward 2|2UU 4/5 Flying,Ward 2|SCRY|16|0|48|15|FLYER
+Wizard|U 789 -27|Researcher|Siren|Human Wizard|1U 2/1 Flash,Prowess|U 2/1 Flash,Prowess|SPELL|22|0|22|10|WIZARD
+Faerie|U 701 -23|butterfly|Siren,Owl|Faerie Rogue|1U 1/2 Flying,Flash,@SecondDraw|U 1/2 Flying,Flash,@SecondDraw|FAERIE|22|20|65|30|EXTRA_DRAW
+Sea Witch|U 434 5|Shadowstep|Merfolk,Siren|Merfolk Warlock|2U 2/3 Flash,@Tap|1U 2/3 Flash,@Tap|FLASH|16|0|30|15|MERFOLK
+Corsair|U 633 31|anchor|Rogue,Rat|Merfolk Pirate|UB 2/1 Menace,@Plunder|UB 3/2 Menace,@Plunder|ROGUE|18|5|28|15|MENACE
+Skyguard|U 708 9|Guardian|Griffin,Sea Witch|Bird Knight|WU 2/3 Flying,Vigilance,Ward 1|WU 3/3 Flying,Vigilance,Ward 1|FLYING_BLOCK|14|20|36|30|VIGILANCE
+Cloud Drake|U 851 -10|dragon|Drake,Wizard|Drake|1UU 3/3 Flying,Flash|UU 3/3 Flying,Flash|FLASH|30|20|130|30|FLYING_HIT
+Oracle|U 866 -21|eye|Sphinx,Wizard|Sphinx Wizard|2UU 3/4 Flying,@Forecast|1UU 3/4 Flying,@Forecast|SCRY|32|20|60|25|EXTRA_DRAW
+Magus|U 879 -32|star|Wizard,Illusion|Human Wizard|U 1/2 Prowess,@SpellScry|U 2/2 Prowess,@SpellScry|SPELL_PAIR|30|35|14|50|SPELL_CHAIN
+Leviathan|U 451 20|wave|Merfolk|Leviathan|6UU 8/8 Trample,Islandwalk,Hexproof|5UU 8/8 Trample,Islandwalk,Hexproof|EXPENSIVE|5|0|19|10
+Tempest|U 970 -18|bolt|Cloud Drake,Magus|Elemental|1UU 3/3 Flying,Prowess|UU 3/3 Flying,Prowess|SPELL_PAIR|20|20|45|30|ELEMENTAL
+Kraken|U 517 30|kraken|Jellyfish,Leviathan|Kraken|4UU 6/6 @Flood|3UU 6/6 @Flood|EXPENSIVE|16|20|40|30|RAMP
+Swiftwing|U 547 2|Bird|Drake,Berserker|Bird|1UR 2/2 Flying,Haste|UR 2/2 Flying,Haste|NEW_ATTACK|12|0|105|10|FLYING_HIT
+Skeleton|B 166 0|skull||Skeleton|1B 2/1|B 2/1|DEATH|0|0|18|5
+Bat|B 439 0|bat|Skeleton|Bat|1B 1/1 Flying,Lifelink|B 1/1 Flying,Lifelink|FLYER|6|0|30|5|LIFELINK
+Rat|B 624 -31|fang|Skeleton|Rat|1B 2/1 Menace|B 2/1 Menace|RAT|10|0|22|5|MENACE
+Zombie|B 330 9|Arms|Skeleton|Zombie|1B 2/2|1B 3/2|ZOMBIE|8|0|24|5
+Demon|B 543 30|horns|Skeleton|Demon|4BB 6/6 Flying|3BB 6/6 Flying|DEATH|12|0|14|5|DEMON
+Vampire|B 806 4|fang|Bat|Vampire|2B 2/2 Flying,Lifelink|1B 2/2 Flying,Lifelink|VAMPIRE|14|0|30|10
+Specter|B 501 10|Ghostwalk|Bat|Specter|1BB 2/2 Flying,@Haunt|BB 2/2 Flying,@Haunt|FLYING_HIT|42|0|108|10
+Ghoul|B 522 -24|skull|Zombie|Zombie|B 2/2 @EntersTapped|B 3/2 @EntersTapped|ZOMBIE|20|0|40|10|ONE_DROP
+Imp|B 725 -5|horns|Bat,Rat|Imp|B 1/1 Flying,Deathtouch|B 1/2 Flying,Deathtouch|DEATHTOUCH|12|5|30|10
+Shade|B 470 22|Shadowstep|Skeleton|Shade|BB 2/1 @Shade|BB 3/2 @Shade|BLACK|16|0|48|10
+Wraith|B 602 9|Sneaky|Shade,Specter|Wraith|2B 3/2 Shadow|1B 3/2 Shadow|HIT|130|10|60|25|BLACK
+Fallen Angel|B 821 32|Angel|Angel,Demon|Angel|3BB 4/4 Flying,@Devour|2BB 4/4 Flying,@Devour|SACRIFICE|30|10|55|25
+Warlock|B 500 -13|eye|Zombie,Bat|Human Warlock|1B 1/2 @Bleed|B 1/2 @Bleed|SACRIFICE|12|10|42|20|KIN_DEATH
+Fiend|B 727 27|horns|Demon,Berserker|Devil|BR 2/2 Haste,@Burn|BR 3/2 Haste,@Burn|BURN|50|5|38|15|NEW_ATTACK
+Nightwing|B 868 -3|bat|Vampire,Imp|Vampire Shaman|1BB 2/3 Flying,Deathtouch,Lifelink|1BB 3/4 Flying,Deathtouch,Lifelink|DEATHTOUCH|22|15|110|30|LIFELINK
+Bloodlord|B 896 14|master|Vampire,Cleric|Vampire Noble|WB 2/2 Lifelink,@Retinue|WB 3/3 Lifelink,@Retinue|VAMPIRE|30|25|80|40|KIN_CAST
+Nightmare|B 624 24|Charger|Demon,Shade|Nightmare Horse|5BB 5/5 Flying,@Ancient|5BB 6/6 Flying,@Ancient|GRAVE_CAST|20|10|80|25|DEATH
+Reaper|B 703 11|scythe|Warlock,Shade|Human Wizard|1B 2/1 Deathtouch,@Harvest|1B 2/3 Deathtouch,@Harvest|SACRIFICE|55|30|70|45|KIN_DEATH
+Gravelord|B 596 -8|skull|Ghoul,Warlock|Zombie Wizard|2BB 3/3 Deathtouch,@Legion|1BB 3/3 Deathtouch,@Legion|ZOMBIE|65|30|90|50|TOKEN_ATTACK
+Harbinger|B 970 25|Angel|Fallen Angel,Bloodlord|Angel Horror|WB 3/2 Flying,@Drain|WB 3/3 Flying,@Drain|LIFELINK|120|30|210|45|LIFE
+Necromancer|B 603 -18|Researcher|Warlock,Ghoul|Human Wizard|2B 2/2 @Unearth|1B 2/2 @Unearth|REVIVE|18|25|10|45|REVIVE_WIN
+Archdemon|B 937 32|horns|Fallen Angel|Demon|BBB 5/5 Flying,Trample|BBB 6/6 Flying,Trample|DEMON|38|35|80|50|SACRIFICE
+Blight|B 787 17|scythe|Imp,Shade|Elemental|1B 2/1 Deathtouch,Menace|B 2/1 Deathtouch,Menace|MENACE|28|20|44|30|ELEMENTAL
+Plague Horror|B 787 -25|skull|Imp,Ghoul|Phyrexian Horror|1BB 3/3 Menace,Toxic 2|BB 3/3 Menace,Toxic 2|POISON|60|25|135|40
+Bloodhunter|B 868 23|fang|Vampire,Berserker|Vampire Warrior|BR 2/2 Haste,@Bloodthirst|BR 3/2 Haste,@Bloodthirst|NEW_ATTACK|32|20|42|30|VAMPIRE
+Assassin|B 814 -9|scythe|Imp|Human Assassin|1BB 1/1 @Assassinate|BB 1/2 @Assassinate|DEATHTOUCH|38|25|60|45|KIN_DEATH
+Goblin|R 166 0|goblin||Goblin|1R 2/1|R 2/1|GOBLIN|0|0|20|5
+Berserker|R 297 -25|swords|Goblin|Goblin Berserker|1R 2/1 Haste|1R 3/1 Haste|ATTACK|20|0|26|5|HASTE
+Shaman|R 557 4|flame|Goblin|Goblin Shaman|1R 2/1 Prowess|1R 2/2 Prowess|NONCREATURE|12|0|24|5|GOBLIN
+Dragon|R 282 25|dragon|Goblin|Dragon|4RR 5/5 Flying,@Firebreath|3RR 5/5 Flying,@Firebreath|RED|12|0|16|10|DRAGON
+Raider|R 440 -3|Claws|Goblin|Goblin Rogue|1R 2/1 First strike|R 2/1 First strike|GOBLIN|8|0|26|5|FIRST_STRIKE
+Orc|R 388 -15|axe|Berserker|Orc Warrior|R 2/2 @NoBlock|R 3/2 @NoBlock|WARRIOR|10|0|44|10|ONE_DROP
+Minotaur|R 739 -19|horns|Berserker|Minotaur Warrior|1R 4/3 @Discard|1R 4/4 @Discard|MIGHT|14|0|42|10
+Ogre|R 650 22|Arms|Berserker,Shaman|Ogre Warrior|3R 3/3 @Drive|2R 3/3 @Drive|NEW_ATTACK|14|0|54|15|TOKEN_ATTACK
+Pyromancer|R 847 6|bolt|Shaman|Human Shaman|1R 2/1 @Sparks|1R 2/3 @Sparks|SPELL_PAIR|12|15|80|15|SPELL
+Revenant|R 516 -30|skull|Berserker,Zombie|Zombie Warrior|1BR 3/2 Haste,Menace|BR 3/2 Haste,Menace|MULTICOLOR|12|0|32|15|MENACE
+Hellhound|R 359 11|wolf|Berserker,Dragon|Dog|1R 2/2 Menace,@Firebreath|1R 3/2 Menace,@Firebreath|MENACE|14|0|55|10|RED
+Lizard|R 889 23|bolt|Shaman|Lizard Wizard|1R 2/1 @Shock|R 2/1 @Shock|BURN|42|10|135|20
+Kavu|R 554 25|Trample|Dragon|Kavu|3R 4/2 @Scorch|2R 4/2 @Scorch|BURN|55|5|120|20
+Marauder|R 644 -13|axe|Raider,Knight|Human Berserker|RW 3/2 First strike,Haste|RW 3/3 First strike,Haste|FIRST_STRIKE|24|15|45|25|NEW_ATTACK
+Outlaw|R 504 -15|Sneaky|Raider,Orc|Human Rogue|1R 2/1 Menace,@Treasure|R 2/1 Menace,@Treasure|ROGUE|28|20|48|30|MENACE
+Firekin|R 802 -12|flame|Minotaur|Elemental|1RR 5/1 Haste,Trample,@Expire|RR 5/1 Haste,Trample,@Expire|NEW_ATTACK|26|20|44|30|ELEMENTAL
+Adept|R 909 -23|Researcher|Berserker,Pyromancer|Human Monk|R 1/2 Haste,Prowess|R 2/2 Haste,Prowess|SPELL_PAIR|24|35|16|50|SPELL_CHAIN
+Hellkite|R 456 18|dragon|Hellhound|Dragon|3RR 5/5 Flying,Haste|2RR 5/5 Flying,Haste|DRAGON|22|20|175|35|FLYING_HIT
+Ravager|R 845 17|Claws|Minotaur,Boar|Beast|RG 4/3 Trample,Haste,@NoBlock|RG 4/4 Trample,Haste,@NoBlock|TRAMPLE|140|30|54|40|NEW_ATTACK
+Warchief|R 754 22|master|Ogre,Raider|Goblin Warrior|1RR 2/2 Haste,@Chieftain|RR 2/2 Haste,@Chieftain|GOBLIN|66|30|10|45|KIN_ATTACK
+Duelmaster|R 706 1|swords|Marauder,Shaman|Human Warrior|1R 1/2 Double strike,Prowess|1R 2/2 Double strike,Prowess|DOUBLE|150|35|42|50|SPELL_PAIR
+Sunbird|R 951 32|Bird|Lizard,Dragon|Phoenix|1RR 2/2 Flying,Haste,@Ashes|RR 2/2 Flying,Haste,@Ashes|BURN|105|20|112|30|SPELL
+Stormcaller|R 951 14|bolt|Pyromancer,Lizard|Giant Shaman|2RR 4/4 @Volley|1RR 4/4 @Volley|SPELL|84|25|185|35|BURN
+Earthshaker|R 813 28|Pioneer|Ogre,Kavu|Giant|3RR 5/5 Trample,@Quake|2RR 5/5 Trample,@Quake|LARGE_ATTACK|38|20|75|35|MIGHT
+Goblin Sapper|R 619 -4|anvil|Raider,Shaman|Goblin Artificer|1R 1/2 @Scrap|R 1/2 @Scrap|ARTIFACT|26|0|32|15|SACRIFICE
+Elf|G 166 0|leaf||Elf|1G 1/1 @Mana|G 1/1 @Mana|ELF|0|0|25|5
+Beast|G 374 -7|Trample|Elf|Beast|2G 3/3|2G 4/3|MIGHT|6|0|20|5
+Elf Scout|G 413 9|bow|Elf|Elf Scout|1G 2/2 Reach|1G 3/2 Reach|ELF|18|0|4|5|BLOCK_FLYER
+Spider|G 481 29|web|Elf|Spider|2G 1/4 Reach,Deathtouch|1G 1/4 Reach,Deathtouch|BLOCK|14|0|4|10|BLOCK_FLYER
+Wolf|G 259 -20|wolf|Elf|Wolf|1G 2/2 Flash|1G 3/2 Flash|WOLF|6|0|20|5|FLASH
+Giant|G 702 -25|Arms|Beast|Giant|4G 5/5|4G 6/5|BIG|10|0|20|10
+Green Titan|G 844 -19|Pioneer|Giant|Giant|5G 6/6 Trample|4G 6/6 Trample|TITANIC|10|0|95|10|TRAMPLE|Titan
+Boar|G 643 -18|Trample|Beast|Boar|GG 3/2 Trample|GG 4/3 Trample|TRAMPLE|38|0|94|10
+Troll|G 571 -11|axe|Beast|Troll|2G 3/2 Hexproof|1G 3/2 Hexproof|ENCHANTMENT|18|5|42|15
+Druid|G 515 16|antler|Elf Scout|Elf Druid|2G 2/2 @ElvishMana|1G 2/2 @ElvishMana|ELF|24|0|58|15|KIN_CAST
+Dinosaur|G 649 -5|horns|Beast|Dinosaur|2G 3/2 @Enrage|2G 4/4 @Enrage|DINOSAUR|12|0|36|15|LARGE_ATTACK
+Snake|G 794 32|fang|Spider|Snake|G 1/1 Flash,Deathtouch|G 2/1 Flash,Deathtouch|DEATHTOUCH|28|15|30|25|FLASH
+Cyclops|G 804 -27|eye|Giant,Ogre|Cyclops|2RG 5/4 Trample,Haste|1RG 5/4 Trample,Haste|MULTICOLOR|24|10|40|25|NEW_ATTACK
+Colossus|G 906 -7|Arms|Green Titan,Troll|Giant|GGG 5/5 Ward 2|GGG 6/6 Ward 2|TITANIC|28|30|55|45|BIG
+Howler|G 436 -21|wolf|Wolf,Beast|Wolf|GW 3/3 Vigilance|GW 4/4 Vigilance|WOLF|18|0|34|20|VIGILANCE
+Ranger|G 549 4|bow|Elf Scout|Elf Archer|1G 2/1 Reach,@Reclaim|G 2/1 Reach,@Reclaim|ARTIFACT|48|15|52|30|ENCHANTMENT
+Dryad|G 591 23|leaf|Elf|Dryad|1G 1/2 @LandGrow|G 1/2 @LandGrow|RAMP|16|5|45|20
+Insect|G 653 11|web|Dryad,Druid|Insect|1G 1/1 @Hatch|G 1/1 @Hatch|RAMP|40|25|140|40|TOKEN
+Behemoth|G 906 -32|horns|Green Titan,Howler|Beast|5GG 7/7 Trample,@Overrun|4GG 7/7 Trample,@Overrun|ARMY|9|25|175|40|TRAMPLE
+Wurm|G 936 -14|fin|Green Titan|Wurm|4GG 6/6 Trample,@Shed|3GG 6/6 Trample,@Shed|EXPENSIVE|18|20|42|30|TITANIC
+Hydra|G 755 11|hydra|Dryad|Hydra|XG 0/0 @Growth|XG 0/0 Trample,@Growth|COUNTERS|30|0|85|15||Wild Hydra
+Spellmaw Hydra|G 830 6|hydra|Hydra,Dinosaur|Hydra|1GG 2/2 Trample,@Hydra|GG 2/2 Trample,@Hydra|COUNTERS|165|30|240|50||Hydra
+Tusker|G 764 -13|Trample|Boar,Giant|Elephant|GG 4/4|GG 5/5|MIGHT|46|25|65|35|LARGE_ATTACK
+Alpha|G 521 -30|wolf|Howler|Wolf|1GG 3/3 Flash,@Pack|GG 3/3 Flash,@Pack|WOLF|44|30|46|50|FLASH
+Huntmaster|G 710 4|bow|Ranger,Dinosaur|Elf Archer|2G 3/3 Reach,@Fight|1G 3/3 Reach,@Fight|BLOCK_FLYER|7|25|72|40|ELF
+Treefolk|G 698 27|antler|Dryad,Spider|Treefolk|1G 1/3 Reach,@Bark|1G 1/4 Reach,@Bark|BLOCK|54|25|66|35|ZERO
+Wildheart|G 969 9|leaf|Boar,Dryad|Elemental|1GG 3/3 Trample,@LandGrow|GG 3/3 Trample,@LandGrow|RAMP|30|20|44|30|ELEMENTAL
+Fungus|G 743 20|leaf|Dryad|Fungus|2G 2/2 @Sow,@SapMana|1G 2/2 @Sow,@SapMana|TOKEN|36|0|55|20|SACRIFICE
+Ooze|G 846 20|wave|Fungus|Ooze|2G 2/2 @Scavenge|1G 2/2 @Scavenge|DEATH|60|20|155|35|COUNTERS
+Construct|C|anvil||Artifact Construct|2 2/2|2 2/3|ARTIFACT|12|0|36|5||Workshop Construct
+Changeling|C|butterfly|Human,Elf,Merfolk,Goblin,Zombie|Shapeshifter|2 2/2 Changeling|1 2/2 Changeling|SHAPESHIFTER|10|0|25|10
+Sliver|C|Claws|Construct|Sliver|2 1/1 @Slivers|2 2/2 @Slivers|SLIVER|50|20|78|35|KIN_CAST
+Foundry Construct|C|gear|Construct|Artifact Construct|2 1/1 @Metal|2 2/2 @Metal|ARTIFACT|112|30|168|45||Construct
+Golem|C|gear|Construct|Artifact Golem|4 5/3 @Lodestone|3 5/3 @Lodestone|ARTIFACT|72|25|135|40
+Eldrazi|C|kraken|Golem,Leviathan|Eldrazi|8 8/8 Annihilator 2,@Assault|7 8/8 Annihilator 2,@Assault|EXPENSIVE|25|40|40|55|TITANIC
+Avatar|M|star|Dawnlight,Tempest,Blight,Firekin,Wildheart|Avatar|WUBRG 5/5 Flying,Trample,Haste,Lifelink,Deathtouch|WUBRG 6/6 Flying,Trample,Haste,Lifelink,Deathtouch|ELEMENTAL|0|0|50|35
 
 [Head]
-Leadership|W|master|Horns,Courage||1 0/0 @Leadership|0 0/0 @Leadership|PACK|6|25|15|60
-Courage|W|Guardian|||W 0/0 Vigilance|0 0/0 Vigilance|WHITE|6|0|40|30
-Scholar|U|eye|||1 0/0 @Scry2|0 0/0 @Scry2|CARD|10|0|16|35|SCRY
-Researcher|U|Researcher|Scholar||1 0/0 @Draw|1 0/0 @Draw2|CARD|30|0|36|65
-Sage|U|eye|Researcher,Leadership||2U 0/0 @Draw2|1U 0/0 @Draw3|NONCREATURE|10|10|50|80|CARD
-Fangs|B|skull|||B 0/0 Deathtouch|0 0/0 Deathtouch|BLACK|6|0|28|45|DEATHTOUCH
-Venom|B|skull|Fangs||1B 0/0 Deathtouch,Lifelink|B 0/0 Deathtouch,Lifelink|LIFE|40|0|46|35
-Lich|B|skull|Researcher,Venom||1B 0/0 @LastWord|B 0/0 @LastWord|DEATH|10|10|20|45
-Warlord|R|swords|Leadership,Fury||2R 0/0 @Warlord|1R 0/0 @Warlord|ARMY|4|10|23|55|PACK
-Fury|R|flame|||R 0/0 Menace|0 0/0 Menace|RED|6|0|35|30|MENACE
-Horns|G|horns|Instinct||1 1/0 Trample|0 1/0 Trample|TRAMPLE|20|0|45|30
-Instinct|G|leaf|||G 0/0 Reach|0 0/0 Reach|GREEN|6|0|20|25|BLOCK_FLYER
-Telekinesis|U|eye|Scholar||U 0/0 Flying|0 0/0 Flying|FLYER|12|0|40|55
-Two Heads|G|hydra|Horns,Researcher|Mutant|2 0/0 @Echo|1 0/0 @Echo|BIG|20|50|40|75
-Empty Mind|C|skull|||0 0/1 @Discard|-1 0/1 @Discard|DEATH|6|0|20|25
-Crown of Thorns|G|antler|Instinct||G 0/2 @Thorns|0 0/2 @Thorns|BLOCK|20|0|45|40
-Gravecaller|B|skull|Lich|Zombie|2B 0/0 @Raise|1B 0/0 @Raise|REVIVE|10|35|42|60|TOKEN
-Intelligent|U|owl|Researcher||U 0/0 @Loot|0 0/0 @Loot|SCRY|8|0|25|35
+Courage|W 166 0|Guardian|||-1W 0/0 Vigilance|0 0/0 Vigilance|WHITE|8|0|26|10|VIGILANCE
+Leadership|W 276 0|master|Courage||1 0/0 @Leadership|0 0/0 @Leadership|PACK|7|5|48|10|KIN_CAST
+High Commander|W 386 0|trumpet|Leadership||1W 0/0 @HighCommander|W 0/0 @HighCommander|KIN_ATTACK|7|20|14|35
+Divine Protector|W 496 0|Guardian|High Commander||1W 0/0 @DivineProtector|W 0/0 @DivineProtector|KIN_WIN|10|40|18|55
+Grand Strategist|W 496 30|anchor|High Commander,Loremaster||WU 0/0 @GrandStrategist|-1WU 0/0 @GrandStrategist|KIN_ATTACK|10|40|16|60|KIN_WIN
+Scholar|U 166 0|eye|||1 0/0 @Scry2|0 0/0 @Scry2|CARD|20|0|20|10|SCRY
+Intelligent|U 276 -18|owl|Scholar||-1U 0/0 @Loot|0 0/0 @Loot|SCRY|10|0|38|10|EXTRA_DRAW
+Researcher|U 276 25|Researcher|Scholar||1 0/0 @Draw|0 0/0 @Draw|CARD|44|0|60|15|EXTRA_DRAW
+Telekinesis|U 276 3|eye|Scholar||U 0/0 Flying|0 0/0 Flying|FLYER|12|0|100|10|FLYING_HIT
+Sage|U 386 20|eye|Researcher||1U 0/0 @Draw2|U 0/0 @Draw2|EXTRA_DRAW|72|20|135|35
+Loremaster|U 386 -28|owl|Leadership||U 0/0 @Loremaster|0 0/0 @Loremaster|KIN_DRAW|55|20|100|35
+Hive Mind|U 496 -30|web|Loremaster,Two Heads||1U 0/0 @HiveMind|U 0/0 @HiveMind|KIN_CAST|82|40|130|60|KIN_DRAW
+Fangs|B 166 0|fang|||B 0/0 Deathtouch|0 0/0 Deathtouch|BLACK|8|0|32|10|DEATHTOUCH
+Venom|B 276 0|skull|Fangs||B 0/0 Deathtouch,Toxic 1|0 0/0 Deathtouch,Toxic 2|POISON|40|10|105|20
+Lich|B 386 -28|skull|Fangs,Researcher||B 0/0 @LastWord|0 0/0 @LastWord|SACRIFICE|30|15|24|25|REVIVE
+Gravecaller|B 496 -30|skull|Lich|Zombie|B 0/0 @Raise|0 0/0 @Raise|REVIVE|16|20|86|35|TOKEN_ATTACK
+Soul Harvester|B 386 20|scythe|Leadership||B 0/0 @SoulHarvester|0 0/0 @SoulHarvester|KIN_DEATH|44|20|84|30
+Grave Sovereign|B 496 -4|skull|Soul Harvester,Lich||1BB 0/0 @GraveSovereign|BB 0/0 @GraveSovereign|GRAVE_CAST|36|55|70|75
+Fury|R 166 0|flame|||R 0/0 Menace|0 0/0 Menace|RED|8|0|25|10|MENACE
+Warleader|R 392 8|axe|Leadership||R 0/0 @Warleader|0 0/0 @Warleader|NEW_ATTACK|28|20|58|35
+Warlord|R 385 -11|swords|Leadership,Fury||R 0/0 @Warlord|0 0/0 @Warlord|ARMY|7|20|38|30|PACK
+Crown of Thorns|R 404 28|antler|Fury,Horns||R 0/2 @Thorns|0 0/2 @Thorns|BLOCK|35|15|120|30|BURN
+Cinder Tongue|R 285 -22|flame|Fury||R 0/0 @Ping|0 0/0 @Ping|BURN|45|5|128|20
+Packmaster|R 506 27|antler|Pack Alpha,Warleader||RG 0/0 @Packmaster|-1RG 0/0 @Packmaster|NEW_ATTACK|52|40|220|60|TRAMPLE
+Instinct|G 166 0|leaf|||G 0/0 Reach|0 0/0 Reach|GREEN|8|0|5|10|BLOCK_FLYER
+Horns|G 276 -25|horns|Instinct||1 1/0 Trample|0 1/0 Trample|TRAMPLE|26|0|85|10
+Prism Crest|G 276 18|diamond|Instinct||G 0/0 @AnyMana|0 0/0 @AnyMana|MULTICOLOR|10|0|36|15
+Two Heads|G 386 -20|hydra|Horns,Researcher|Mutant|1 0/0 @Echo|0 0/0 @Echo|EXTRA_DRAW|64|20|130|35|TOKEN
+Pack Alpha|G 386 20|wolf|Leadership||-1G 0/0 @PackAlpha|0 0/0 @PackAlpha|KIN_CAST|52|20|96|35
+Broodmother|G 496 13|butterfly|Pack Alpha,Instinct||G 0/0 @Broodmother|0 0/0 @Broodmother|TOKEN|96|35|138|50|KIN_CAST
+Ancestor's Wisdom|G 496 26|Researcher|Pack Alpha,Loremaster||GU 0/0 @PackAlpha,@Wisdom|-1GU 0/0 @PackAlpha,@Wisdom|KIN_DRAW|115|45|150|65|KIN_CAST
+Empty Mind|C|skull|||0 0/1 @Discard|-1 0/1 @Discard|GRAVE_CAST|10|0|26|10
+Crown of Unity|M|star|High Commander,Loremaster,Soul Harvester,Warleader,Pack Alpha||-2WUBRG 0/0 @Crown|-2WUBRG 0/0 @CrownMastered|KIN_WIN|12|100|20|150
+Archivist|U 358 7|Researcher|Researcher|Wizard|1U 0/0 @Study|U 0/0 @Study|WIZARD|34|20|90|35|EXTRA_DRAW
 
 [Arms]
-Plating|W|Guardian|||0 0/1|0 0/2|BLOCK|5|0|20|30
-Gauntlets|W|Arms|Claws,Plating,Vines||0 1/1|0 2/1|COUNTERS|10|0|20|35
-Duelist|W|swords|Greatsword,Gauntlets||1 0/0 First strike|0 0/0 First strike|FIRST_STRIKE|10|10|16|50
-Fins|U|fin|||U 0/1 Islandwalk|0 0/1 Islandwalk|BLUE|6|0|32|30
-Wings|U|Angel|Fins,No Arms||0 -1/0 Flying|0 0/0 Flying|FLYER|10|0|20|40
-Talons|U|Claws|Wings||1 1/0 Flying|0 1/0 Flying|FLYING_HIT|40|0|50|30
-Razorwing|U|Bird|Four Arms,Talons||2 0/0 Flying,Double strike|1 0/0 Flying,Double strike|FLYING_HIT|40|10|80|70|DOUBLE
-No Arms|B|Body|||-1 -1/0|-1 -1/1|ZERO|20|0|35|35
-Barbs|B|horns|No Arms||B 1/0 Menace|0 1/0 Menace|MENACE|10|0|20|30
-Claws|R|Claws|||0 1/0|0 2/0|HIT|10|0|20|20
-Greatsword|R|swords|Claws||1 3/0|0 3/0|LARGE_ATTACK|10|0|20|45
-Four Arms|R|Arms|Greatsword,Gauntlets||2 0/0 Double strike|1 0/0 Double strike|HIT|100|45|80|80|DOUBLE
-Six Arms|R|swords|Duelist,Four Arms||3 2/0 Double strike|2 2/0 Double strike|LARGE_ATTACK|30|60|100|90|DOUBLE
-Vines|G|leaf|||G 0/1 Reach|0 0/1 Reach|GREEN|6|0|20|25
-Heavy Claws|R|Claws|Claws||0 2/0|0 2/0 Trample|ATTACK|20|10|55|45|TRAMPLE
-Tentacles|U|kraken|Wings||1U 0/1 @Tap|U 0/1 @Tap|BLUE|16|10|35|35
-Shield|W|Guardian|Plating||1 0/2 Ward 2|0 0/2 Ward 2|BLOCK|18|0|40|40
-Iron Fists|C|Arms|Claws,Plating||1 2/2|0 2/2|COUNTERS|20|25|10|65|WIN
+Plating|W|Guardian|||0 0/1|0 0/2|BLOCK|6|0|24|5
+Gauntlets|W|Arms|Claws,Plating||0 1/1|0 2/1|COUNTERS|36|10|84|10
+Duelist|W|swords|Gauntlets||-1W 0/0 First strike|0 0/0 First strike|FIRST_STRIKE|18|0|44|15
+Shield|W|Guardian|Plating||1 0/2 Ward 2|0 0/2 Ward 2|BLOCK|24|5|55|15
+Dawnblade|W|swords|Duelist,Shield||W 1/0 First strike,Lifelink|0 1/0 First strike,Lifelink|LIFELINK|85|20|65|35|FIRST_STRIKE
+Fins|U|fin|||-1U 0/1 Islandwalk|0 0/2 Islandwalk|BLUE|8|0|42|10
+Wings|U|Angel|Fins||0 -1/0 Flying|0 -1/2 Flying|FLYER|10|0|12|10|FLYING_BLOCK
+Talons|U|Claws|Wings,Claws||1 1/0 Flying|0 1/0 Flying|FLYING_HIT|65|5|148|20
+Tentacles|U|kraken|Fins||U 0/1 @Tap|0 0/1 @Tap|BLUE|24|0|30|15|FLASH
+Razorwing|U|Bird|Four Arms,Talons||WU 0/0 Flying,Double strike|-1WU 0/0 Flying,Double strike|FLYING_HIT|188|30|214|45|DOUBLE
+No Arms|B|Body|||-1 -1/0|-1 -1/1|ZERO|20|0|48|10
+Barbs|B|horns|No Arms||B 1/0 Menace|0 1/0 Menace|MENACE|18|5|40|15
+Withering Touch|B|scythe|Barbs||B 0/1 @Wither|0 0/1 @Wither|DEATHTOUCH|44|25|66|40|SACRIFICE
+Siphoning Claws|B|fang|Barbs,Claws||B 1/0 Lifelink|0 1/0 Lifelink|LIFELINK|55|5|125|20
+Claws|R|Claws|||0 1/0|0 2/0|HIT|22|0|100|10
+Nimble Fingers|R|diamond|Claws|Rogue|R 0/1 @Treasure|0 0/1 @Treasure|ROGUE|18|0|210|20|HIT
+Greatsword|R|swords|Claws||1 3/0|0 3/0|LARGE_ATTACK|16|0|44|15
+Heavy Claws|R|Claws|Claws||-1R 2/0 Trample|0 2/0 Trample|TRAMPLE|55|10|140|15
+Four Arms|R|Arms|Greatsword,Gauntlets||2 0/0 Double strike|1 0/0 Double strike|FIRST_STRIKE|36|15|160|30|DOUBLE
+Six Arms|R|swords|Duelist,Four Arms||2 2/0 Double strike|1 2/0 Double strike|DOUBLE|170|35|86|50|LARGE_ATTACK
+Flamebrand|R|flame|Greatsword||R 1/0 @Spark|0 1/0 @Spark|BURN|78|15|165|35
+Vines|G|leaf|||G 0/1 Reach|0 0/1 Reach|GREEN|8|0|5|10|BLOCK_FLYER
+Longbow|G|bow|Vines,Duelist||GW 1/1 Reach,First strike|-1GW 1/1 Reach,First strike|BLOCK_FLYER|7|15|56|25|FIRST_STRIKE
+Crusher|G|Trample|Vines,Heavy Claws||G 2/1 @Tower|0 2/1 @Tower|MIGHT|40|20|68|35|LARGE_ATTACK
+Iron Fists|C|Arms|Claws,Plating||1 2/2|0 2/2|ARTIFACT|52|15|125|30|COUNTERS
 
 [Legs]
-Guardian|W|Guardian|||-1 0/0 Defender|-1 0/2 Defender|BLOCK|4|0|15|25|DEFENDER
-Sturdy|W|Body|Guardian||-1W 0/0 Vigilance|0 0/0 Vigilance|DEFENDER|8|0|24|35|VIGILANCE
-Ghostwalk|U|Ghostwalk|Shadowstep,Skater||U 0/0 @Unblockable|0 0/0 @Unblockable|HIT|60|10|70|55
-Skater|U|bolt|||U 0/0 Islandwalk|0 0/0 Islandwalk|BLUE|6|0|40|30
-Sneaky|B|Sneaky|||0 0/0 Skulk|0 1/0 Skulk|ATTACK|6|0|35|30|SKULK
-Shadowstep|B|Shadowstep|Sneaky,Fast||1 0/0 Skulk,Haste|0 0/0 Skulk,Haste|FLASH|10|10|16|50
-Fast|R|Fast|||-1R 0/0 Haste|0 0/0 Haste|RED|6|0|40|60|HASTE
-Charger|R|Charger|Shadowstep,Trample||1 1/0 Haste,Trample|0 1/0 Haste,Trample|HASTE|10|10|16|75
-Blitz|R|bolt|Ghostwalk,Charger||1R 0/0 Haste,First strike|R 0/0 Haste,First strike|HASTE|10|10|16|55
-Surefooted|G|leaf|||0 0/1|0 1/1|LAND|8|0|35|25
-Trample|G|Trample|Fast,Surefooted||-1G 0/0 Trample|0 0/0 Trample|GREEN|10|0|90|60|TRAMPLE
-Explorer|G|Explorer|Fast,Guardian||G 0/0 @Explore|0 0/0 @Explore|LAND|12|10|24|60|RAMP
-Pioneer|G|Pioneer|Explorer||2G 0/0 @Pioneer|1G 0/0 @Pioneer|RAMP|8|0|14|45
-Stampede|G|Trample|Charger,Pioneer||2G 0/0 @Stampede|1G 0/0 @Stampede|TRAMPLE|30|55|36|85
-Rooted|G|leaf|Trample||-1 1/1 @Rooted|-1 2/2 @Rooted|LAND|18|0|45|25
-Phantom Steps|B|Ghostwalk|Sneaky||B 0/0 @Unblockable|B 1/0 @Unblockable|SKULK|12|15|30|60
-Fleetfoot|C|Fast|Fast,Sturdy||1 0/0 Haste,Vigilance|0 0/0 Haste,Vigilance|VIGILANCE|20|20|45|45
+Guardian|W|Guardian|||-1 0/0 Defender|-1 0/2 Defender|BLOCK|6|0|32|10|DEFENDER
+Sturdy|W|Body|Guardian||W 0/1 Vigilance|0 0/1 Vigilance|DEFENDER|20|0|28|10|VIGILANCE
+Vanguard|W|trumpet|Sturdy||W 0/0 Battle cry|0 0/0 Battle cry|PACK|16|10|10|25|ARMY
+Fleetfoot|W|Fast|Fast,Sturdy||-1RW 0/0 Haste,Vigilance|0 0/0 Haste,Vigilance|VIGILANCE|30|15|50|30|NEW_ATTACK
+Skater|U|bolt|||U 0/0 Flash|0 0/0 Flash|FLASH|5|0|22|10
+Ghostwalk|U|Ghostwalk|Skater,Sneaky||U 0/0 @Unblockable|0 0/0 @Unblockable|SKULK|40|15|235|30|HIT
+Slipstream|U|wave|Skater||U 0/0 @Bounce|0 0/0 @Bounce|FLASH|20|15|44|30
+Sneaky|B|Sneaky|||0 0/0 Skulk|0 0/1 Skulk|ATTACK|16|0|27|10|SKULK
+Phantom Steps|B|Ghostwalk|Sneaky||B 0/0 Shadow|0 0/0 Shadow|SKULK|24|5|66|15
+Shadowstep|B|Shadowstep|Sneaky,Fast||-1BR 0/1 Skulk,Haste|0 0/1 Skulk,Haste|NEW_ATTACK|20|0|54|15|SKULK
+Night Stalker|B|fang|Phantom Steps||B 0/0 @Curiosity|0 0/0 @Curiosity|SKULK|55|20|125|35|EXTRA_DRAW
+Fast|R|Fast|||-1R 0/0 Haste|0 0/0 Haste|RED|8|0|42|10|HASTE
+Charger|R|Charger|Fast,Trample||R 1/0 Haste,Trample|0 1/0 Haste,Trample|HASTE|52|15|135|30|TRAMPLE
+Blitz|R|bolt|Charger||R 0/0 Haste,First strike|0 0/0 Haste,First strike|FIRST_STRIKE|42|20|50|30|NEW_ATTACK
+Reckless Dash|R|flame|Fast||-1R 2/0 Haste,@Expire|-1 2/0 Haste,@Expire|NEW_ATTACK|22|10|46|20|SACRIFICE
+Surefooted|G|leaf|||0 0/0 Forestwalk|0 0/1 Forestwalk|LAND|15|0|55|10
+Trample|G|Trample|Surefooted||-1G 0/0 Trample|0 0/0 Trample|MIGHT|10|0|95|10|TRAMPLE
+Explorer|G|Explorer|Surefooted||G 0/0 @Explore|0 0/0 @Explore|LAND|42|10|36|20|RAMP
+Pioneer|G|Pioneer|Explorer||1G 0/0 @Pioneer|G 0/0 @Pioneer|RAMP|48|25|87|40
+Stampede|G|Trample|Charger,Pioneer||RG 0/0 @Stampede|-1RG 0/0 @Stampede|TRAMPLE|150|30|14|45|ARMY
+Rooted|G|leaf|Surefooted||-1 1/1 @Rooted|-1 2/2 @Rooted|LAND|48|15|55|20|VIGILANCE
+Trailblazer|G|Pioneer|Explorer,Trample||G 0/0 Trample,@Trail|0 0/0 Trample,@Trail|RAMP|35|15|145|35|LAND
+Quickstep|U|Fast|Skater||U 0/0 @Retreat|0 0/0 @Retreat|FLASH|14|5|36|20
 
 [Essence]
-Spirit|W|Ghostwalk|||W 0/0 Lifelink|0 0/0 Lifelink|WHITE|6|0|70|50|LIFE
-Radiant|W|Angel|Spirit||1W 0/0 Vigilance,Lifelink|W 0/0 Vigilance,Lifelink|LIFE|40|0|46|40
-Tidal|U|Ghostwalk|||U 0/0 @Scry|0 0/0 @Scry|BLUE|6|0|18|30|SCRY
-Mirage|U|eye|Tidal||1U 0/0 Hexproof|U 0/0 Hexproof|FLASH|10|0|16|45
-Umbral|B|fang|||B 0/0 Menace|0 0/0 Menace|BLACK|6|0|35|35|MENACE
-Undying|B|skull|Umbral,Ember,Spirit||1B 0/0 Undying|B 0/0 Undying|DEATH|10|10|15|60|REVIVE
-Eternal|B|Essence|Phoenix,Undying||2B 0/0 @Return|1B 0/0 @Return|REVIVE|6|65|12|70
-Ember|R|flame|||R 0/0 @Burn|0 0/0 @Burn|BURN|15|0|30|50
-Phoenix|R|Bird|Ember,Verdant||1R 0/0 Persist|R 0/0 Persist|REVIVE|6|10|25|60|DEATH
-Verdant|G|leaf|||1 1/1|0 1/1|GREEN|6|0|12|35
-Ancient|G|Trample|Verdant||2G 3/3|1G 3/3|BIG|10|0|16|55
-Primal|G|Claws|Ancient||2 0/0 Trample,Haste|1 0/0 Trample,Haste|EXPENSIVE|10|0|16|40
-Mirrored|U|butterfly|Mirage|Illusion|3U 0/0 @Mirror|2U 0/0 @Mirror|TOKEN|40|60|100|90
-Swarm|G|butterfly|Verdant||1G 0/0 @Swarm|G 0/0 @Swarm|TOKEN|20|30|50|55
-Ethereal|B|Ghostwalk|Undying|Spirit|B 0/0 @Ethereal|0 0/0 @Ethereal|GRAVE_CAST|5|40|15|70
-Ancestral|B|skull|Undying||2B 2/2 @Ancient|1B 2/2 @Ancient|DEATH|30|35|75|55
-Prismatic|M|star|Spirit,Tidal,Undying,Ember,Verdant|Elemental|WUBRG 5/5 Vigilance,Trample|WUBRG 7/7 Vigilance,Trample|MULTICOLOR|25|65|20|95|WIN
-Unbound|C|Essence|||1 0/0 Ward 1|0 0/0 Ward 1|NONCREATURE|12|0|6|35|WIN
+Spirit|W|Ghostwalk||Spirit|W 0/1 Lifelink|0 0/1 Lifelink|LIFELINK|88|15|330|30|LIFE
+Radiant|W|Angel|Spirit||W 1/1 Vigilance,Lifelink|0 1/1 Vigilance,Lifelink|LIFE|245|35|88|50|VIGILANCE
+Persistence|W|cross|Spirit,Verdant||GW 1/0 Persist|-1GW 1/0 Persist|REVIVE|30|35|12|55|REVIVE_WIN
+Aegis|W|Guardian|Radiant,Unbound||1W 0/0 Vigilance,Indestructible|W 0/0 Vigilance,Indestructible|BLOCK|95|50|245|75|LIFELINK
+Tidal|U|wave|||U 0/1 @Scry2|0 0/1 @Scry2|SCRY|36|15|70|30
+Mirage|U|eye|Tidal||U 0/1 Hexproof|0 0/1 Hexproof|FLASH|36|30|68|50
+Mirrored|U|butterfly|Mirage|Illusion|1U 0/0 @Mirror|U 0/0 @Mirror|TOKEN|145|55|180|80|EXTRA_DRAW
+Undertow|U|wave|Tidal||U 0/0 @Forecast,@Plunder|0 0/0 @Forecast,@Plunder|EXTRA_DRAW|85|30|85|50|SCRY
+Umbral|B|fang|||B 0/1 Menace|0 0/1 Menace|MENACE|44|15|78|30|KIN_DEATH
+Undying|B|skull|Umbral||B 0/0 Undying|0 0/0 Undying|REVIVE_WIN|12|45|16|70
+Ethereal|B|Ghostwalk|Umbral|Spirit|B 1/1 @Ethereal|0 1/1 @Ethereal|GRAVE_CAST|38|30|65|50
+Ancestral|B|skull|Ethereal||2B 2/2 @Ancient|1B 3/3 @Ancient|REVIVE|38|40|52|65|GRAVE_CAST
+Eternal|B|Essence|Undying,Ethereal||BB 1/1 @Return|B 1/1 @Return|GRAVE_CAST|55|55|17|85|REVIVE_WIN
+Contagion|B|skull|Umbral,Verdant|Phyrexian|-1BG 0/0 Infect|-2BG 0/0 Infect|POISON|112|45|205|70
+Ember|R|flame|||R 0/0 @Burn|0 0/0 @Burn|BURN|135|15|255|30
+Phoenix|R|Bird|Ember|Phoenix|1R 1/0 Flying,Haste,@Rekindle|R 1/0 Flying,Haste,@Rekindle|SPELL_CHAIN|16|45|28|75
+Wildfire|R|bolt|Ember||R 0/0 Prowess,@Volley|0 0/0 Prowess,@Volley|SPELL_PAIR|38|35|300|55|BURN
+Verdant|G|leaf|||G 1/1 @LandGrow|0 1/1 @LandGrow|RAMP|48|20|212|35|COUNTERS
+Ancient|G|Trample|Verdant||1G 4/4|G 4/4|TITANIC|36|35|84|55|LARGE_ATTACK
+Primal|G|Claws|Ancient,Ember||RG 2/2 Trample,Haste|-1RG 2/2 Trample,Haste|TRAMPLE|245|50|94|75|NEW_ATTACK
+Swarm|G|butterfly|Verdant|Insect|G 0/0 @Swarm|0 0/0 @Swarm|TOKEN|95|35|134|55|TOKEN_ATTACK
+Unbound|C|Essence|||0 0/0 Ward 1|-1 0/0 Ward 1|NONCREATURE|90|20|3|40|WIN
+Prismatic|M|star|Spirit,Tidal,Umbral,Ember,Verdant|Elemental|-2WUBRG 5/5 Vigilance,Trample|-2WUBRG 7/7 Vigilance,Trample|MULTICOLOR|62|70|6|95|WIN
+Alloy|C|gear|Unbound|Artifact|1 0/0 Modular 1|0 0/0 Modular 1|ARTIFACT|138|40|300|60|COUNTERS

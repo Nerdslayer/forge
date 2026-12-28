@@ -36,7 +36,7 @@ final class SoulforgeSkin implements Disposable {
 
     private final Map<String, TextureRegion> icons = new HashMap<>();
     private static final int SYMBOL_BASE = 0xe000;
-    private static final String SYMBOLS = "TWUBRG0123456789";
+    private static final String SYMBOLS = "TXWUBRG0123456789";
     private final TextureRegion[] symbols = new TextureRegion[SYMBOLS.length()];
     private final TextureAtlas art = Config.instance().getAtlas(ChampionCard.ART_ATLAS);
     private final GlyphLayout layout = new GlyphLayout();
@@ -208,7 +208,7 @@ final class SoulforgeSkin implements Disposable {
     float measure(String text, float size, boolean heading) {
         BitmapFont font = heading ? title : body;
         scale(font, size);
-        layout.setText(font, text);
+        layout.setText(font, withSymbols(text));
         return layout.width;
     }
 
@@ -222,15 +222,15 @@ final class SoulforgeSkin implements Disposable {
 
     private void label(BitmapFont font, String value, float x, float y, float w, float h, float size, int rgb, int align) {
         if (w <= 0 || value.isEmpty()) return;
+        String formatted = withSymbols(value);
         scale(font, size);
-        layout.setText(font, value);
+        layout.setText(font, formatted);
         if (layout.width > w) {
             size *= Math.max(.72f, w / layout.width);
             scale(font, size);
         }
-        layout.setText(font, value, 0, value.length(), color(ink, rgb, 1), w, align, false, "...");
-        batch.setColor(Color.WHITE);
-        font.draw(batch, layout, x, height - y - (h - size) / 2);
+        layout.setText(font, formatted, 0, formatted.length(), color(ink, rgb, 1), w, align, false, "...");
+        drawLayout(font, x, y + (h - size) / 2, size, formatted != value);
     }
 
     void paragraph(String value, float x, float y, float w, float h, float size, int rgb, boolean serif) {
@@ -243,9 +243,14 @@ final class SoulforgeSkin implements Disposable {
             // The compact portrait card can have four triggered abilities and several keywords.
             size *= Math.min(.96f, Math.sqrt(h / layout.height));
         }
+        drawLayout(font, x, y, size, formatted != value);
+    }
+
+    // Draw pips over their reserved advances after wrapping or ellipsizing the actual glyph run.
+    private void drawLayout(BitmapFont font, float x, float y, float size, boolean hasSymbols) {
         batch.setColor(Color.WHITE);
         font.draw(batch, layout, x, height - y);
-        if (formatted == value) return;
+        if (!hasSymbols) return;
         float diameter = size * 1.31f;
         for (GlyphLayout.GlyphRun run : layout.runs) {
             float left = x + run.x;
@@ -253,7 +258,11 @@ final class SoulforgeSkin implements Disposable {
                 left += run.xAdvances.get(i);
                 int symbol = run.glyphs.get(i).id - SYMBOL_BASE;
                 if (symbol >= 0 && symbol < symbols.length) {
-                    batch.draw(symbols[symbol], left, height - y + run.y - (size + diameter) / 2, diameter, diameter);
+                    float centerY = y - run.y + size / 2;
+                    // Some Forge skins use transparent glyphs meant for light card frames.
+                    icon("disc", left + diameter / 2, centerY, diameter, PAPER, 1);
+                    batch.setColor(Color.WHITE);
+                    batch.draw(symbols[symbol], left, height - centerY - diameter / 2, diameter, diameter);
                 }
             }
         }
@@ -266,19 +275,19 @@ final class SoulforgeSkin implements Disposable {
     }
 
     /** Mana is already in WUBRG order on the compiled card. A multi-digit generic amount is one pip. */
-    void mana(String value, float right, float cy, float size) {
-        for (int i = value.length() - 1; i >= 0; i--) {
-            char c = value.charAt(i);
-            boolean number = Character.isDigit(c);
-            int rgb = number ? 0xcfc6b8 : c == 'W' ? 0xfff5cd : tint(c);
+    void mana(String[] value, float right, float cy, float size) {
+        for (int i = value.length - 1; i >= 0; i--) {
+            char c = value[i].charAt(0);
+            boolean neutral = c == 'X' || Character.isDigit(c);
+            int rgb = neutral ? 0xcfc6b8 : c == 'W' ? 0xfff5cd : tint(c);
             float cx = right - size / 2;
             icon("disc", cx, cy + 1, size + 1, INK, .95f);
             icon("disc", cx, cy, size, rgb, 1);
-            if (number) {
-                text(value.substring(0, i + 1), cx - size / 2, cy - size / 2, size, size, size * .55f, DARK, Align.center);
-                break;
+            if (neutral) {
+                text(value[i], cx - size / 2, cy - size / 2, size, size, size * .55f, DARK, Align.center);
+            } else {
+                icon("pm" + c, cx, cy, size * .84f, DARK, 1);
             }
-            icon("pm" + c, cx, cy, size * .84f, DARK, 1);
             right -= size + 2;
         }
     }

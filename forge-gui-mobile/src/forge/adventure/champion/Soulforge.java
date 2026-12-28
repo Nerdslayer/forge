@@ -131,7 +131,7 @@ public final class Soulforge {
                 slot.store("section", section.name());
             }
             build.picks().forEach((key, pick) -> {
-                slot.store(key.name(), pick.part().name());
+                slot.store(key.name(), pick.part().key());
                 slot.store("mastered:" + key.name(), pick.mastered());
             });
             data.store("deck:" + i, slot);
@@ -161,7 +161,7 @@ public final class Soulforge {
                 build = build.renamed(name);
             }
             for (Slot key : Slot.values()) {
-                ChampionPart part = ChampionPart.named(slot.readString(key.name()));
+                ChampionPart part = ChampionPart.saved(slot.readString(key.name()));
                 if (part != null && part.slot() == key && progress.unlocked(part)) {
                     build = build.with(part, slot.readBool("mastered:" + key.name()) && progress.mastered(part));
                 }

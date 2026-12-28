@@ -28,7 +28,7 @@ public final class ChampionCard extends PaperCard {
 
     private ChampionCard(ChampionBuild build, List<String> script) {
         super(CardRules.fromScript(script), CardEdition.UNKNOWN_CODE, CardRarity.MythicRare, 1, false, "1", "Soulforge", null);
-        body = build.get(Slot.Body).part().name();
+        body = build.get(Slot.Body).part().key();
         signature = String.join("\n", script);
     }
 
@@ -79,7 +79,7 @@ public final class ChampionCard extends PaperCard {
         int toughness = 0;
         StringBuilder mana = new StringBuilder();
         Set<String> types = new LinkedHashSet<>();
-        Set<String> abilities = new LinkedHashSet<>();
+        List<String> abilities = new ArrayList<>();
         for (Slot slot : Slot.values()) {
             ChampionBuild.Pick pick = build.get(slot);
             if (pick == null) {
@@ -93,7 +93,13 @@ public final class ChampionCard extends PaperCard {
             if (!pick.part().types().isEmpty()) {
                 Collections.addAll(types, pick.part().types().split(" "));
             }
-            abilities.addAll(form.abilities());
+            for (String ability : form.abilities()) {
+                // A Wall with Researcher draws twice. Extra instances of flying (for example)
+                // are redundant, but triggers, toxic, prowess and ward resolve independently.
+                if (!abilities.contains(ability) || stacks(ability)) {
+                    abilities.add(ability);
+                }
+            }
         }
         List<String> lines = new ArrayList<>();
         lines.add("Name:" + build.name());
@@ -101,12 +107,8 @@ public final class ChampionCard extends PaperCard {
         if (generic > 0 || mana.length() == 0) {
             cost.add(Integer.toString(Math.max(0, generic)));
         }
-        for (char c : ChampionPart.COLORS.toCharArray()) {
-            for (int i = 0; i < mana.length(); i++) {
-                if (mana.charAt(i) == c) {
-                    cost.add(String.valueOf(c));
-                }
-            }
+        for (char symbol : orderedMana(mana).toCharArray()) {
+            cost.add(String.valueOf(symbol));
         }
         lines.add("ManaCost:" + String.join(" ", cost));
         lines.add("Types:Creature " + String.join(" ", types));
@@ -116,12 +118,37 @@ public final class ChampionCard extends PaperCard {
             if (ability.startsWith("@")) {
                 ChampionPower.valueOf(ability.substring(1)).writeTo(lines);
             } else {
-                String keyword = "Islandwalk".equals(ability) ? "Landwalk:Island" : ability.replace("Ward ", "Ward:");
+                String keyword = switch (ability) {
+                    case "Islandwalk" -> "Landwalk:Island";
+                    case "Forestwalk" -> "Landwalk:Forest";
+                    default -> ability.replace("Ward ", "Ward:").replace("Fabricate ", "Fabricate:")
+                            .replace("Toxic ", "Toxic:").replace("Annihilator ", "Annihilator:").replace("Modular ", "Modular:");
+                };
                 lines.add("K:" + keyword);
             }
         }
         lines.add("Oracle:" + abilityText(abilities).replace("\n", "\\n"));
         return lines;
+    }
+
+    /** Keep the mana symbols in the same order on the assembled card and on individual parts. */
+    public static String orderedMana(CharSequence mana) {
+        StringBuilder sorted = new StringBuilder(mana.length());
+        for (char symbol : ChampionPart.COST_SYMBOLS.toCharArray()) {
+            for (int i = 0; i < mana.length(); i++) {
+                if (mana.charAt(i) == symbol) sorted.append(symbol);
+            }
+        }
+        if (sorted.length() != mana.length()) throw new IllegalArgumentException("Unrecognized mana in " + mana);
+        return sorted.toString();
+    }
+
+    private static boolean stacks(String ability) {
+        if (ability.startsWith("@")) {
+            return ChampionPower.valueOf(ability.substring(1)).stacks();
+        }
+        return "Prowess".equals(ability) || "Battle cry".equals(ability)
+                || ability.startsWith("Ward ") || ability.startsWith("Toxic ");
     }
 
     /** Used both by the card and by the selected part's complete effect in the editor. */
@@ -132,10 +159,8 @@ public final class ChampionCard extends PaperCard {
             if (ability.startsWith("@")) {
                 sentences.add(ChampionPower.valueOf(ability.substring(1)).text);
             } else {
-                if (ability.startsWith("Ward ")) {
-                    ability = "Ward {" + ability.substring(5) + "}";
-                }
-                keywords.add(keywords.isEmpty() ? ability : ability.toLowerCase(Locale.ROOT));
+                String display = ability.startsWith("Ward ") ? "Ward {" + ability.substring(5) + "}" : ability;
+                keywords.add(keywords.isEmpty() ? display : display.toLowerCase(Locale.ROOT));
             }
         }
         if (!keywords.isEmpty()) {

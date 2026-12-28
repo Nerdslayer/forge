@@ -1,0 +1,88 @@
+package forge.adventure.scene;
+
+import forge.adventure.champion.ChampionBuild;
+import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.ChampionPart;
+import forge.adventure.champion.ChampionPart.Slot;
+import forge.adventure.champion.ChampionProgress;
+import forge.ai.AITest;
+import org.testng.annotations.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static forge.adventure.champion.ChampionPart.named;
+import static org.testng.Assert.*;
+
+/** The part list and the selected part should describe the same card without a running GL context. */
+public class AdventureSoulforgePreviewTest extends AITest {
+    @Test
+    public void descriptionsIncludeThePrintedManaAndCompleteRulesAtEachRank() {
+        for (ChampionPart part : ChampionPart.all()) {
+            for (boolean mastery : List.of(false, true)) {
+                var form = part.form(mastery);
+                String text = SoulforgePreview.effect(part, mastery);
+                if (part.slot() == Slot.Body) {
+                    var face = ChampionBuild.starter().with(part, mastery).card().getMainFace();
+                    assertTrue(text.startsWith(face.getManaCost() + " "), part.name() + " " + text);
+                    assertTrue(text.contains(face.getPower() + "/" + face.getToughness()), part.name());
+                }
+                for (String line : ChampionCard.abilityText(form.abilities()).split("\n")) {
+                    assertTrue(text.contains(line), part.name() + " missing " + line);
+                }
+            }
+        }
+        assertTrue(SoulforgePreview.effect(named("Hydra"), false).startsWith("{X}{G}"));
+        assertTrue(SoulforgePreview.effect(named("Fast"), false).startsWith("Cost −{1} +{R}"));
+        assertEquals(SoulforgePreview.effect(named("Fast"), true), "Haste");
+        assertTrue(SoulforgePreview.effect(named("Phoenix"), false).startsWith("Cost +{1}{R}"));
+        assertTrue(SoulforgePreview.effect(named("Elf"), false).contains("{T}: Add {G}."));
+        assertTrue(SoulforgePreview.effect(named("Prism Crest"), false).startsWith("Cost +{G}"));
+        assertTrue(SoulforgePreview.effect(named("Shield"), true).contains("Ward {2}"));
+    }
+
+    @Test
+    public void symbolSearchSupportsBothRanksAndDoesNotBypassDiscovery() {
+        var progress = new ChampionProgress();
+        var index = new SoulforgeIndex(progress, Slot.Body, false, SoulforgeIndex.Filter.ALL);
+        assertEquals(results(index, "1U"), results(index, "{1}{U}"));
+        assertTrue(results(index, "1U").contains(named("Bird")));
+        assertTrue(results(index, "green tap").contains(named("Elf")));
+        assertTrue(results(index, "-1R haste").contains(named("Fast")));
+        assertTrue(results(index, "Phoenix").isEmpty());
+
+        var debug = new SoulforgeIndex(progress, Slot.Body, true, SoulforgeIndex.Filter.ALL);
+        assertTrue(results(debug, "{X}{G} Hydra").contains(named("Hydra")));
+        assertTrue(results(debug, "1R Phoenix").contains(named("Phoenix")));
+        assertTrue(results(debug, "1GW Healer").contains(named("Healer")));
+        assertTrue(results(debug, "{1}{W}{G} Healer").contains(named("Healer")));
+        assertTrue(results(debug, "tap any color").contains(named("Prism Crest")));
+        assertFalse(progress.visible(named("Phoenix")));
+        assertFalse(progress.unlocked(named("Phoenix")));
+    }
+
+    @Test
+    public void fullBodyWebKeepsAllStarterNamesClickableInBothOrientations() {
+        for (int[] size : new int[][]{{660, 747}, {731, 744}, {857, 632}, {1079, 632}}) {
+            var map = new SoulforgeMap();
+            map.update(0, 0, size[0], size[1], Slot.Body, null, new ChampionProgress(), null, true);
+            for (String name : List.of("Human", "Bird", "Skeleton", "Goblin", "Elf")) {
+                var spot = map.spot(named(name));
+                assertTrue(spot.labelWidth > 0, name + " at " + size[0]);
+                assertSame(map.hit(spot.labelX + spot.labelWidth / 2, spot.labelY + 8), spot, name);
+            }
+        }
+    }
+
+    private static Set<ChampionPart> results(SoulforgeIndex index, String query) {
+        index.search(query);
+        Set<ChampionPart> parts = new HashSet<>();
+        for (int page = 0; page <= index.lastPage(); page++) {
+            for (SoulforgeIndex.Row row : index.page(page)) {
+                parts.add(row.part());
+            }
+        }
+        return parts;
+    }
+}

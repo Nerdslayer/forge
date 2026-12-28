@@ -150,13 +150,6 @@ Hatchling
   orig: 330, 210
   offset: 0, 0
   index: -1
-Bird
-  rotate: false
-  xy: 1004, 644
-  size: 330, 210
-  orig: 330, 210
-  offset: 0, 0
-  index: -1
 Siren
   rotate: false
   xy: 1338, 644
@@ -754,6 +747,236 @@ Elf Scout
 Wildheart
   rotate: false
   xy: 1338, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+
+champion-art-3.png
+size: 2004, 1284
+format: RGB888
+filter: Linear,Linear
+repeat: none
+Cat
+  rotate: false
+  xy: 2, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Wall
+  rotate: false
+  xy: 336, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Artificer
+  rotate: false
+  xy: 670, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Advisor
+  rotate: false
+  xy: 1004, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Bird
+  rotate: false
+  xy: 1338, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Djinn
+  rotate: false
+  xy: 1672, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Jellyfish
+  rotate: false
+  xy: 2, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Rogue
+  rotate: false
+  xy: 336, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Rat
+  rotate: false
+  xy: 670, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Demon
+  rotate: false
+  xy: 1004, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Plague Horror
+  rotate: false
+  xy: 1338, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Bloodhunter
+  rotate: false
+  xy: 1672, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Assassin
+  rotate: false
+  xy: 2, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Dragon
+  rotate: false
+  xy: 336, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Orc
+  rotate: false
+  xy: 670, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Lizard
+  rotate: false
+  xy: 1004, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Kavu
+  rotate: false
+  xy: 1338, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Goblin Sapper
+  rotate: false
+  xy: 1672, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Spider
+  rotate: false
+  xy: 2, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Dinosaur
+  rotate: false
+  xy: 336, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Snake
+  rotate: false
+  xy: 670, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Insect
+  rotate: false
+  xy: 1004, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Fungus
+  rotate: false
+  xy: 1338, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Ooze
+  rotate: false
+  xy: 1672, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Sliver
+  rotate: false
+  xy: 2, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Construct
+  rotate: false
+  xy: 336, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Golem
+  rotate: false
+  xy: 670, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Eldrazi
+  rotate: false
+  xy: 1004, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Stone Wall
+  rotate: false
+  xy: 1338, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Rampart
+  rotate: false
+  xy: 1672, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Wild Hydra
+  rotate: false
+  xy: 2, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Workshop Construct
+  rotate: false
+  xy: 336, 1072
   size: 330, 210
   orig: 330, 210
   offset: 0, 0

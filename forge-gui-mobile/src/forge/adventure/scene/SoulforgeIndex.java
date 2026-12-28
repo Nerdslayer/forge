@@ -30,7 +30,7 @@ final class SoulforgeIndex {
 
     void search(String query) {
         rows.clear();
-        String text = query.trim().toLowerCase(Locale.ROOT);
+        String text = plain(query.trim());
         String[] words = text.split("\\s+");
         for (ChampionPart part : ChampionPart.all()) {
             if (!debug && !progress.visible(part)) continue;
@@ -46,7 +46,10 @@ final class SoulforgeIndex {
             if (!text.isEmpty()) {
                 String searchable = part.name() + " " + part.slot() + " " + effect + " " + status + " "
                         + SoulforgePreview.effect(part, !mastered && !(ready && owned)) + " " + progress.objective(part).description;
-                if (!matches(part, searchable.toLowerCase(Locale.ROOT), words)) continue;
+                // Preserve shorthand such as -1R and 1GW when the display shows separate signs or sorted pips.
+                searchable += " " + shorthand(part.base()) + " " + shorthand(part.mastered());
+                if (searchable.contains("{T}")) searchable += " tap";
+                if (!matches(part, plain(searchable), words)) continue;
             }
             int priority = part.name().equalsIgnoreCase(text) ? -2 : !text.isEmpty() &&
                     part.name().toLowerCase(Locale.ROOT).startsWith(text) ? -1 :
@@ -54,6 +57,15 @@ final class SoulforgeIndex {
             rows.add(new Row(part, effect, status, priority));
         }
         rows.sort(Comparator.comparingInt(Row::priority).thenComparing(row -> row.part.name()));
+    }
+
+    private static String shorthand(ChampionPart.Form form) {
+        return (form.generic() == 0 ? "" : Integer.toString(form.generic())) + form.mana();
+    }
+
+    // Render costs as symbols while accepting ordinary searches such as 1U or {1}{U}.
+    private static String plain(String text) {
+        return text.toLowerCase(Locale.ROOT).replace("{", "").replace("}", "").replace('−', '-');
     }
 
     /** Treat colors as whole filters. For example "red" must not match every "mastered" part. */

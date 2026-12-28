@@ -19,7 +19,7 @@ public final class ChampionProgress {
     private ChampionPart tracked;
 
     public boolean unlocked(ChampionPart part) {
-        return part != null && (unlocked.contains(part.name()) || starter(part));
+        return part != null && (unlocked.contains(part.key()) || starter(part));
     }
 
     private static boolean starter(ChampionPart part) {
@@ -27,12 +27,12 @@ public final class ChampionProgress {
     }
 
     public boolean mastered(ChampionPart part) {
-        return mastered.contains(part.name());
+        return mastered.contains(part.key());
     }
 
     /** Battle notices are brief. Keep new free unlocks easy to find until the player inspects them. */
     public boolean isNew(ChampionPart part) {
-        return unseen.contains(part.name());
+        return unseen.contains(part.key());
     }
 
     public int newCount() {
@@ -40,7 +40,7 @@ public final class ChampionProgress {
     }
 
     public void markSeen(ChampionPart part) {
-        unseen.remove(part.name());
+        unseen.remove(part.key());
     }
 
     public void markAllSeen() {
@@ -48,6 +48,8 @@ public final class ChampionProgress {
     }
 
     public boolean available(ChampionPart part) {
+        // A revised prerequisite may gate new discoveries, never an existing owner's mastery.
+        if (unlocked(part)) return true;
         for (String parent : part.parents()) {
             if (!unlocked(ChampionPart.named(parent))) {
                 return false;
@@ -58,7 +60,7 @@ public final class ChampionProgress {
 
     /** Discovery is one step ahead. A multi-parent node can be inspected from any owned parent. */
     public boolean visible(ChampionPart part) {
-        if (part.parents().isEmpty() || unlocked(part)) {
+        if (part.parents().isEmpty() || unlocked(part) || count(part) > 0 || part == tracked) {
             return true;
         }
         for (String parent : part.parents()) {
@@ -70,7 +72,7 @@ public final class ChampionProgress {
     }
 
     public int count(ChampionPart part) {
-        return counts.getOrDefault(part.name(), 0);
+        return counts.getOrDefault(part.key(), 0);
     }
 
     public int goal(ChampionPart part) {
@@ -129,7 +131,7 @@ public final class ChampionProgress {
             if (earned <= 0 || !available(part) || mastered(part) || ready(part)) {
                 continue;
             }
-            counts.put(part.name(), count(part) + Math.min(goal(part) - count(part), earned));
+            counts.put(part.key(), count(part) + Math.min(goal(part) - count(part), earned));
             if (ready(part) && (unlocked(part) || part.price() > 0)) {
                 notices.add(part.name() + (unlocked(part) ? " mastery ready" : " ready"));
             }
@@ -148,7 +150,7 @@ public final class ChampionProgress {
             for (ChampionPart part : ChampionPart.all()) {
                 if (!unlocked(part) && part.price() == 0 && ready(part)) {
                     unlock(part);
-                    unseen.add(part.name());
+                    unseen.add(part.key());
                     notices.add(part.name() + " unlocked");
                     changed = true;
                 }
@@ -157,8 +159,8 @@ public final class ChampionProgress {
     }
 
     private void unlock(ChampionPart part) {
-        unlocked.add(part.name());
-        counts.remove(part.name());
+        unlocked.add(part.key());
+        counts.remove(part.key());
         if (tracked == part) tracked = null;
     }
 
@@ -168,7 +170,7 @@ public final class ChampionProgress {
         }
         int cost = price(part);
         if (mastery) {
-            mastered.add(part.name());
+            mastered.add(part.key());
             markSeen(part);
             if (tracked == part) tracked = null;
         } else {
@@ -181,7 +183,7 @@ public final class ChampionProgress {
 
     SaveFileData save() {
         SaveFileData data = new SaveFileData();
-        if (tracked != null) data.store("tracked", tracked.name());
+        if (tracked != null) data.store("tracked", tracked.key());
         counts.forEach((key, amount) -> data.store("count:" + key, amount));
         for (String key : unlocked) {
             data.store("unlocked:" + key, true);
@@ -205,7 +207,7 @@ public final class ChampionProgress {
             return;
         }
         for (ChampionPart part : ChampionPart.all()) {
-            String id = part.name();
+            String id = part.key();
             if (data.readBool("unlocked:" + id)) {
                 unlocked.add(id);
                 if (data.readBool("new:" + id)) unseen.add(id);
@@ -219,6 +221,7 @@ public final class ChampionProgress {
             }
         }
         unlockFree(new ArrayList<>());
-        track(ChampionPart.named(data.readString("tracked")));
+        ChampionPart saved = ChampionPart.saved(data.readString("tracked"));
+        if (saved != null && !mastered(saved)) tracked = saved;
     }
 }

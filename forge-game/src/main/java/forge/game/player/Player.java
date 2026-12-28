@@ -1304,6 +1304,7 @@ public class Player extends GameEntity implements Comparable<Player> {
                     }
                 }
                 view.updateNumDrawnThisTurn(this);
+                game.fireEvent(new CardDrawn(view));
 
                 final Map<AbilityKey, Object> runParams = AbilityKey.mapFromPlayer(this);
                 if (params != null) {
