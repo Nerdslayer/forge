@@ -75,6 +75,8 @@ public final class ChampionBattle {
         private final Map<Feat, Integer> earned = new EnumMap<>(Feat.class);
         private int spellTurn = -1;
         private int instantsAndSorceries;
+        private int landTurn = -1;
+        private int lands;
         private boolean ended;
 
         Round(Player player) {
@@ -183,6 +185,7 @@ public final class ChampionBattle {
             }
             if (!earned.containsKey(Feat.KIN_ATTACK) && shareType(attacking, 5)) add(Feat.KIN_ATTACK, 1);
             add(Feat.ATTACK, attackers.size());
+            if (attackers.size() == 1) add(Feat.ALONE, 1);
             if (attackers.size() >= 3) add(Feat.PACK, 1);
             if (attackers.size() >= 5) add(Feat.ARMY, 1);
             if (flyers >= 3) add(Feat.FLOCK, 1);
@@ -197,6 +200,8 @@ public final class ChampionBattle {
                     // PhaseHandler represents an unblocked attacker as a self-pair.
                     if (attacker.getId() == blocker.getId() || !mine(blocker.getController())) continue;
                     add(Feat.BLOCK, 1);
+                    if (attacker.getCurrentState().getPower() >= 4) add(Feat.LARGE_BLOCK, 1);
+                    if (blocker.getCurrentState().getToughness() >= 4) add(Feat.TOUGH_BLOCK, 1);
                     if (blocker.getCurrentState().hasKeyword(Keyword.DEFENDER)) add(Feat.DEFENDER, 1);
                     if (attacker.getCurrentState().hasKeyword(Keyword.FLYING)) add(Feat.BLOCK_FLYER, 1);
                     if (blocker.getCurrentState().hasKeyword(Keyword.FLYING)) add(Feat.FLYING_BLOCK, 1);
@@ -214,6 +219,8 @@ public final class ChampionBattle {
             }
             var state = card.getCurrentState();
             add(Feat.HIT, event.amount());
+            if (state.isCreature() && state.getPower() <= 2) add(Feat.SMALL_HIT, 1);
+            if (state.isCreature() && state.hasHaste()) add(Feat.HASTE_HIT, event.amount());
             if (state.hasKeyword(Keyword.FLYING)) add(Feat.FLYING_HIT, event.amount());
             if (state.hasKeyword(Keyword.LIFELINK)) add(Feat.LIFELINK, event.amount());
             if (state.hasKeyword(Keyword.SKULK)) add(Feat.SKULK, event.amount());
@@ -244,6 +251,8 @@ public final class ChampionBattle {
         @Subscribe
         public void zone(GameEventCardChangeZone event) {
             if (event.to() == null || event.card() == null) return;
+            // Pregame placements must not fill the first land entry for a turn.
+            if (ended || player.getGame().getAge() != GameStage.Play) return;
             ZoneType from = event.from() == null ? null : event.from().zoneType();
             ZoneType to = event.to().zoneType();
             var state = event.card().getCurrentState();
@@ -261,11 +270,21 @@ public final class ChampionBattle {
             }
             if (!mine(event.to().player())) return;
             if (to == ZoneType.Hand && from == ZoneType.Library) add(Feat.CARD, 1);
+            if (to == ZoneType.Hand && from == ZoneType.Battlefield && state.isCreature()
+                    && !event.card().isToken()) add(Feat.RECALL, 1);
             if (to != ZoneType.Battlefield || from == ZoneType.Battlefield) return;
             if (state.getType().isLand()) {
                 add(Feat.LAND, 1);
+                if (!state.isBasicLand()) add(Feat.NONBASIC, 1);
                 if (from == ZoneType.Library) add(Feat.RAMP, 1);
+                int turn = player.getGame().getPhaseHandler().getTurn();
+                if (turn != landTurn) {
+                    landTurn = turn;
+                    lands = 0;
+                }
+                if (++lands == 2) add(Feat.SECOND_LAND, 1);
             }
+            if (state.isCreature() && from == ZoneType.Exile && !event.card().isToken()) add(Feat.FROM_EXILE, 1);
             if (state.isCreature() && event.card().isToken()) add(Feat.TOKEN, 1);
             if (state.isCreature() && from == ZoneType.Graveyard && mine(event.from().player())
                     && !event.card().isToken()) add(Feat.REVIVE, 1);

@@ -14,7 +14,6 @@ import forge.adventure.champion.Feat;
 import forge.adventure.champion.Soulforge;
 import forge.adventure.player.AdventurePlayer;
 import forge.adventure.util.SaveFileData;
-import forge.ai.AITest;
 import forge.card.MagicColor;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
@@ -49,7 +48,7 @@ import java.util.Set;
 import static forge.adventure.champion.ChampionPart.named;
 import static org.testng.Assert.*;
 
-public class AdventureChampionTest extends AITest {
+public class AdventureChampionTest extends ChampionGameTestBase {
     @Test
     public void duelEventsCountActualCastsAndDamageOnceForTheAdventurer() {
         Game game = initAndCreateGame();
@@ -178,50 +177,8 @@ public class AdventureChampionTest extends AITest {
         assertEquals(player.getManaPool().getAmountOfColor(MagicColor.GREEN), 1);
     }
 
-    private void addCardsToLibrary(Player player, int count) {
-        for (int i = 0; i < count; i++)
-            addCardToZone("Forest", player, ZoneType.Library);
-    }
-
-    private static Card play(Player player, ChampionBuild build) {
-        Card card = Card.fromPaperCard(build.card(), player);
-        player.getZone(ZoneType.Hand).add(card);
-        Card permanent = player.getGame().getAction().moveToPlay(card, null, AbilityKey.newMap());
-        resolveTriggers(player.getGame());
-        return permanent;
-    }
-
-    private static ChampionBuild baseBuild(String... names) {
-        ChampionBuild build = ChampionBuild.starter();
-        for (String name : names) build = build.with(named(name), false);
-        return build;
-    }
-
     private static ChampionBuild elfWith(String head) {
         return ChampionBuild.starter().with(named("Elf"), false).with(named(head), false);
-    }
-
-    private void castSpell(Player player, String name) {
-        Game game = player.getGame();
-        Card card = addCardToZone(name, player, ZoneType.Hand);
-        var spell = card.getSpells().get(0);
-        spell.setActivatingPlayer(player);
-        spell.setHostCard(game.getAction().moveToStack(card, spell));
-        game.getStack().add(spell);
-        resolveTriggers(game);
-    }
-
-    private static void resolveTriggers(Game game) {
-        // Multiple copied permanents can each bring several doubled enter triggers.
-        for (int i = 0; i < 32; i++) {
-            game.getAction().checkStateEffects(true);
-            game.getStack().addAllTriggeredAbilitiesToStack();
-            if (game.getStack().isEmpty()) {
-                return;
-            }
-            game.getStack().resolveStack();
-        }
-        fail("Champion triggers didn't terminate");
     }
 
     @Test

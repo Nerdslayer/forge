@@ -210,29 +210,77 @@ Crusher|G|Trample|Vines,Heavy Claws||G 2/1 @Tower|0 2/1 @Tower|MIGHT|40|20|68|35
 Iron Fists|C|Arms|Claws,Plating||1 2/2|0 2/2|ARTIFACT|52|15|125|30|COUNTERS
 
 [Legs]
-Guardian|W|Guardian|||-1 0/0 Defender|-1 0/2 Defender|BLOCK|6|0|32|10|DEFENDER
-Sturdy|W|Body|Guardian||W 0/1 Vigilance|0 0/1 Vigilance|DEFENDER|20|0|28|10|VIGILANCE
-Vanguard|W|trumpet|Sturdy||W 0/0 Battle cry|0 0/0 Battle cry|PACK|16|10|10|25|ARMY
-Fleetfoot|W|Fast|Fast,Sturdy||-1RW 0/0 Haste,Vigilance|0 0/0 Haste,Vigilance|VIGILANCE|30|15|50|30|NEW_ATTACK
-Skater|U|bolt|||U 0/0 Flash|0 0/0 Flash|FLASH|5|0|22|10
-Ghostwalk|U|Ghostwalk|Skater,Sneaky||U 0/0 @Unblockable|0 0/0 @Unblockable|SKULK|40|15|235|30|HIT
-Slipstream|U|wave|Skater||U 0/0 @Bounce|0 0/0 @Bounce|FLASH|20|15|44|30
-Sneaky|B|Sneaky|||0 0/0 Skulk|0 0/1 Skulk|ATTACK|16|0|27|10|SKULK
-Phantom Steps|B|Ghostwalk|Sneaky||B 0/0 Shadow|0 0/0 Shadow|SKULK|24|5|66|15
-Shadowstep|B|Shadowstep|Sneaky,Fast||-1BR 0/1 Skulk,Haste|0 0/1 Skulk,Haste|NEW_ATTACK|20|0|54|15|SKULK
-Night Stalker|B|fang|Phantom Steps||B 0/0 @Curiosity|0 0/0 @Curiosity|SKULK|55|20|125|35|EXTRA_DRAW
-Fast|R|Fast|||-1R 0/0 Haste|0 0/0 Haste|RED|8|0|42|10|HASTE
-Charger|R|Charger|Fast,Trample||R 1/0 Haste,Trample|0 1/0 Haste,Trample|HASTE|52|15|135|30|TRAMPLE
-Blitz|R|bolt|Charger||R 0/0 Haste,First strike|0 0/0 Haste,First strike|FIRST_STRIKE|42|20|50|30|NEW_ATTACK
-Reckless Dash|R|flame|Fast||-1R 2/0 Haste,@Expire|-1 2/0 Haste,@Expire|NEW_ATTACK|22|10|46|20|SACRIFICE
-Surefooted|G|leaf|||0 0/0 Forestwalk|0 0/1 Forestwalk|LAND|15|0|55|10
-Trample|G|Trample|Surefooted||-1G 0/0 Trample|0 0/0 Trample|MIGHT|10|0|95|10|TRAMPLE
-Explorer|G|Explorer|Surefooted||G 0/0 @Explore|0 0/0 @Explore|LAND|42|10|36|20|RAMP
-Pioneer|G|Pioneer|Explorer||1G 0/0 @Pioneer|G 0/0 @Pioneer|RAMP|48|25|87|40
-Stampede|G|Trample|Charger,Pioneer||RG 0/0 @Stampede|-1RG 0/0 @Stampede|TRAMPLE|150|30|14|45|ARMY
-Rooted|G|leaf|Surefooted||-1 1/1 @Rooted|-1 2/2 @Rooted|LAND|48|15|55|20|VIGILANCE
-Trailblazer|G|Pioneer|Explorer,Trample||G 0/0 Trample,@Trail|0 0/0 Trample,@Trail|RAMP|35|15|145|35|LAND
-Quickstep|U|Fast|Skater||U 0/0 @Retreat|0 0/0 @Retreat|FLASH|14|5|36|20
+Guardian|W 166 0|Guardian|||-1 0/0 Defender|-1 0/2 Defender|BLOCK|6|0|32|10|DEFENDER
+Battering Ram|W 282 -25|Trample|Guardian||0 1/0 @March|0 2/0 @March|DEFENDER|24|0|68|10|TOUGH_BLOCK
+Siege Engine|W 398 -28|gear|Battering Ram,Rooted||GW 0/1 @March,@Bark|-1GW 0/1 @March,@Bark|TOUGH_BLOCK|110|20|165|35|DEFENDER
+Sturdy|W 398 -9|Body|Guardian||W 0/1 Vigilance|0 0/1 Vigilance|DEFENDER|20|0|28|10|VIGILANCE
+Sentinel|W 282 25|Guardian|Guardian||0 0/1 @SecondBlock|0 0/2 @SecondBlock|BLOCK|22|0|75|10|TOUGH_BLOCK
+Last Stand|W 398 9|Guardian|Sentinel||W 0/2 @HoldLine|0 0/2 @HoldLine|TOUGH_BLOCK|91|15|18|30|LARGE_BLOCK
+Stone Stance|W 514 6|anchor|Last Stand,Sturdy||1W 0/0 Vigilance,@PreventCombat|W 0/0 Vigilance,@PreventCombat|LARGE_BLOCK|16|25|95|40|VIGILANCE
+Brace|W 398 28|cross|Sentinel||0 0/1 @Brace|0 0/3 @Brace|LARGE_BLOCK|6|5|196|20|LIFE
+Vanguard|W 514 -18|swords|Sturdy||W 0/0 @SoloCharge|0 0/0 @SoloCharge|ALONE|18|10|42|25
+Joust|W 630 -21|Charger|Vanguard||W 0/0 First strike,@SoloCharge|W 1/0 First strike,@SoloCharge|ALONE|33|20|82|30|FIRST_STRIKE
+Fleetfoot|W 514 -6|Fast|Fast,Sturdy||-1RW 0/0 Haste,Vigilance|0 0/0 Haste,Vigilance|VIGILANCE|30|15|50|30|NEW_ATTACK
+Interception|W 514 30|bolt|Brace,Skater||WU 0/2 Flash,@SecondBlock|W 0/2 Flash,@SecondBlock|FLASH|20|15|21|35|LARGE_BLOCK
+Rescue|W 630 31|Angel|Interception,Quickstep||W 0/0 Flash,@Rescue|0 0/0 Flash,@Rescue|RECALL|38|20|48|40|FLASH
+Flickerstep|W 746 32|Ghostwalk|Rescue,Slipstream||1W 0/0 Flash,@Flicker|W 0/0 Flash,@Flicker|FROM_EXILE|132|35|225|60
+Skater|U 166 0|wave|||U 0/0 Flash|0 0/0 Flash|FLASH|5|0|22|10
+Quickstep|U 514 -30|Fast|Skater||U 0/0 @Retreat|0 0/0 @Retreat|FLASH|14|5|22|20|RECALL
+Skipstep|U 630 -21|bolt|Quickstep||-1U 0/0 @Skip|-1 0/0 @Skip|RECALL|18|10|55|25
+Sidestep|U 630 -31|Ghostwalk|Quickstep||U 0/0 @Phase|U 0/1 @QuickPhase|FLASH|24|15|50|30|RECALL
+Vanishing|U 746 -23|butterfly|Sidestep,Skipstep||1U 0/0 @Vanish|U 0/0 @Vanish|FROM_EXILE|145|30|215|50
+Slipstream|U 398 -9|wave|Skater||U 0/0 @Bounce|0 0/0 @Bounce|FLASH|20|15|40|30|RECALL
+Riptide|U 514 -6|kraken|Slipstream||1U 0/0 @Rip|U 0/0 @Rip|SMALL_HIT|85|20|62|35|RECALL
+Backwash|U 630 -10|wave|Riptide,Quickstep||1U 0/0 Flash,@Bounce|U 0/0 Flash,@Bounce|RECALL|64|35|72|55|FLASH
+Vault|U 282 25|fin|Skater||0 0/1 @Vault|0 1/1 @Vault|SMALL_HIT|28|0|115|15|FLYING_HIT
+Ghostwalk|U 398 28|Ghostwalk|Vault,Sneaky||U 0/0 @Unblockable|0 0/0 @Unblockable|SKULK|40|15|235|30|HIT
+Smuggler|U 514 30|Sneaky|Ghostwalk||U 0/0 @Unblockable,@Plunder|U 1/0 @Unblockable,@Plunder|SMALL_HIT|110|25|120|40|EXTRA_DRAW
+Deep Cover|U 630 31|eye|Smuggler,Night Stalker||1UB 0/0 @Unblockable,@Intel|UB 0/0 @Unblockable,@Intel|SMALL_HIT|165|40|165|60|EXTRA_DRAW
+Dodge|U 514 6|bolt|Vault,Slipstream||U 0/0 @Rebound|0 0/0 @Rebound|NONCREATURE|55|10|40|25|SPELL_PAIR
+Sneaky|B 166 0|Sneaky|||0 0/0 Skulk|0 0/1 Skulk|ATTACK|16|0|27|10|SKULK
+Phantom Steps|B 398 -28|Ghostwalk|Sneaky||-1B 0/0 @NoBlock,@Unblockable|0 1/0 @NoBlock,@Unblockable|SKULK|24|5|85|20|SMALL_HIT
+Night Stalker|B 514 -30|fang|Phantom Steps||B 0/0 @Curiosity|0 0/0 @Curiosity|SKULK|55|20|125|35|EXTRA_DRAW
+Cutpurse|B 514 -18|diamond|Phantom Steps||B 0/0 Skulk,@Treasure|0 0/0 Skulk,@Treasure|SMALL_HIT|58|10|110|25|ARTIFACT
+Blackmail|B 514 -6|eye|Sneaky||B 0/0 @Haunt|0 0/0 @Haunt|SMALL_HIT|44|5|45|20|ROGUE
+Ambush|B 630 -10|skull|Blackmail||B 0/1 Menace,@Haunt|B 1/1 Menace,@Haunt|MENACE|30|15|108|30|SMALL_HIT
+Grave Robber|B 630 -21|scythe|Blackmail,Night Stalker||1B 0/0 @Recover|B 0/0 @Recover|GRAVE_CAST|44|20|48|40|REVIVE
+Body Snatcher|B 746 -14|skull|Ambush,Grave Robber||1BB 0/0 Menace,@StealBody|BB 0/0 Menace,@StealBody|REVIVE|62|40|15|60|REVIVE_WIN
+Restless|B 398 9|Shadowstep|Sneaky||-1 0/0 @NoBlock|-1 1/0 @NoBlock|BLACK|16|0|95|20|ATTACK
+Shadowstep|B 282 25|Shadowstep|Sneaky,Fast||-1BR 0/1 Skulk,Haste|0 0/1 Skulk,Haste|NEW_ATTACK|20|0|54|20|SKULK
+Hit and Run|B 514 18|bat|Shadowstep,Restless||BR 0/0 Haste,Menace,@EscapeRaid|R 0/0 Haste,Menace,@EscapeRaid|HASTE_HIT|140|25|55|45|RECALL
+Night Pursuit|B 746 -5|wolf|Restless,Ambush||B 0/0 Menace,@Bloodthirst|0 0/0 Menace,@Bloodthirst|MENACE|48|20|180|35|COUNTERS
+Fast|R 166 0|Fast|||-1R 0/0 Haste|0 0/0 Haste|RED|8|0|42|10|HASTE
+Reckless|R 282 -25|flame|Fast||-1 0/0 @Assault|-1 0/1 @Assault|ATTACK|42|0|32|15|NEW_ATTACK
+Reckless Dash|R 398 -28|flame|Reckless||-1R 2/0 Haste,@Expire|-1 2/0 Haste,@Expire|NEW_ATTACK|22|10|46|20|SACRIFICE
+Heel Kick|R 398 9|Legs|Fast||R 0/0 @Trip|0 0/0 @Trip|ATTACK|38|0|34|15|MENACE
+Breakaway|R 514 18|bolt|Heel Kick||R 0/0 @SoloStrike|0 0/0 @SoloStrike|ALONE|29|15|205|40|DOUBLE
+Outrun|R 514 -6|Fast|Heel Kick||R 0/0 Haste,@Trip|R 1/0 Haste,@Trip|NEW_ATTACK|26|15|148|30|HASTE_HIT
+Charger|R 398 28|Charger|Fast,Trample||R 1/0 Haste,Trample|0 1/0 Haste,Trample|HASTE|52|15|135|30|TRAMPLE
+Blitz|R 514 30|bolt|Charger||R 0/0 Haste,First strike|0 0/0 Haste,First strike|FIRST_STRIKE|42|20|50|30|NEW_ATTACK
+Cinder Trail|R 630 31|flame|Blitz||R 0/0 Haste,@Scald|R 1/0 Haste,@Scald|HASTE_HIT|164|20|182|40|BURN
+Jackrabbit|R 630 -10|wolf|Outrun||R 0/0 @Rush|0 0/0 @Rush|SECOND_LAND|16|10|102|20|LAND
+Roadside Raid|R 630 10|diamond|Breakaway||1R 0/0 @Forage|R 0/0 @Forage|ALONE|29|25|255|40|HASTE_HIT
+Afterburn|R 746 5|flame|Roadside Raid,Outrun||1R 0/0 Haste,@Forage|R 0/0 Haste,@Forage|NEW_ATTACK|80|35|320|55|HASTE_HIT
+Second Wind|R 630 21|bolt|Blitz,Breakaway||2RR 0/0 Haste,@SecondWind|1RR 0/0 Haste,@SecondWind|ALONE|55|45|310|65|DOUBLE
+Surefooted|G 166 0|leaf|||G 0/0 @Stride|0 0/0 @Stride|LAND|15|0|32|10|MIGHT
+Trample|G 282 -25|Trample|Surefooted||-1G 0/0 Trample|0 0/0 Trample|MIGHT|10|0|95|10|TRAMPLE
+Decoy|G 514 -18|antler|Trample||G 0/1 @Lure|0 0/1 @Lure|BLOCK|22|5|92|20|TOUGH_BLOCK
+Pounce|G 514 -30|wolf|Trample||G 0/0 @Fight|0 0/0 @Fight|MIGHT|32|15|62|30|LARGE_ATTACK
+Stalking Leap|G 630 -31|Claws|Pounce,Skater||1G 0/0 Flash,@Fight|G 0/0 Flash,@Fight|FLASH|30|25|72|45|LARGE_ATTACK
+Bait and Switch|G 630 -21|fang|Decoy,Pounce||1G 0/0 Deathtouch,@Lure|G 0/0 Deathtouch,@Lure|DEATHTOUCH|76|30|34|45|LARGE_BLOCK
+Explorer|G 282 0|Explorer|Surefooted||G 0/0 @Explore|0 0/0 @Explore|LAND|42|10|36|20|RAMP
+Pioneer|G 514 6|Pioneer|Explorer||1G 0/0 @Pioneer|G 0/0 @Pioneer|RAMP|48|25|87|40
+Trailblazer|G 398 -9|Pioneer|Explorer,Trample||G 0/0 Trample,@Trail|0 0/0 Trample,@Trail|RAMP|35|15|145|35|LAND
+Pathfinder|G 630 10|leaf|Pioneer||G 0/0 @ExtraLand|0 0/0 @ExtraLand|SECOND_LAND|26|20|50|35
+Horizon Walker|G 746 14|eye|Pathfinder||1G 0/0 @ExtraLand,@Horizon|G 0/0 @ExtraLand,@Horizon|SECOND_LAND|49|35|69|55|NONBASIC
+Wayfarer|G 514 18|Explorer|Explorer||G 0/1 @ScoutLand|0 0/1 @ScoutLand|NONBASIC|17|5|75|15|LAND
+Trail Reader|G 630 21|eye|Wayfarer||G 0/0 @ScoutTwice|0 0/0 @ScoutTwice|NONBASIC|30|20|230|40|COUNTERS
+Expedition|G 630 -10|Pioneer|Trailblazer,Pioneer||1G 0/0 Trample,@Expedition|G 0/0 Trample,@Expedition|RAMP|88|35|68|55|SECOND_LAND
+Rooted|G 282 25|leaf|Surefooted||-1 1/1 @Rooted|-1 2/2 @Rooted|LAND|48|15|55|25|VIGILANCE
+Lumbering|G 398 28|Body|Rooted||-1 0/1 @SlowStart|-1 1/1 @SlowStart|EXPENSIVE|8|5|112|20|LAND
+Deep Roots|G 630 31|antler|Lumbering,Wayfarer||G 0/0 @Soil|0 0/0 @Soil|NONBASIC|32|15|47|35|SECOND_LAND
+Stampede|G 746 -5|Trample|Charger,Pioneer||RG 0/0 @Stampede|-1RG 0/0 @Stampede|TRAMPLE|150|30|295|45|HASTE_HIT
+Sluggish|C|gear|||-1 0/0 @EntersTapped|-1 0/1 @EntersTapped|ONE_DROP|30|10|100|25|TOUGH_BLOCK
 
 [Essence]
 Spirit|W|Ghostwalk||Spirit|W 0/1 Lifelink|0 0/1 Lifelink|LIFELINK|88|15|330|30|LIFE

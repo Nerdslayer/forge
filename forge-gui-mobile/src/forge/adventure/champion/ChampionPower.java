@@ -188,6 +188,105 @@ enum ChampionPower {
     Tower("This creature can't be blocked by creatures with power 2 or less.",
             "S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.powerLE2"),
 
+    // Footwork and defense. Permission to attack and assigning toughness are separate effects.
+    March("This creature can attack as though it didn't have defender.",
+            "S:Mode$ CanAttackDefender | ValidCard$ Card.Self"),
+    SecondBlock("This creature can block an additional creature each combat.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | CanBlockAmount$ 1"),
+    HoldLine("This creature can block any number of creatures.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | CanBlockAny$ True"),
+    Brace("Whenever this creature is dealt combat damage, you gain that much life.",
+            "T:Mode$ DamageDoneOnce | CombatDamage$ True | ValidTarget$ Card.Self | TriggerZones$ Battlefield | Execute$ SoulBrace",
+            "SVar:SoulBrace:DB$ GainLife | Defined$ You | LifeAmount$ SoulBraceAmount",
+            "SVar:SoulBraceAmount:TriggerCount$DamageAmount"),
+    SoloCharge("it gets +2/+2 until end of turn.",
+            "Pump | Defined$ Self | NumAtt$ +2 | NumDef$ +2", Timing.ALONE),
+    Rescue("return a creature you control to its owner's hand.",
+            "ChangeZone | Origin$ Battlefield | Destination$ Hand | Hidden$ True | Mandatory$ True"
+                    + " | ChangeType$ Creature.YouCtrl | ChangeNum$ 1 | AILogic$ NeverBounceItself", Timing.ENTER),
+    Flicker("exile up to one other target creature you control, then return it to the battlefield under its owner's control.",
+            "ChangeZone | ValidTgts$ Creature.Other+YouCtrl | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose a creature to exile"
+                    + " | Origin$ Battlefield | Destination$ Exile | RememberChanged$ True | SubAbility$ SoulFlickerReturn", Timing.ENTER,
+            "SVar:SoulFlickerReturn:DB$ ChangeZone | Defined$ Remembered | Origin$ Exile | Destination$ Battlefield | SubAbility$ SoulFlickerClear",
+            "SVar:SoulFlickerClear:DB$ Cleanup | ClearRemembered$ True"),
+
+    // Phasing keeps the original permanent. Vanishing and the two return paths change zones.
+    Skip("At the beginning of your end step, return this creature to its owner's hand.",
+            "T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulSkip",
+            "SVar:SoulSkip:DB$ ChangeZone | Defined$ Self | Origin$ Battlefield | Destination$ Hand"),
+    Phase("{1}{U}: This creature phases out.",
+            "A:AB$ Phases | Cost$ 1 U | Defined$ Self | SpellDescription$ CARDNAME phases out."),
+    QuickPhase("{U}: This creature phases out.",
+            "A:AB$ Phases | Cost$ U | Defined$ Self | SpellDescription$ CARDNAME phases out."),
+    Vanish("{U}: Exile this creature. Return it to the battlefield under its owner's control at the beginning of the next end step.",
+            "A:AB$ ChangeZone | Cost$ U | Defined$ Self | Origin$ Battlefield | Destination$ Exile | RememberChanged$ True"
+                    + " | SubAbility$ SoulVanishDelay | SpellDescription$ Exile CARDNAME. Return it to the battlefield under its owner's control at the beginning of the next end step.",
+            "SVar:SoulVanishDelay:DB$ DelayedTrigger | Mode$ Phase | Phase$ End of Turn | Execute$ SoulVanishReturn"
+                    + " | ConditionDefined$ Remembered | ConditionPresent$ Card | RememberObjects$ Remembered",
+            "SVar:SoulVanishReturn:DB$ ChangeZone | Defined$ DelayTriggerRememberedLKI | Origin$ Exile | Destination$ Battlefield"),
+    Rip("return up to one target creature that player controls to its owner's hand.",
+            "ChangeZone | Origin$ Battlefield | Destination$ Hand | ValidTgts$ Creature.ControlledBy TriggeredTarget"
+                    + " | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose a creature to return", Timing.CONNECT),
+    Vault("This creature can't be blocked except by creatures with flying.",
+            "S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.withoutFlying"),
+    Intel("draw a card.", "Draw | Defined$ You | NumCards$ 1", Timing.CONNECT),
+    Rebound("Whenever you cast a noncreature spell, untap this creature.",
+            "T:Mode$ SpellCast | ValidCard$ Card.nonCreature | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulDodge",
+            "SVar:SoulDodge:DB$ Untap | Defined$ Self"),
+
+    // Infiltration and pursuit
+    Recover("return up to one target creature card from your graveyard to your hand.",
+            "ChangeZone | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Creature.YouOwn"
+                    + " | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose a creature card to return", Timing.CONNECT),
+    StealBody("put up to one target creature card from that player's graveyard onto the battlefield under your control.",
+            "ChangeZone | Origin$ Graveyard | Destination$ Battlefield | GainControl$ True | ValidTgts$ Creature"
+                    + " | TargetsWithDefinedController$ TriggeredTarget | TargetMin$ 0 | TargetMax$ 1"
+                    + " | TgtPrompt$ Choose a creature card from that player's graveyard", Timing.CONNECT),
+    EscapeRaid("Whenever this creature deals combat damage to a player, you may return it to its owner's hand.",
+            "T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True"
+                    + " | TriggerZones$ Battlefield | OptionalDecider$ You | Execute$ SoulEscapeRaid",
+            "SVar:SoulEscapeRaid:DB$ ChangeZone | Defined$ Self | Origin$ Battlefield | Destination$ Hand"),
+    Trip("up to one target creature an opponent controls can't block this turn.",
+            "Pump | ValidTgts$ Creature.OppCtrl | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose a creature that can't block"
+                    + " | KW$ HIDDEN CARDNAME can't block. | IsCurse$ True", Timing.ATTACK),
+    SoloStrike("it gains double strike until end of turn.", "Pump | Defined$ Self | KW$ Double Strike", Timing.ALONE),
+    Scald("it deals 1 damage to each opponent.", "DealDamage | Defined$ Player.Opponent | NumDmg$ 1", Timing.ATTACK),
+    Rush("this creature gets +2/+0 and gains first strike until end of turn.",
+            "Pump | Defined$ Self | NumAtt$ +2 | KW$ First Strike", Timing.LAND),
+    Forage("exile the top card of your library. You may play that card this turn.",
+            "Dig | Defined$ You | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ SoulRaidEffect",
+            Timing.ATTACK,
+            "SVar:SoulRaidEffect:DB$ Effect | StaticAbilities$ SoulRaidPlay | RememberObjects$ Remembered"
+                    + " | ForgetOnMoved$ Exile | SubAbility$ SoulRaidCleanup",
+            "SVar:SoulRaidPlay:Mode$ Continuous | MayPlay$ True | Affected$ Card.IsRemembered | AffectedZone$ Exile"
+                    + " | Description$ You may play this card this turn.",
+            "SVar:SoulRaidCleanup:DB$ Cleanup | ClearRemembered$ True"),
+    SecondWind("Whenever this creature attacks, if it's attacking alone and it's the first time it attacked this turn, untap it. After this phase, there is an additional combat phase.",
+            "T:Mode$ Attacks | ValidCard$ Creature.Self | TriggerZones$ Battlefield | Alone$ True | FirstAttack$ True | Execute$ SoulWind",
+            "SVar:SoulWind:DB$ Untap | Defined$ Self | SubAbility$ SoulExtraCombat",
+            "SVar:SoulExtraCombat:DB$ AddPhase | ExtraPhase$ Combat | AfterPhase$ EndCombat"),
+
+    // Ground, landfall and exploration
+    Stride("Creatures with power less than this creature's power can't block it.",
+            "S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.powerLTSoulStride",
+            "SVar:SoulStride:Count$CardPower"),
+    Lure("All creatures able to block this creature do so.", "K:All creatures able to block CARDNAME do so."),
+    ExtraLand("You may play an additional land on each of your turns.",
+            "S:Mode$ Continuous | Affected$ You | AdjustLandPlays$ 1"),
+    Horizon("You may look at the top card of your library any time. You may play lands from the top of your library.",
+            "S:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl | AffectedZone$ Library | MayLookAt$ Player",
+            "S:Mode$ Continuous | Affected$ Land.TopLibrary+YouCtrl | AffectedZone$ Library | MayPlay$ True | Secondary$ True"),
+    ScoutLand("it explores.", "Explore", Timing.ENTER),
+    ScoutTwice("it explores, then it explores again.", "Explore | Num$ 2", Timing.ENTER),
+    Expedition("search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+            "ChangeZone | Origin$ Library | Destination$ Battlefield | ChangeType$ Land.Basic | ChangeNum$ 1 | Tapped$ True",
+            Timing.ATTACK),
+    SlowStart("This creature can't attack unless you control four or more lands.",
+            "S:Mode$ CantAttack | ValidCard$ Card.Self | IsPresent$ Land.YouCtrl | PresentCompare$ LE3"),
+    Soil("This creature gets +2/+2 as long as there are three or more land cards in your graveyard.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | AddPower$ 2 | AddToughness$ 2"
+                    + " | IsPresent$ Land.YouOwn | PresentZone$ Graveyard | PresentCompare$ GE3"),
+
     // Colorless and shared creature types
     Lodestone("Nonartifact spells cost {1} more to cast.",
             "S:Mode$ RaiseCost | ValidCard$ Card.nonArtifact | Type$ Spell | Amount$ 1"),
@@ -271,6 +370,10 @@ enum ChampionPower {
                 "ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.Other+YouCtrl+!token | TriggerZones$ Battlefield"),
         CONNECT("Whenever this creature deals combat damage to a player, ",
                 "DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | TriggerZones$ Battlefield"),
+        ATTACK("Whenever this creature attacks, ",
+                "Attacks | ValidCard$ Creature.Self | TriggerZones$ Battlefield"),
+        ALONE("Whenever this creature attacks alone, ",
+                "Attacks | ValidCard$ Creature.Self | Alone$ True | TriggerZones$ Battlefield"),
         SPELL("Whenever you cast an instant or sorcery spell, ",
                 "SpellCast | ValidCard$ Instant,Sorcery | ValidActivatingPlayer$ You | TriggerZones$ Battlefield"),
         LAND("Whenever a land you control enters, ",
