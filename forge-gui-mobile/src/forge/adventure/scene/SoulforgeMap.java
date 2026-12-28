@@ -159,8 +159,11 @@ final class SoulforgeMap {
             Spot located = spot(camera.located);
             if (located != null) placeLabel(located);
             for (Spot spot : spots.values()) if (spot != located && spot.part.parents().isEmpty()) placeLabel(spot);
-            if (camera.scale >= .51f || spots.size() < 40) {
-                for (Spot spot : spots.values()) if (spot != located && !spot.part.parents().isEmpty()) placeLabel(spot);
+            boolean showBranches = camera.scale >= .51f || spots.size() < 40;
+            for (Spot spot : spots.values()) {
+                if (spot == located || spot.part.parents().isEmpty()) continue;
+                // Keep discovered Hearts legible at the five tips, even when the full web is zoomed out.
+                if (showBranches || (spot.known && !spot.part.base().discount().isEmpty())) placeLabel(spot);
             }
         } else {
             for (Spot spot : spots.values()) {

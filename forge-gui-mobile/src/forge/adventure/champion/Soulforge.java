@@ -155,6 +155,8 @@ public final class Soulforge {
                 continue;
             }
             Deck deck = decks.get(i);
+            // The snapshot owns the virtual card's placement, even when reusing a deck.
+            removeChampion(deck);
             ChampionBuild build = ChampionBuild.starter();
             String name = slot.readString("name");
             if (ChampionBuild.validName(name)) {

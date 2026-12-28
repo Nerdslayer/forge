@@ -6,6 +6,8 @@ import forge.adventure.champion.ChampionCard;
 import forge.adventure.champion.ChampionPart;
 import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.ChampionProgress;
+import forge.card.ColorSet;
+import forge.card.MagicColor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,14 +26,21 @@ final class SoulforgePreview {
         this.preview = preview;
         name = build.name();
         body = part.key();
-        accent = tint(part.color());
         var face = build.card().getMainFace();
+        accent = cardAccent(face.getColor());
         // Keep X and a following generic cost separate, including costs above nine.
         String mana = face.getManaCost().toString();
         cost = mana.substring(1, mana.length() - 1).split("\\}\\{");
         type = face.getType().toString();
         stats = face.getPower() + "/" + face.getToughness();
         rules = face.getOracleText().replace("\\n", "\n");
+    }
+
+    // The body determines the portrait. Other slots can add a color or remove the last one.
+    static int cardAccent(ColorSet colors) {
+        if (colors.isColorless()) return WHITE;
+        if (colors.isMulticolor()) return GOLD;
+        return tint(MagicColor.toShortString(colors.getColor()).charAt(0));
     }
 
     void draw(SoulforgeSkin g, float x, float y, float w, float h, boolean allowRename) {
@@ -96,13 +105,26 @@ final class SoulforgePreview {
     }
 
     static String effect(ChampionPart part, boolean mastery) {
+        return effect(part, mastery, null);
+    }
+
+    static String effect(ChampionPart part, boolean mastery, ChampionBuild equipped) {
         var form = part.form(mastery);
         List<String> pieces = new ArrayList<>();
         if (part.slot() == Slot.Body) {
             pieces.add(mana(form, false));
             pieces.add(form.power() + "/" + form.toughness() + " " + part.types());
         } else {
-            if (form.generic() != 0 || !form.mana().isEmpty()) {
+            if (!form.discount().isEmpty()) {
+                String cost = "Cost −{" + form.discount() + "}";
+                if (equipped == null) {
+                    cost += " if present";
+                } else if (equipped.picks().values().stream().noneMatch(p -> p.part().slot() != part.slot()
+                        && p.form().mana().contains(form.discount()))) {
+                    cost += " (no match in this build)";
+                }
+                pieces.add(cost);
+            } else if (form.generic() != 0 || !form.mana().isEmpty()) {
                 pieces.add("Cost " + mana(form, true));
             }
             if (form.power() != 0 || form.toughness() != 0)
@@ -136,7 +158,7 @@ final class SoulforgePreview {
                 Math.max(21, g.paragraphHeight(hint, width - 230, 12) + 1));
     }
 
-    static void detail(SoulforgeSkin g, ChampionPart part, ChampionProgress progress, boolean mastery,
+    static void detail(SoulforgeSkin g, ChampionPart part, ChampionProgress progress, boolean mastery, ChampionBuild equipped,
                        Requirements requirements, float x, float y, float w, float h) {
         boolean owned = progress.unlocked(part), complete = progress.mastered(part);
         g.fill(x, y, w, h, PANEL);
@@ -146,7 +168,7 @@ final class SoulforgePreview {
         float titleSpace = w - (progress.visible(part) && !complete ? 352 : 220);
         g.heading(part.name(), x + 20, y + 13, titleSpace, 38, 26, tint(part.color()), Align.left);
         float extra = requirements == null ? 0 : requirements.extraHeight();
-        g.paragraph(effect(part, mastery), x + 21, y + 62, w - 42, h - 140 - extra, 15, CREAM, false);
+        g.paragraph(effect(part, mastery, equipped), x + 21, y + 62, w - 42, h - 140 - extra, 15, CREAM, false);
 
         int count = progress.count(part), goal = progress.goal(part);
         float row = y + h - 64 - extra, left = x + 21, available = w - 230;

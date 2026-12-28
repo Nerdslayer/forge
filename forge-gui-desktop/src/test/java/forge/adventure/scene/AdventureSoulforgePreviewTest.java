@@ -43,6 +43,34 @@ public class AdventureSoulforgePreviewTest extends AITest {
     }
 
     @Test
+    public void coloredDiscountsShowOnlyMatchesFromOtherSlotsAndRespectDiscovery() {
+        var part = named("Flameheart");
+        var old = ChampionBuild.starter().with(named("Ember"), false);
+        assertEquals(SoulforgePreview.effect(part, false), "Cost −{R} if present");
+        assertTrue(SoulforgePreview.effect(part, true, old).contains("no match"));
+        assertEquals(SoulforgePreview.effect(part, false, old.with(named("Fast"), false)), "Cost −{R}");
+        var progress = new ChampionProgress();
+        var index = new SoulforgeIndex(progress, Slot.Essence, false, SoulforgeIndex.Filter.SLOT);
+        assertTrue(results(index, "-R").isEmpty());
+        var all = new SoulforgeIndex(progress, Slot.Essence, true, SoulforgeIndex.Filter.SLOT);
+        assertEquals(results(all, "−{R}"), Set.of(part));
+        assertEquals(results(all, "-R"), Set.of(part));
+    }
+
+    @Test
+    public void cardFrameTracksTheFinalColorsWhileTheWebKeepsItsBodyColor() {
+        var elf = ChampionBuild.starter().with(named("Elf"), true);
+        var pair = elf.with(named("Fast"), false);
+        var red = pair.with(named("Groveheart"), true);
+        var colorless = elf.with(named("Groveheart"), true);
+        assertEquals(SoulforgePreview.cardAccent(elf.card().getMainFace().getColor()), SoulforgeSkin.tint('G'));
+        assertEquals(SoulforgePreview.cardAccent(pair.card().getMainFace().getColor()), SoulforgeSkin.GOLD);
+        assertEquals(SoulforgePreview.cardAccent(red.card().getMainFace().getColor()), SoulforgeSkin.tint('R'));
+        assertEquals(SoulforgePreview.cardAccent(colorless.card().getMainFace().getColor()), SoulforgeSkin.WHITE);
+        assertEquals(colorless.get(Slot.Body).part().color(), 'G');
+    }
+
+    @Test
     public void symbolSearchSupportsBothRanksAndDoesNotBypassDiscovery() {
         var progress = new ChampionProgress();
         var index = new SoulforgeIndex(progress, Slot.Body, false, SoulforgeIndex.Filter.ALL);

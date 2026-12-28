@@ -633,8 +633,9 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         } while (size != reachable.size());
         assertEquals(reachable.size(), ChampionPart.all().size(), "Check for circular prerequisites");
         assertTrue(ChampionPart.in(Slot.Body).size() >= 100);
-        // Changeling is a 2/2 for two generic mana, so the whole modifier is reflected in the printed cost.
+        // A plain two-generic benchmark has no colored symbols. Include the removed color in the comparison.
         ChampionBuild benchmark = baseBuild("Changeling");
+        ChampionBuild fiveColors = baseBuild("Avatar");
         Set<List<?>> forms = new HashSet<>();
         for (ChampionPart part : ChampionPart.all()) {
             assertNotEquals(part.base(), part.mastered(), part.name());
@@ -645,8 +646,10 @@ public class AdventureChampionTest extends ChampionGameTestBase {
             for (boolean mastery : List.of(false, true)) {
                 ChampionCard paper = benchmark.with(part, mastery).card();
                 var face = paper.getMainFace();
-                // Ignore a cosmetic type change or reordered symbols and keywords when checking for duplicates.
-                assertTrue(forms.add(List.of(part.slot() == Slot.Body, face.getManaCost(), face.getPower(),
+                // A creature subtype alone doesn't distinguish a part. Legendary changes casting synergies and the legend rule.
+                var coloredCost = fiveColors.with(part, mastery).card().getMainFace().getManaCost();
+                assertTrue(forms.add(List.of(part.slot() == Slot.Body, face.getType().isLegendary(), coloredCost,
+                        face.getManaCost(), face.getPower(),
                         face.getToughness(), part.form(mastery).abilities().stream().sorted().toList())),
                         part.name() + " " + part.form(mastery));
                 Card card = Card.fromPaperCard(paper, owner);
@@ -1071,6 +1074,9 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         Soulforge loaded = new Soulforge();
         Deck first = new Deck("Elves");
         Deck second = new Deck("Elves");
+        loaded.load(save, List.of(first, second));
+        // Reapplying the same snapshot to existing decks must not duplicate a virtual card.
+        first.getMain().add(ChampionBuild.starter().card());
         loaded.load(save, List.of(first, second));
         assertEquals(loaded.build(second), master);
         assertEquals(loaded.build(first), base);

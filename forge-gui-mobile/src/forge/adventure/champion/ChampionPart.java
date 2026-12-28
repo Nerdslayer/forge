@@ -21,11 +21,20 @@ public record ChampionPart(Slot slot, String name, char color, String icon, List
     /** Optional placement in the overview. Degrees are relative to the middle of this color. */
     public record Position(int radius, int degrees) {}
 
-    /** Negative generic mana can replace generic mana only. An empty color string never removes a pip. */
-    public record Form(int generic, String mana, int power, int toughness, List<String> abilities) {
+    /** Keep a single colored discount (-R) distinct from a generic swap (-1R). */
+    public record Form(int generic, String mana, int power, int toughness, List<String> abilities, String discount) {
+        public Form(int generic, String mana, int power, int toughness, List<String> abilities) {
+            this(generic, mana, power, toughness, abilities, "");
+        }
+
         private static Form parse(String value) {
             String[] fields = value.split(" ", 3);
             String cost = fields[0];
+            String discount = "";
+            if (cost.length() == 2 && cost.charAt(0) == '-' && COLORS.indexOf(cost.charAt(1)) >= 0) {
+                discount = cost.substring(1);
+                cost = "";
+            }
             int pos = 0;
             while (pos < cost.length() && COST_SYMBOLS.indexOf(cost.charAt(pos)) < 0) {
                 pos++;
@@ -33,7 +42,7 @@ public record ChampionPart(Slot slot, String name, char color, String icon, List
             String[] stats = fields[1].split("/");
             List<String> abilities = fields.length == 2 ? List.of() : List.of(fields[2].split(","));
             return new Form(pos == 0 ? 0 : Integer.parseInt(cost.substring(0, pos)), cost.substring(pos),
-                    Integer.parseInt(stats[0]), Integer.parseInt(stats[1]), abilities);
+                    Integer.parseInt(stats[0]), Integer.parseInt(stats[1]), abilities, discount);
         }
     }
 

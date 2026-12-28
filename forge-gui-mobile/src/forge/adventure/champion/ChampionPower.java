@@ -56,6 +56,9 @@ enum ChampionPower {
 
     // Blue tempo and card selection
     Study("{T}: Draw a card.", "A:AB$ Draw | Cost$ T | SpellDescription$ Draw a card."),
+    SpellRecall("return up to one target instant or sorcery card from your graveyard to your hand.",
+            "ChangeZone | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Instant.YouOwn,Sorcery.YouOwn"
+                    + " | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose an instant or sorcery card in your graveyard", Timing.ENTER),
     Retreat("{1}{U}: Return this creature to its owner's hand.",
             "A:AB$ ChangeZone | Cost$ 1 U | Defined$ Self | Origin$ Battlefield | Destination$ Hand"
                     + " | SpellDescription$ Return CARDNAME to its owner's hand."),
@@ -124,6 +127,10 @@ enum ChampionPower {
     Sparks("create a 1/1 red Elemental creature token.", "Token | TokenScript$ r_1_1_elemental | TokenOwner$ You", Timing.SPELL),
     Shock("it deals 2 damage to each opponent.", "DealDamage | Defined$ Player.Opponent | NumDmg$ 2", Timing.ENTER),
     Spark("it deals 2 damage to up to one target creature an opponent controls.", scorch(2), Timing.ENTER, "SVar:PlayMain1:TRUE"),
+    Breath("it deals 1 damage to up to one target creature or planeswalker an opponent controls.",
+            breath(1), Timing.ENTER, "SVar:PlayMain1:TRUE"),
+    HotBreath("it deals 2 damage to up to one target creature or planeswalker an opponent controls.",
+            breath(2), Timing.ENTER, "SVar:PlayMain1:TRUE"),
     Scorch("it deals 3 damage to up to one target creature an opponent controls.", scorch(3), Timing.ENTER, "SVar:PlayMain1:TRUE"),
     Treasure("create a Treasure token.", "Token | TokenScript$ c_a_treasure_sac | TokenOwner$ You", Timing.CONNECT),
     Expire("At the beginning of the end step, sacrifice this creature.",
@@ -187,6 +194,269 @@ enum ChampionPower {
             "S:Mode$ CombatDamageToughness | ValidCard$ Card.Self"),
     Tower("This creature can't be blocked by creatures with power 2 or less.",
             "S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.powerLE2"),
+
+    // Head: coordinating attackers, caring for a group, and inspiring followers.
+    Muster("create a 1/1 white Soldier creature token.",
+            "Token | TokenScript$ w_1_1_soldier | TokenOwner$ You", Timing.ENTER),
+    Reinforce("create a 1/1 white Soldier creature token that's tapped and attacking.",
+            "Token | TokenScript$ w_1_1_soldier | TokenOwner$ You | TokenTapped$ True | TokenAttacking$ True",
+            Timing.ATTACK, "SVar:HasAttackEffect:TRUE"),
+    Battalion("creatures you control gain indestructible until end of turn.",
+            "PumpAll | ValidCards$ Creature.YouCtrl | KW$ Indestructible", Timing.BATTALION),
+    Anthem("Other creatures you control get +1/+1.",
+            "S:Mode$ Continuous | Affected$ Creature.Other+YouCtrl | AddPower$ 1 | AddToughness$ 1"),
+    Choir("At the beginning of each end step, if you gained 5 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance.",
+            "T:Mode$ Phase | Phase$ End of Turn | TriggerZones$ Battlefield | CheckSVar$ SoulHealed | SVarCompare$ GE5 | Execute$ SoulChorus",
+            "SVar:SoulHealed:Count$LifeYouGainedThisTurn",
+            "SVar:SoulChorus:DB$ Token | TokenScript$ w_4_4_angel_flying_vigilance | TokenOwner$ You"),
+    Court("Other legendary creatures you control get +2/+1 and have vigilance.",
+            "S:Mode$ Continuous | Affected$ Creature.Legendary+Other+YouCtrl | AddPower$ 2 | AddToughness$ 1 | AddKeyword$ Vigilance"),
+    Chronicler("Historic spells you cast cost {1} less to cast.",
+            "S:Mode$ ReduceCost | ValidCard$ Card.Historic | Type$ Spell | Activator$ You | Amount$ 1"),
+    History("Whenever you cast a historic spell, draw a card.",
+            "T:Mode$ SpellCast | ValidCard$ Card.Historic | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulHistory",
+            "SVar:SoulHistory:DB$ Draw | Defined$ You | NumCards$ 1"),
+
+    // Planning, countermagic and memory
+    Ponder("scry 2, then draw a card.",
+            "Scry | ScryNum$ 2 | SubAbility$ SoulPonderDraw", Timing.ENTER,
+            "SVar:SoulPonderDraw:DB$ Draw | Defined$ You | NumCards$ 1"),
+    Watch("surveil 2.", "Surveil | Amount$ 2", Timing.ENTER),
+    Erode("target player mills four cards.", "Mill | ValidTgts$ Player | NumCards$ 4", Timing.ENTER),
+    CorruptThought("Whenever you draw a card, each opponent mills two cards.",
+            "T:Mode$ Drawn | ValidCard$ Card.YouCtrl | TriggerZones$ Battlefield | Execute$ SoulErosion",
+            "SVar:SoulErosion:DB$ Mill | Defined$ Opponent | NumCards$ 2"),
+    Dream("Whenever you draw your second card each turn, create a 1/1 blue Faerie creature token with flying.",
+            "T:Mode$ Drawn | ValidCard$ Card.YouCtrl | Number$ 2 | TriggerZones$ Battlefield | Execute$ SoulDream",
+            "SVar:SoulDream:DB$ Token | TokenScript$ u_1_1_faerie_flying | TokenOwner$ You"),
+    AirCommand("Other creatures you control with flying get +1/+1.",
+            "S:Mode$ Continuous | Affected$ Creature.withFlying+Other+YouCtrl | AddPower$ 1 | AddToughness$ 1"),
+    Rehearsal("Instant and sorcery spells you cast cost {1} less to cast.",
+            "S:Mode$ ReduceCost | ValidCard$ Instant,Sorcery | Type$ Spell | Activator$ You | Amount$ 1"),
+    Mastery("draw a card.", "Draw | Defined$ You | NumCards$ 1", Timing.SPELL),
+    Rebuttal("When this creature enters, you may counter target spell.",
+            "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self"
+                    + " | OptionalDecider$ You | Execute$ SoulRebuttal",
+            "SVar:SoulRebuttal:DB$ Counter | TargetType$ Spell | ValidTgts$ Card | TgtPrompt$ Choose a spell to counter"),
+    Vigil("Whenever you cast a spell during an opponent's turn, put a +1/+1 counter on this creature.",
+            "T:Mode$ SpellCast | ValidActivatingPlayer$ You | OpponentTurn$ True | TriggerZones$ Battlefield | Execute$ SoulVigil",
+            "SVar:SoulVigil:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1"),
+
+    // Fear, bargains and the dead
+    Whisper("each opponent discards a card.",
+            "Discard | Defined$ Opponent | NumCards$ 1 | Mode$ TgtChoose", Timing.ENTER),
+    MindLink("Whenever you draw your second card each turn, each opponent discards a card.",
+            "T:Mode$ Drawn | ValidCard$ Card.YouCtrl | Number$ 2 | TriggerZones$ Battlefield | Execute$ SoulMindLink",
+            "SVar:SoulMindLink:DB$ Discard | Defined$ Opponent | NumCards$ 1 | Mode$ TgtChoose"),
+    Interrogate("target opponent reveals their hand. You choose a noncreature, nonland card from it. That player discards that card.",
+            "Discard | ValidTgts$ Opponent | Mode$ RevealYouChoose | DiscardValid$ Card.nonCreature+nonLand | NumCards$ 1", Timing.ENTER),
+    Torment("Whenever an opponent discards a card, that player loses 2 life.",
+            "T:Mode$ Discarded | ValidCard$ Card.OppOwn | TriggerZones$ Battlefield | Execute$ SoulTorment",
+            "SVar:SoulTorment:DB$ LoseLife | Defined$ TriggeredCardController | LifeAmount$ 2"),
+    Bargain("you draw two cards and you lose 2 life.",
+            "Draw | Defined$ You | NumCards$ 2 | SubAbility$ SoulBargainCost", Timing.ENTER,
+            "SVar:SoulBargainCost:DB$ LoseLife | Defined$ You | LifeAmount$ 2"),
+    Midnight("At the beginning of your upkeep, you draw a card and you lose 1 life.",
+            "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulMidnight",
+            "SVar:SoulMidnight:DB$ Draw | Defined$ You | NumCards$ 1 | SubAbility$ SoulMidnightCost",
+            "SVar:SoulMidnightCost:DB$ LoseLife | Defined$ You | LifeAmount$ 1"),
+    Remember("return up to one target creature card from your graveyard to your hand.",
+            "ChangeZone | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Creature.YouCtrl | TargetMin$ 0 | TargetMax$ 1"
+                    + " | TgtPrompt$ Choose a creature card in your graveyard", Timing.ENTER),
+    DeathCurse("each opponent sacrifices a creature.",
+            "Sacrifice | Defined$ Player.Opponent | SacValid$ Creature", Timing.DIE),
+    Petrify("destroy up to one target tapped creature an opponent controls.",
+            "Destroy | ValidTgts$ Creature.tapped+OppCtrl | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose a tapped opposing creature",
+            Timing.ENTER),
+    PoisonChorus("Other creatures you control have toxic 1.",
+            "S:Mode$ Continuous | Affected$ Creature.Other+YouCtrl | AddKeyword$ Toxic:1"),
+
+    // War cries, impulsive decisions and spells in quick succession
+    WarDrums("Creatures you control have haste.",
+            "S:Mode$ Continuous | Affected$ Creature.YouCtrl | AddKeyword$ Haste"),
+    Howl("Other creatures you control have menace.",
+            "S:Mode$ Continuous | Affected$ Creature.Other+YouCtrl | AddKeyword$ Menace"),
+    Incite("At the beginning of combat on your turn, create a 1/1 red Goblin creature token with haste.",
+            "T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulIncite",
+            "SVar:SoulIncite:DB$ Token | TokenScript$ r_1_1_goblin_haste | TokenOwner$ You"),
+    BattleShout("this creature deals 3 damage to each opponent.",
+            "DealDamage | Defined$ Opponent | NumDmg$ 3", Timing.BATTALION),
+    EchoingRoar("this creature deals 1 damage to each opponent.",
+            "DealDamage | Defined$ Opponent | NumDmg$ 1", Timing.ALLY),
+    Kindle("Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent.",
+            "T:Mode$ SpellCast | ValidCard$ Card.nonCreature | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulKindle",
+            "SVar:SoulKindle:DB$ DealDamage | Defined$ Opponent | NumDmg$ 1"),
+    ChainReaction("Whenever you cast your second spell each turn, this creature deals 2 damage to each opponent.",
+            "T:Mode$ SpellCast | ValidActivatingPlayer$ You | ActivatorThisTurnCast$ EQ2 | TriggerZones$ Battlefield | Execute$ SoulChainReaction",
+            "SVar:SoulChainReaction:DB$ DealDamage | Defined$ Opponent | NumDmg$ 2"),
+    Rethink("discard two cards, then draw two cards.",
+            "Discard | Defined$ You | NumCards$ 2 | Mode$ TgtChoose | SubAbility$ SoulRethink", Timing.ENTER,
+            "SVar:SoulRethink:DB$ Draw | Defined$ You | NumCards$ 2"),
+    Impulse("exile the top card of your library. Until the end of your next turn, you may play that card.",
+            impulseAction(), Timing.ENTER, impulseEffects()),
+    Daring("exile the top card of your library. Until the end of your next turn, you may play that card.",
+            impulseAction(), Timing.ATTACK, impulseEffects()),
+    WildMagic("Whenever you cast a spell from exile, this creature deals 2 damage to each opponent.",
+            "T:Mode$ SpellCast | ValidCard$ Card.wasCastFromExile | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulWildMagic",
+            "SVar:SoulWildMagic:DB$ DealDamage | Defined$ Opponent | NumDmg$ 2"),
+
+    // Tracking, communion with nature and the size of the pack
+    Seek("look at the top five cards of your library. You may reveal a creature card from among them and put it into your hand."
+            + " Put the rest on the bottom of your library in any order.",
+            "Dig | Defined$ You | DigNum$ 5 | ChangeNum$ 1 | Optional$ True | ChangeValid$ Creature", Timing.ENTER),
+    NatureLore("You may play lands from your graveyard.",
+            "S:Mode$ Continuous | Affected$ Land.YouOwn | MayPlay$ True | AffectedZone$ Graveyard"),
+    Enchantress("Whenever you cast an enchantment spell, draw a card.",
+            "T:Mode$ SpellCast | ValidCard$ Enchantment | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulEnchantress",
+            "SVar:SoulEnchantress:DB$ Draw | Defined$ You | NumCards$ 1"),
+    GreatBeasts("Whenever another creature you control with power 3 or greater enters, draw a card.",
+            "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Creature.powerGE3+Other+YouCtrl"
+                    + " | TriggerZones$ Battlefield | Execute$ SoulBeasts",
+            "SVar:SoulBeasts:DB$ Draw | Defined$ You | NumCards$ 1"),
+    BeastWhisper("Whenever you cast a creature spell, draw a card.",
+            "T:Mode$ SpellCast | ValidCard$ Creature | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulWildDraw",
+            "SVar:SoulWildDraw:DB$ Draw | Defined$ You | NumCards$ 1"),
+    Unstoppable("Creature spells you control can't be countered.",
+            "R:Event$ Counter | ValidSA$ Spell.Creature+YouCtrl | Layer$ CantHappen | ActiveZones$ Battlefield"),
+    Rumble("Creatures you control have trample.",
+            "S:Mode$ Continuous | Affected$ Creature.YouCtrl | AddKeyword$ Trample"),
+    HerdStrength("This creature gets +1/+1 for each other creature you control.",
+            "S:Mode$ Continuous | Affected$ Card.Self | AddPower$ SoulHerd | AddToughness$ SoulHerd",
+            "SVar:SoulHerd:Count$Valid Creature.Other+YouCtrl"),
+    Nurturing("put a +1/+1 counter on this creature.",
+            "PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1", Timing.ALLY),
+    Calling("Creature spells you cast cost {1} less to cast.",
+            "S:Mode$ ReduceCost | ValidCard$ Creature | Type$ Spell | Activator$ You | Amount$ 1"),
+
+    // Arms. Auras and Equipment share the workshop, but check the actual attachment in combat.
+    ShieldCounter("This creature enters with a shield counter on it.", "K:etbCounter:SHIELD:1"),
+    Mend("{T}: Prevent the next 1 damage that would be dealt to any target this turn.",
+            "A:AB$ PreventDamage | Cost$ T | ValidTgts$ Any | Amount$ 1"
+                    + " | SpellDescription$ Prevent the next 1 damage that would be dealt to any target this turn."),
+    Shelter("{T}: Another target creature you control gains indestructible until end of turn.",
+            "A:AB$ Pump | Cost$ T | ValidTgts$ Creature.Other+YouCtrl | TgtPrompt$ Choose another creature you control"
+                    + " | KW$ Indestructible | SpellDescription$ Another target creature you control gains indestructible until end of turn."),
+    Heroic("Whenever you cast a spell that targets this creature, put a +1/+1 counter on it.",
+            "T:Mode$ SpellCast | ValidActivatingPlayer$ You | TargetsValid$ Card.Self | TriggerZones$ Battlefield | Execute$ SoulGrip",
+            "SVar:SoulGrip:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1"),
+    AuraStrike("As long as this creature is enchanted, it has double strike.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.enchanted | AddKeyword$ Double Strike",
+            "SVar:EnchantMe:Once"),
+    ArmedStrike("As long as this creature is equipped, it has double strike.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.equipped | AddKeyword$ Double Strike",
+            "SVar:EquipMe:Once"),
+    LightEquip("Equip abilities you activate cost {1} less to activate.",
+            "S:Mode$ ReduceCost | ValidCard$ Card | ValidSpell$ Activated.Equip | Activator$ You | Amount$ 1"),
+    Magnet("{1}{W}: Attach all Equipment you control to this creature.",
+            "A:AB$ RepeatEach | Cost$ 1 W | RepeatSubAbility$ SoulAttach | RepeatCards$ Equipment.YouCtrl | AILogic$ EquipAll"
+                    + " | SpellDescription$ Attach all Equipment you control to CARDNAME.",
+            "SVar:SoulAttach:DB$ Attach | Object$ Remembered | Defined$ Self"),
+    FindGear("search your library for an Equipment card, reveal it, put it into your hand, then shuffle.",
+            "ChangeZone | Origin$ Library | Destination$ Hand | ChangeType$ Card.Equipment | ChangeNum$ 1", Timing.ENTER),
+    ForgeDiscount("Aura and Equipment spells you cast cost {1} less to cast.",
+            "S:Mode$ ReduceCost | ValidCard$ Aura,Equipment | Type$ Spell | Activator$ You | Amount$ 1"),
+    ForgeDraw("Whenever you cast an Aura or Equipment spell, draw a card.",
+            "T:Mode$ SpellCast | ValidCard$ Aura,Equipment | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulBracers",
+            "SVar:SoulBracers:DB$ Draw | Defined$ You | NumCards$ 1"),
+    GearRead("draw a card for each Aura and Equipment attached to it.",
+            "Draw | Defined$ You | NumCards$ SoulAttached", Timing.ATTACK,
+            "SVar:SoulAttached:Count$Valid Equipment.Attached,Aura.Attached", "SVar:EnchantMe:Multiple", "SVar:EquipMe:Multiple"),
+
+    // Flight, tap effects and artifacts
+    Glide("As long as this creature is attacking, it has flying.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.attacking | AddKeyword$ Flying"),
+    Freeze("tap up to one target creature an opponent controls and put a stun counter on it.",
+            freezeTarget("SoulFreeze"), Timing.ENTER, "SVar:SoulFreeze:DB$ PutCounter | Defined$ Targeted | CounterType$ STUN | CounterNum$ 1"),
+    Bind("{U}, {T}: Tap target creature.",
+            "A:AB$ Tap | Cost$ U T | ValidTgts$ Creature | SpellDescription$ Tap target creature."),
+    Clutch("tap up to one target creature an opponent controls and put a stun counter on it.",
+            freezeTarget("SoulClutch"), Timing.ATTACK, "SVar:SoulClutch:DB$ PutCounter | Defined$ Targeted | CounterType$ STUN | CounterNum$ 1"),
+    SpellBind("tap up to one target creature an opponent controls.",
+            "Tap | ValidTgts$ Creature.OppCtrl | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose a creature to tap", Timing.SPELL),
+    Filter("{T}: Draw a card, then discard a card.",
+            "A:AB$ Draw | Cost$ T | Defined$ You | NumCards$ 1 | SubAbility$ SoulFilter | SpellDescription$ Draw a card, then discard a card.",
+            "SVar:SoulFilter:DB$ Discard | Defined$ You | Mode$ TgtChoose | NumCards$ 1"),
+    ShapeMetal("Artifact spells you cast cost {1} less to cast.",
+            "S:Mode$ ReduceCost | ValidCard$ Artifact | Type$ Spell | Activator$ You | Amount$ 1"),
+    Thopters("create a 1/1 colorless Thopter artifact creature token with flying.",
+            "Token | TokenOwner$ You | TokenScript$ c_1_1_a_thopter_flying", Timing.ARTIFACT),
+    MetalLift("As long as you control three or more artifacts, this creature gets +2/+2.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | AddPower$ 2 | AddToughness$ 2 | Condition$ Metalcraft"),
+    Fabricator("put a +1/+1 counter on this creature.",
+            "PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1", Timing.ARTIFACT),
+    Rivets("{T}: Put a +1/+1 counter on each artifact creature you control.",
+            "A:AB$ PutCounterAll | Cost$ T | ValidCards$ Artifact.Creature+YouCtrl | CounterType$ P1P1 | CounterNum$ 1"
+                    + " | AILogic$ AtEOTOrBlock | SpellDescription$ Put a +1/+1 counter on each artifact creature you control."),
+
+    // Blades and sacrifice outlets. Each outlet that benefits its wielder spends another creature.
+    Leech("each opponent loses 2 life and you gain 2 life.",
+            "LoseLife | Defined$ Player.Opponent | LifeAmount$ 2 | SubAbility$ SoulLeech", Timing.ENTER,
+            "SVar:SoulLeech:DB$ GainLife | Defined$ You | LifeAmount$ 2"),
+    Needle("Sacrifice this creature: Put a -1/-1 counter on target creature.",
+            "A:AB$ PutCounter | Cost$ Sac<1/CARDNAME> | ValidTgts$ Creature | IsCurse$ True | CounterType$ M1M1 | CounterNum$ 1"
+                    + " | SpellDescription$ Put a -1/-1 counter on target creature."),
+    Corrosion("put three -1/-1 counters on up to one target creature an opponent controls.",
+            "PutCounter | ValidTgts$ Creature.OppCtrl | TargetMin$ 0 | TargetMax$ 1 | CounterType$ M1M1 | CounterNum$ 3 | IsCurse$ True"
+                    + " | TgtPrompt$ Choose an opposing creature", Timing.ENTER),
+    Offer("Sacrifice another creature: Scry 1.",
+            "A:AB$ Scry | Cost$ Sac<1/Creature.Other> | ScryNum$ 1 | SpellDescription$ Scry 1."),
+    Graft("Sacrifice another creature: Put a +1/+1 counter on this creature.",
+            "A:AB$ PutCounter | Cost$ Sac<1/Creature.Other> | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1"
+                    + " | AILogic$ AristocratCounters | SpellDescription$ Put a +1/+1 counter on CARDNAME."),
+    Butcher("Sacrifice another creature: This creature gets +2/+2 until end of turn.",
+            "A:AB$ Pump | Cost$ Sac<1/Creature.Other> | Defined$ Self | NumAtt$ +2 | NumDef$ +2 | AILogic$ Aristocrat"
+                    + " | SpellDescription$ CARDNAME gets +2/+2 until end of turn."),
+    Reap("destroy up to one target creature an opponent controls.",
+            "Destroy | ValidTgts$ Creature.OppCtrl | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose an opposing creature",
+            Timing.ENTER, "SVar:PlayMain1:TRUE"),
+    Cull("{B}, Sacrifice another creature: Destroy target nonblack creature.",
+            "A:AB$ Destroy | Cost$ B Sac<1/Creature.Other> | ValidTgts$ Creature.nonBlack | TgtPrompt$ Choose a nonblack creature"
+                    + " | SpellDescription$ Destroy target nonblack creature."),
+    Stitch("{1}{B}, {T}: Return target creature card from your graveyard to your hand.",
+            "A:AB$ ChangeZone | Cost$ 1 B T | ValidTgts$ Creature.YouCtrl | Origin$ Graveyard | Destination$ Hand"
+                    + " | TgtPrompt$ Choose a creature card in your graveyard | SpellDescription$ Return target creature card from your graveyard to your hand."),
+
+    // Projectiles and tools
+    MakeGold("create a Treasure token.", "Token | TokenScript$ c_a_treasure_sac | TokenOwner$ You", Timing.ENTER),
+    Shrapnel("{1}, Sacrifice an artifact: This creature deals 2 damage to any target.",
+            "A:AB$ DealDamage | Cost$ 1 Sac<1/Artifact> | ValidTgts$ Any | NumDmg$ 2"
+                    + " | SpellDescription$ CARDNAME deals 2 damage to any target."),
+    Hurl("{1}, Sacrifice this creature: It deals 2 damage to any target.",
+            "A:AB$ DealDamage | Cost$ 1 Sac<1/CARDNAME> | ValidTgts$ Any | NumDmg$ 2"
+                    + " | SpellDescription$ CARDNAME deals 2 damage to any target."),
+    Ballista("{R}, {T}: This creature deals 2 damage to target creature.",
+            "A:AB$ DealDamage | Cost$ R T | ValidTgts$ Creature | NumDmg$ 2 | SpellDescription$ CARDNAME deals 2 damage to target creature."),
+    Spikeshot("{R}, {T}: This creature deals damage equal to its power to any target.",
+            "A:AB$ DealDamage | Cost$ R T | ValidTgts$ Any | NumDmg$ SoulBow"
+                    + " | SpellDescription$ CARDNAME deals damage equal to its power to any target.", "SVar:SoulBow:Count$CardPower"),
+    FinalShot("it deals damage equal to its power to any target.",
+            "DealDamage | ValidTgts$ Any | NumDmg$ SoulAxe", Timing.DIE, "SVar:SoulAxe:TriggeredCard$CardPower"),
+    Plummet("destroy up to one target creature with flying.",
+            "Destroy | ValidTgts$ Creature.withFlying | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose a creature with flying", Timing.ENTER),
+    Scatter("{T}: This creature deals 1 damage to each creature with flying.",
+            "A:AB$ DamageAll | Cost$ T | ValidCards$ Creature.withFlying | NumDmg$ 1 | ValidDescription$ each creature with flying."
+                    + " | SpellDescription$ CARDNAME deals 1 damage to each creature with flying."),
+
+    // Grappling and growth
+    GripBlock("As long as this creature is blocking, it gets +2/+2.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.blocking | AddPower$ 2 | AddToughness$ 2"),
+    Wrestle("{G}, {T}: This creature fights target creature you don't control.",
+            "A:AB$ Fight | Cost$ G T | Defined$ Self | ValidTgts$ Creature.YouDontCtrl | TgtPrompt$ Choose a creature to fight"
+                    + " | SpellDescription$ CARDNAME fights target creature you don't control."),
+    Bite("it deals damage equal to its power to up to one target creature you don't control.",
+            "DealDamage | ValidTgts$ Creature.YouDontCtrl | TargetMin$ 0 | TargetMax$ 1 | NumDmg$ SoulCrush | TgtPrompt$ Choose a creature",
+            Timing.ENTER, "SVar:SoulCrush:TriggeredCard$CardPower"),
+    Train("{1}, {T}: Put a +1/+1 counter on this creature.",
+            "A:AB$ PutCounter | Cost$ 1 T | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1"
+                    + " | SpellDescription$ Put a +1/+1 counter on CARDNAME."),
+    Nurture("{T}: Put a +1/+1 counter on target creature you control.",
+            "A:AB$ PutCounter | Cost$ T | ValidTgts$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ 1 | TgtPrompt$ Choose a creature you control"
+                    + " | SpellDescription$ Put a +1/+1 counter on target creature you control."),
+    WildStrike("put a +1/+1 counter on it.", "PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1", Timing.ATTACK),
+    TwinMana("{T}: Add {G}{G}.", "A:AB$ Mana | Cost$ T | Produced$ G | Amount$ 2 | SpellDescription$ Add {G}{G}."),
+    PowerMana("{T}: Add an amount of {G} equal to this creature's power.",
+            "A:AB$ Mana | Cost$ T | Produced$ G | Amount$ SoulRoots | SpellDescription$ Add an amount of {G} equal to CARDNAME's power.",
+            "SVar:SoulRoots:Count$CardPower"),
 
     // Footwork and defense. Permission to attack and assigning toughness are separate effects.
     March("This creature can attack as though it didn't have defender.",
@@ -287,6 +557,12 @@ enum ChampionPower {
             "S:Mode$ Continuous | AffectedDefined$ Self | AddPower$ 2 | AddToughness$ 2"
                     + " | IsPresent$ Land.YouOwn | PresentZone$ Graveyard | PresentCompare$ GE3"),
 
+    // Alternate uses of the card from hand and graveyard. The keyword cost is separate from its casting cost.
+    FindTrail("Basic landcycling {2}", "K:TypeCycling:Basic:2"),
+    ShortTrail("Basic landcycling {1}", "K:TypeCycling:Basic:1"),
+    GraveRush("Unearth {3}{B}", "K:Unearth:3 B"),
+    SwiftRush("Unearth {2}{B}", "K:Unearth:2 B"),
+
     // Colorless and shared creature types
     Lodestone("Nonartifact spells cost {1} more to cast.",
             "S:Mode$ RaiseCost | ValidCard$ Card.nonArtifact | Type$ Spell | Amount$ 1"),
@@ -351,6 +627,91 @@ enum ChampionPower {
             "S:Mode$ Continuous | Affected$ Card.Self | AffectedZone$ Graveyard | EffectZone$ Graveyard | MayPlay$ True"),
     Ethereal("You may cast this card from your graveyard if you pay {2} more to cast it.",
             "S:Mode$ Continuous | Affected$ Card.Self | AffectedZone$ Graveyard | EffectZone$ Graveyard | MayPlay$ True | RaiseCost$ 2"),
+    // Essence changes what the creature is, what sustains it, or what survives its death.
+    Procession("create two 1/1 white and black Spirit creature tokens with flying.",
+            "Token | TokenScript$ wb_1_1_spirit_flying | TokenAmount$ 2 | TokenOwner$ TriggeredCardController", Timing.DIE),
+    Blessing("If you would gain life, you gain twice that much life instead.",
+            "R:Event$ GainLife | ActiveZones$ Battlefield | ValidPlayer$ You | ReplaceWith$ SoulBlessing | AILogic$ DoubleLife",
+            "SVar:SoulBlessing:DB$ ReplaceEffect | VarName$ LifeGained | VarValue$ SoulBlessed",
+            "SVar:SoulBlessed:ReplaceCount$LifeGained/Twice"),
+    Ascend("As long as you have at least 10 life more than your starting life total, this creature gets +5/+5 and has flying.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | AddPower$ 5 | AddToughness$ 5 | AddKeyword$ Flying"
+                    + " | CheckSVar$ SoulLife | SVarCompare$ GESoulAscension",
+            "SVar:SoulLife:Count$YourLifeTotal", "SVar:SoulAscension:Count$YourStartingLife/Plus.10"),
+    Consecrate("you gain 2 life.", "GainLife | Defined$ You | LifeAmount$ 2", Timing.ENCHANTMENT),
+    Starlight("creatures you control get +1/+1 until end of turn.",
+            "PumpAll | ValidCards$ Creature.YouCtrl | NumAtt$ +1 | NumDef$ +1", Timing.ENCHANTMENT),
+    Divine("As long as your devotion to white is less than five, this permanent isn't a creature.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | RemoveType$ Creature | CheckSVar$ SoulFaith | SVarCompare$ LT5",
+            "SVar:SoulFaith:Count$Devotion.White"),
+
+    Insight("Whenever you scry, put a +1/+1 counter on this creature.",
+            "T:Mode$ Scry | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulInsight",
+            "SVar:SoulInsight:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1"),
+    Mindform("As long as you have five or more cards in hand, this creature gets +2/+2 and has flying.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Flying"
+                    + " | CheckSVar$ SoulHand | SVarCompare$ GE5", "SVar:SoulHand:Count$ValidHand Card.YouOwn"),
+    Wellspring("At the beginning of your upkeep, draw a card.",
+            "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulSpring",
+            "SVar:SoulSpring:DB$ Draw | Defined$ You | NumCards$ 1"),
+    Affinity("Affinity for artifacts", "K:Affinity:Artifact"),
+    Spellflux("Whenever you cast a noncreature spell, put a +1/+1 counter on this creature.",
+            "T:Mode$ SpellCast | ValidCard$ Card.nonCreature | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulFlux",
+            "SVar:SoulFlux:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1"),
+    Resonance("draw a card.", "Draw | Defined$ You | NumCards$ 1", Timing.ENCHANTMENT),
+
+    Toll("each opponent loses 1 life and you gain 1 life.",
+            "LoseLife | Defined$ Player.Opponent | LifeAmount$ 1 | SubAbility$ SoulToll", Timing.ENTER,
+            "SVar:SoulToll:DB$ GainLife | Defined$ You | LifeAmount$ 1"),
+    Tribute("At the beginning of your upkeep, you lose 2 life.",
+            "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulTribute",
+            "SVar:SoulTribute:DB$ LoseLife | Defined$ You | LifeAmount$ 2"),
+    Hunger("Whenever you gain life, each opponent loses 1 life.",
+            "T:Mode$ LifeGained | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulHunger",
+            "SVar:SoulHunger:DB$ LoseLife | Defined$ Player.Opponent | LifeAmount$ 1"),
+    Threshold("As long as there are seven or more cards in your graveyard, this creature gets +3/+3 and has flying.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | Condition$ Threshold | AddPower$ 3 | AddToughness$ 3 | AddKeyword$ Flying"),
+    Burial("When this creature enters or dies, mill three cards.",
+            "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ SoulBury",
+            "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ SoulBury | Secondary$ True",
+            "SVar:SoulBury:DB$ Mill | Defined$ You | NumCards$ 3"),
+    Blight("each opponent loses 1 life.", "LoseLife | Defined$ Player.Opponent | LifeAmount$ 1", Timing.ENCHANTMENT),
+
+    Hellbent("As long as you have no cards in hand, this creature gets +2/+0 and has double strike.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | Condition$ Hellbent | AddPower$ 2 | AddKeyword$ Double Strike"),
+    Inferno("If this creature would deal damage, it deals double that damage instead.",
+            "R:Event$ DamageDone | ActiveZones$ Battlefield | ValidSource$ Card.Self | ValidTarget$ Permanent,Player | ReplaceWith$ SoulInferno",
+            "SVar:SoulInferno:DB$ ReplaceEffect | VarName$ DamageAmount | VarValue$ SoulDoubleDamage",
+            "SVar:SoulDoubleDamage:ReplaceCount$DamageAmount/Twice"),
+    Tremors("this creature deals 1 damage to each opponent.",
+            "DealDamage | Defined$ Player.Opponent | NumDmg$ 1", Timing.ALLY),
+    Combust("Whenever you discard a card, this creature deals 1 damage to each opponent.",
+            "T:Mode$ Discarded | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulCombust",
+            "SVar:SoulCombust:DB$ DealDamage | Defined$ Player.Opponent | NumDmg$ 1"),
+    Spite("Whenever this creature is dealt damage, put that many +1/+1 counters on it.",
+            "T:Mode$ DamageDone | ValidTarget$ Card.Self | TriggerZones$ Battlefield | Execute$ SoulSpite",
+            "SVar:SoulSpite:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ SoulSpiteSize",
+            "SVar:SoulSpiteSize:TriggerCount$DamageAmount"),
+    Breakthrough("Whenever you cast a spell from exile, put a +1/+1 counter on this creature.",
+            "T:Mode$ SpellCast | ValidCard$ Card.wasCastFromExile | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ SoulBreak",
+            "SVar:SoulBreak:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1"),
+
+    Seed("This creature enters with a +1/+1 counter on it.", "K:etbCounter:P1P1:1"),
+    Abundance("draw a card.", "Draw | Defined$ You | NumCards$ 1", Timing.LAND),
+    Bloom("add one mana of any color.", "Mana | Produced$ Any", Timing.LAND),
+    ForestBound("As long as you control six or more lands, this creature gets +3/+3 and has trample.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | IsPresent$ Land.YouCtrl | PresentCompare$ GE6"
+                    + " | AddPower$ 3 | AddToughness$ 3 | AddKeyword$ Trample"),
+    Multiply("double the number of +1/+1 counters on this creature.",
+            "MultiplyCounter | Defined$ Self | CounterType$ P1P1", Timing.ATTACK),
+    Symbiosis("put a +1/+1 counter on this creature.",
+            "PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1", Timing.ENCHANTMENT),
+    GrowthRings("Whenever one or more +1/+1 counters are put on this creature, draw a card. This ability triggers only once each turn.",
+            "T:Mode$ CounterAddedOnce | ValidCard$ Card.Self | CounterType$ P1P1 | TriggerZones$ Battlefield"
+                    + " | ActivationLimit$ 1 | Execute$ SoulGrowthRings",
+            "SVar:SoulGrowthRings:DB$ Draw | Defined$ You | NumCards$ 1"),
+    Metalcraft("As long as you control three or more artifacts, this creature gets +2/+2 and has indestructible.",
+            "S:Mode$ Continuous | AffectedDefined$ Self | Condition$ Metalcraft | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Indestructible"),
     Ancient("This spell costs {1} less to cast for each creature card in your graveyard.",
             "S:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ SoulDead | EffectZone$ All",
             "SVar:SoulDead:Count$ValidGraveyard Creature.YouOwn");
@@ -372,10 +733,17 @@ enum ChampionPower {
                 "DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | TriggerZones$ Battlefield"),
         ATTACK("Whenever this creature attacks, ",
                 "Attacks | ValidCard$ Creature.Self | TriggerZones$ Battlefield"),
+        BATTALION("Whenever this creature and at least two other creatures attack, ",
+                "Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | IsPresent$ Creature.attacking+Other"
+                        + " | NoResolvingCheck$ True | PresentCompare$ GE2"),
         ALONE("Whenever this creature attacks alone, ",
                 "Attacks | ValidCard$ Creature.Self | Alone$ True | TriggerZones$ Battlefield"),
         SPELL("Whenever you cast an instant or sorcery spell, ",
                 "SpellCast | ValidCard$ Instant,Sorcery | ValidActivatingPlayer$ You | TriggerZones$ Battlefield"),
+        ARTIFACT("Whenever you cast an artifact spell, ",
+                "SpellCast | ValidCard$ Artifact | ValidActivatingPlayer$ You | TriggerZones$ Battlefield"),
+        ENCHANTMENT("Whenever an enchantment you control enters, ",
+                "ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Enchantment.YouCtrl | TriggerZones$ Battlefield"),
         LAND("Whenever a land you control enters, ",
                 "ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Land.YouCtrl | TriggerZones$ Battlefield");
 
@@ -388,9 +756,34 @@ enum ChampionPower {
         }
     }
 
+    private static String impulseAction() {
+        return "Dig | Defined$ You | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ SoulImpulse";
+    }
+
+    // Each resolution creates a separate permission that outlives its source and follows only the exiled card.
+    private static String[] impulseEffects() {
+        return new String[] {
+                "SVar:SoulImpulse:DB$ Effect | RememberObjects$ RememberedCard | StaticAbilities$ SoulImpulsePlay"
+                        + " | SubAbility$ SoulImpulseClear | ExileOnMoved$ Exile | Duration$ UntilTheEndOfYourNextTurn",
+                "SVar:SoulImpulsePlay:Mode$ Continuous | MayPlay$ True | Affected$ Card.IsRemembered | AffectedZone$ Exile"
+                        + " | Description$ Until the end of your next turn, you may play the exiled card.",
+                "SVar:SoulImpulseClear:DB$ Cleanup | ClearRemembered$ True"
+        };
+    }
+
+    private static String freezeTarget(String action) {
+        return "Tap | ValidTgts$ Creature.OppCtrl | TargetMin$ 0 | TargetMax$ 1 | TgtPrompt$ Choose a creature to tap"
+                + " | SubAbility$ " + action;
+    }
+
     private static String scorch(int damage) {
         return "DealDamage | ValidTgts$ Creature.OppCtrl | TargetMin$ 0 | TargetMax$ 1 | NumDmg$ " + damage
                 + " | TgtPrompt$ Choose an opposing creature";
+    }
+
+    private static String breath(int damage) {
+        return "DealDamage | ValidTgts$ Creature.OppCtrl,Planeswalker.OppCtrl | TargetMin$ 0 | TargetMax$ 1 | NumDmg$ " + damage
+                + " | TgtPrompt$ Choose an opposing creature or planeswalker";
     }
 
     private static String otherKin(int bonus, String keywords) {
@@ -428,7 +821,7 @@ enum ChampionPower {
     }
 
     boolean stacks() {
-        return script.startsWith("T:") || this == Ancient;
+        return script.startsWith("T:") || this == Ancient || this == Affinity;
     }
 
     void writeTo(List<String> lines) {
