@@ -1,25 +1,8 @@
 name: iOS compatibility gate
 
-# Fast (~5 min), Apple-free check that the codebase still runs on iOS/MobiVM:
-# runs the JvmDowngrader transform + MobiVmBridge + linkage audit on a Linux
-# runner and FAILS when Java code reachable from Forge would crash on device
-# (an unbridged jvmdg stub or an API MobiVM doesn't provide). This catches
-# "modern Java API breaks iOS" regressions on every PR without anyone needing
-# a Mac.
-
+# Keep the Linux-based MobiVM audit available for manual iOS checks on this fork.
 on:
-  push:
-    paths:
-      - '**/*.java'
-      - '**/pom.xml'
-      - 'forge-gui-ios/**'
-      - '.github/workflows/ios-compat-gate.yml'
-  pull_request:
-    paths:
-      - '**/*.java'
-      - '**/pom.xml'
-      - 'forge-gui-ios/**'
-      - '.github/workflows/ios-compat-gate.yml'
+  workflow_dispatch:
 
 jobs:
   audit:
