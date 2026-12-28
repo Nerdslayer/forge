@@ -101,6 +101,14 @@ public final class ChampionCard extends PaperCard {
                 }
             }
         }
+        // A symbol supplied by any slot can pay for a colored discount. Do this after assembly
+        // so that slot order cannot matter. A missing color never consumes X or generic mana.
+        for (ChampionBuild.Pick pick : build.picks().values()) {
+            String discount = pick.form().discount();
+            if (discount.isEmpty()) continue;
+            int index = mana.indexOf(discount);
+            if (index >= 0) mana.deleteCharAt(index);
+        }
         List<String> lines = new ArrayList<>();
         lines.add("Name:" + build.name());
         List<String> cost = new ArrayList<>();

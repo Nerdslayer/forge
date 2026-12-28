@@ -558,7 +558,7 @@ public final class SoulforgeScene extends UIScene {
             g.text(map.zoomPercent() + "%", width - 156, top, 55, TOOLS, 13, CREAM, Align.center);
             legend(g);
         } else {
-            SoulforgePreview.detail(g, selected, progress, mastery, requirements, left, height - detail, width - left, detail);
+            SoulforgePreview.detail(g, selected, progress, mastery, equipped, requirements, left, height - detail, width - left, detail);
         }
         if (debug) {
             g.fill(left + 8, map.y + 8, 156, 25, INK, .92f);

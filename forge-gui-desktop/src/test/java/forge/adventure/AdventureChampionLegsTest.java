@@ -11,7 +11,6 @@ import forge.game.GameEntityCounterTable;
 import forge.game.ability.AbilityKey;
 import forge.game.card.Card;
 import forge.game.card.CardDamageTable;
-import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.event.GameEventAttackersDeclared;
 import forge.game.event.GameEventBlockersDeclared;
@@ -108,18 +107,6 @@ public class AdventureChampionLegsTest extends ChampionGameTestBase {
         play(p, baseBuild("Trail Reader", "Two Heads"));
         assertEquals(p.getCardsIn(ZoneType.Hand).size(), 5);
         assertTrue(p.getLandsInPlay().isEmpty());
-    }
-
-    private static void attack(Card c, Card... others) {
-        var owner = c.getController();
-        var combat = new Combat(owner);
-        combat.addAttacker(c, owner.getSingleOpponent());
-        for (Card other : others) combat.addAttacker(other, owner.getSingleOpponent());
-        Game game = owner.getGame();
-        game.getStack().freezeStack(null);
-        CombatUtil.checkDeclaredAttacker(game, c, combat, true);
-        game.getStack().unfreezeStack();
-        resolveTriggers(game);
     }
 
     @Test
