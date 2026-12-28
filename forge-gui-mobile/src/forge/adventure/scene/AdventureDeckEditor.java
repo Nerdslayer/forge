@@ -6,6 +6,8 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Align;
 import forge.Forge;
 import forge.Graphics;
+import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.Soulforge;
 import forge.adventure.data.AdventureEventData;
 import forge.adventure.data.ItemData;
 import forge.adventure.player.AdventurePlayer;
@@ -103,6 +105,10 @@ public class AdventureDeckEditor extends FDeckEditor {
         public ItemPool<PaperCard> getCardPool() {
             ItemPool<PaperCard> pool = new ItemPool<>(PaperCard.class);
             pool.addAll(Current.player().getCards());
+            // CatalogPage subtracts both main deck and sideboard from this one-copy pool.
+            Deck deck = getController().getDeck();
+            if (deck != null && !(this instanceof ShopConfig))
+                pool.add(Current.player().getSoulforge().build(deck).card());
             return pool;
         }
 
@@ -452,6 +458,11 @@ public class AdventureDeckEditor extends FDeckEditor {
         protected void buildMenu(final FDropDownMenu menu, final PaperCard card) {
             super.buildMenu(menu, card);
 
+            if (card instanceof ChampionCard) {
+                if (parentScreen instanceof AdventureDeckEditor editor)
+                    editor.addSoulforgeMenuItem(menu);
+                return;
+            }
             if (parentScreen instanceof AdventureDeckEditor adventureEditor) {
                 adventureEditor.addChangeArtMenuItem(menu, card);
             }
@@ -546,7 +557,7 @@ public class AdventureDeckEditor extends FDeckEditor {
             CardPool toMove = new CardPool();
 
             for (Map.Entry<PaperCard, Integer> entry : cardManager.getFilteredItems()) {
-                if (cardIsFavorite(entry.getKey()))
+                if (entry.getKey() instanceof ChampionCard || cardIsFavorite(entry.getKey()))
                     continue;
                 toMove.add(entry.getKey(), entry.getValue());
             }
@@ -943,6 +954,38 @@ public class AdventureDeckEditor extends FDeckEditor {
         });
     }
 
+    private boolean openSoulforgeOnClose;
+
+    /** Follow the one copy to its page after the editor has rebuilt its pools. */
+    void selectChampion() {
+        FThreads.invokeInEdtLater(() -> {
+            if (Forge.getCurrentScreen() != this || !editsRunDeck()) return;
+            DeckSection section = Soulforge.placement(getDeck());
+            CardManagerPage page = section == null ? getCatalogPage()
+                    : section == DeckSection.Main ? getMainDeckPage() : getSideboardPage();
+            setSelectedPage(page);
+            CardManager manager = page.getCardManager();
+            // ImageView selects by identity, so use the printing held by the manager.
+            for (Map.Entry<PaperCard, Integer> entry : manager.getPool()) {
+                if (entry.getKey() instanceof ChampionCard) {
+                    manager.setSelectedItem(entry.getKey());
+                    break;
+                }
+            }
+        });
+    }
+
+    private void addSoulforgeMenuItem(FDropDownMenu menu) {
+        if (editsRunDeck()) {
+            menu.addItem(new FMenuItem("Customize in Soulforge", Forge.hdbuttons ? FSkinImage.HDCHOICE : FSkinImage.DECKLIST,
+                    event -> {
+                        // Leave through the normal validation prompt and unwind the Forge screen first.
+                        openSoulforgeOnClose = true;
+                        Forge.back();
+                    }));
+        }
+    }
+
     private void addFavoriteMenuItem(FDropDownMenu menu, PaperCard card, CardManager manager) {
         boolean favorite = Current.player().isCardFavorite(card);
         boolean hd = Forge.hdbuttons;
@@ -1179,7 +1222,8 @@ public class AdventureDeckEditor extends FDeckEditor {
         String deckError;
         if (!(getEditorConfig() instanceof ShopConfig))
         {
-            deckError = getEditorConfig().getDeckFormat().getDeckConformanceProblem(getDeck());
+            deckError = getEditorConfig().getDeckFormat().getDeckConformanceProblem(getDeck(),
+                    Current.player().getSoulforge().localCards(getDeck()));
             if (isOverAllowedMaxSize())
                 deckError = null;
 
@@ -1200,8 +1244,15 @@ public class AdventureDeckEditor extends FDeckEditor {
             if (isDrafting())
                 getCurrentEvent().eventStatus = AdventureEventController.EventStatus.Abandoned;
         }
+        boolean customize = openSoulforgeOnClose && result;
+        openSoulforgeOnClose = false;
         if (canCloseCallback != null)
             canCloseCallback.accept(result);
+        if (customize) {
+            // The editor may already have been opened from Soulforge. Never stack it twice.
+            if (Forge.getCurrentScene() instanceof DeckSelectScene gallery) gallery.openSoulforge();
+            if (Forge.getCurrentScene() instanceof SoulforgeScene workshop) workshop.showEquippedBody();
+        }
     }
 
     @Override
@@ -1283,6 +1334,8 @@ public class AdventureDeckEditor extends FDeckEditor {
         protected String getItemSuffix(Map.Entry<PaperCard, Integer> item) {
             PaperCard card = item.getKey();
             String parentSuffix = super.getItemSuffix(item);
+            if (card instanceof ChampionCard)
+                return parentSuffix == null ? " [Champion]" : parentSuffix + " [Champion]";
             if (card.hasNoSellValue()) {
                 String valueText = " [NO VALUE]";
                 if (parentSuffix == null)
@@ -1396,7 +1449,10 @@ public class AdventureDeckEditor extends FDeckEditor {
         protected void addPerCardItems(FDropDownMenu menu, PaperCard card) {
             super.addPerCardItems(menu, card);
             if (parentScreen instanceof AdventureDeckEditor adventureEditor) {
-                adventureEditor.addChangeArtMenuItem(menu, card);
+                if (card instanceof ChampionCard)
+                    adventureEditor.addSoulforgeMenuItem(menu);
+                else
+                    adventureEditor.addChangeArtMenuItem(menu, card);
                 if (adventureEditor.editsRunDeck()) {
                     adventureEditor.addFavoriteMenuItem(menu, card, cardManager);
                 }

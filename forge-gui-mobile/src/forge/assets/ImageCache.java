@@ -47,6 +47,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 import forge.Forge;
+import forge.adventure.champion.ChampionCard;
 import forge.adventure.scene.HudScene;
 import forge.adventure.scene.Scene;
 import forge.adventure.scene.UIScene;
@@ -413,6 +414,8 @@ public class ImageCache {
     }
 
     public Texture getImage(String imageKey, boolean useDefaultIfNotFound, boolean others) {
+        if (ChampionCard.isPortrait(imageKey))
+            return useDefaultIfNotFound ? getDefaultImage() : null;
         if (FModel.getPreferences().getPrefBoolean(ForgePreferences.FPref.UI_DISABLE_CARD_IMAGES))
             return null;
 

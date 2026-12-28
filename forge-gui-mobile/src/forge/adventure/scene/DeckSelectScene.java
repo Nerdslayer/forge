@@ -118,7 +118,7 @@ public class DeckSelectScene extends UIScene {
         root.clearChildren();
         overlay = null;
         Table base = panel(root, 0, 0, width, height, DARK, BRASS);
-        int header = control + 9;
+        int header = control + 9 + (portrait && order == null ? control + 4 : 0);
         header(panel(base, 0, 0, width, header, GREEN, BRASS));
         int libraryHeight = height - header - (portrait ? 68 : 0);
         Table library = place(base, new Table(), 0, header, libraryWidth, libraryHeight);
@@ -152,16 +152,19 @@ public class DeckSelectScene extends UIScene {
         boolean single = player().hasModifierRule(rule -> rule.singleDeck);
         action(bar, tr(order == null ? "lblBack" : "lblCancel"), 5, y, 44, false, this::back);
         String title = tr(order == null ? "lblDecks" : "lblAdventureReorder");
-        Label heading = text(bar, title, 55, 0, order == null ? 68 : 107, bar.getHeight(), GOLD, Align.left);
+        Label heading = text(bar, title, 55, 0, order == null ? 68 : 107, control + 9, GOLD, Align.left);
         heading.setFontScale(1.5f);
-        if (!portrait) {
+        if (order == null) {
+            action(bar, "Soulforge", portrait ? 5 : 184, portrait ? control + 8 : y, portrait ? width - 10 : 129,
+                    true, this::openSoulforge);
+        } else if (!portrait) {
             panel(bar, 184, (int) bar.getHeight() / 2, 129, 1, BRASS, null);
             panel(bar, 246, (int) bar.getHeight() / 2 - 2, 5, 5, GOLD, GREEN);
         }
         if (order != null) {
             action(bar, tr("lblDone"), width - 62, y, 57, true, () -> finishOrder(true));
         } else if (!single) {
-            text(bar, slots.size() + "/" + player().getMaxDeckCount(), portrait ? 111 : 128, 0, 44, bar.getHeight(), MUTED, Align.left);
+            text(bar, slots.size() + "/" + player().getMaxDeckCount(), portrait ? 111 : 128, 0, 44, control + 9, MUTED, Align.left);
             int addWidth = portrait ? 34 : 76;
             action(bar, tr("lblAdventureReorder"), width - addWidth - 77, y, 68, false,
                     slots.size() < 2 ? null : this::startOrder);
@@ -270,6 +273,11 @@ public class DeckSelectScene extends UIScene {
             confirm(tr("lblAdventureShortDeck", deck.getName(), sizeOf(deck), minimum()), tr("lblAdventureUseDeck"), false, use);
         else
             use.run();
+    }
+
+    void openSoulforge() {
+        returningFromEditor = true;
+        Forge.switchScene(SoulforgeScene.forDeck(preview, index -> preview = index));
     }
 
     private void edit() {

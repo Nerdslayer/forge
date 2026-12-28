@@ -32,9 +32,10 @@ public class DeckEditScene extends ForgeScene {
         currentEvent = event;
     }
 
-    void loadDeck(Deck deck) {
+    AdventureDeckEditor loadDeck(Deck deck) {
         currentEvent = null;
         galleryEditor = new AdventureDeckEditor(deck, backDrop);
+        return galleryEditor;
     }
 
     @Override

@@ -1,0 +1,760 @@
+champion-art.png
+size: 2004, 1926
+format: RGB888
+filter: Linear,Linear
+repeat: none
+Human
+  rotate: false
+  xy: 2, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Cleric
+  rotate: false
+  xy: 336, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Human Soldier
+  rotate: false
+  xy: 670, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Chaplain
+  rotate: false
+  xy: 1004, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Monk
+  rotate: false
+  xy: 1338, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Knight
+  rotate: false
+  xy: 1672, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Angel
+  rotate: false
+  xy: 2, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Healer
+  rotate: false
+  xy: 336, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Abbot
+  rotate: false
+  xy: 670, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Wisp
+  rotate: false
+  xy: 1004, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Paladin
+  rotate: false
+  xy: 1338, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Seraph
+  rotate: false
+  xy: 1672, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Herald
+  rotate: false
+  xy: 2, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Kirin
+  rotate: false
+  xy: 336, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Archon
+  rotate: false
+  xy: 670, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Saint
+  rotate: false
+  xy: 1004, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Eidolon
+  rotate: false
+  xy: 1338, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Crusader
+  rotate: false
+  xy: 1672, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Valkyrie
+  rotate: false
+  xy: 2, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Archangel
+  rotate: false
+  xy: 336, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Hatchling
+  rotate: false
+  xy: 670, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Bird
+  rotate: false
+  xy: 1004, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Siren
+  rotate: false
+  xy: 1338, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Falcon
+  rotate: false
+  xy: 1672, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Owl
+  rotate: false
+  xy: 2, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Faerie
+  rotate: false
+  xy: 336, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Merfolk
+  rotate: false
+  xy: 670, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Griffin
+  rotate: false
+  xy: 1004, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Sphinx
+  rotate: false
+  xy: 1338, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Wizard
+  rotate: false
+  xy: 1672, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Illusion
+  rotate: false
+  xy: 2, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Sea Witch
+  rotate: false
+  xy: 336, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Corsair
+  rotate: false
+  xy: 670, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Skyguard
+  rotate: false
+  xy: 1004, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Cloud Drake
+  rotate: false
+  xy: 1338, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Oracle
+  rotate: false
+  xy: 1672, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Magus
+  rotate: false
+  xy: 2, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Leviathan
+  rotate: false
+  xy: 336, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Tempest
+  rotate: false
+  xy: 670, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Kraken
+  rotate: false
+  xy: 1004, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Skeleton
+  rotate: false
+  xy: 1338, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Bat
+  rotate: false
+  xy: 1672, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Zombie
+  rotate: false
+  xy: 2, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Vampire
+  rotate: false
+  xy: 336, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Specter
+  rotate: false
+  xy: 670, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Ghoul
+  rotate: false
+  xy: 1004, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Imp
+  rotate: false
+  xy: 1338, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Nightwing
+  rotate: false
+  xy: 1672, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Shade
+  rotate: false
+  xy: 2, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Wraith
+  rotate: false
+  xy: 336, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Fallen Angel
+  rotate: false
+  xy: 670, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Warlock
+  rotate: false
+  xy: 1004, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Fiend
+  rotate: false
+  xy: 1338, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Bloodlord
+  rotate: false
+  xy: 1672, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+
+champion-art-2.png
+size: 2004, 1926
+format: RGB888
+filter: Linear,Linear
+repeat: none
+Nightmare
+  rotate: false
+  xy: 2, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Reaper
+  rotate: false
+  xy: 336, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Gravelord
+  rotate: false
+  xy: 670, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Harbinger
+  rotate: false
+  xy: 1004, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Necromancer
+  rotate: false
+  xy: 1338, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Archdemon
+  rotate: false
+  xy: 1672, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Goblin
+  rotate: false
+  xy: 2, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Berserker
+  rotate: false
+  xy: 336, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Shaman
+  rotate: false
+  xy: 670, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Revenant
+  rotate: false
+  xy: 1004, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Raider
+  rotate: false
+  xy: 1338, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Pyromancer
+  rotate: false
+  xy: 1672, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Ogre
+  rotate: false
+  xy: 2, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Hellhound
+  rotate: false
+  xy: 336, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Marauder
+  rotate: false
+  xy: 670, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Outlaw
+  rotate: false
+  xy: 1004, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Firekin
+  rotate: false
+  xy: 1338, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Adept
+  rotate: false
+  xy: 1672, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Minotaur
+  rotate: false
+  xy: 2, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Hellkite
+  rotate: false
+  xy: 336, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Ravager
+  rotate: false
+  xy: 670, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Warchief
+  rotate: false
+  xy: 1004, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Duelmaster
+  rotate: false
+  xy: 1338, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Sunbird
+  rotate: false
+  xy: 1672, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Stormcaller
+  rotate: false
+  xy: 2, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Earthshaker
+  rotate: false
+  xy: 336, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Elf
+  rotate: false
+  xy: 670, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Beast
+  rotate: false
+  xy: 1004, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Giant
+  rotate: false
+  xy: 1338, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Titan
+  rotate: false
+  xy: 1672, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Troll
+  rotate: false
+  xy: 2, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Wolf
+  rotate: false
+  xy: 336, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Druid
+  rotate: false
+  xy: 670, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Cyclops
+  rotate: false
+  xy: 1004, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Colossus
+  rotate: false
+  xy: 1338, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Boar
+  rotate: false
+  xy: 1672, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Howler
+  rotate: false
+  xy: 2, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Ranger
+  rotate: false
+  xy: 336, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Dryad
+  rotate: false
+  xy: 670, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Behemoth
+  rotate: false
+  xy: 1004, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Wurm
+  rotate: false
+  xy: 1338, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Hydra
+  rotate: false
+  xy: 1672, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Tusker
+  rotate: false
+  xy: 2, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Alpha
+  rotate: false
+  xy: 336, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Huntmaster
+  rotate: false
+  xy: 670, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Treefolk
+  rotate: false
+  xy: 1004, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Changeling
+  rotate: false
+  xy: 1338, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Avatar
+  rotate: false
+  xy: 1672, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Dawnlight
+  rotate: false
+  xy: 2, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Swiftwing
+  rotate: false
+  xy: 336, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Blight
+  rotate: false
+  xy: 670, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Elf Scout
+  rotate: false
+  xy: 1004, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Wildheart
+  rotate: false
+  xy: 1338, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1

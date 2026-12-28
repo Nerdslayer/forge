@@ -2,6 +2,7 @@ package forge;
 
 import com.badlogic.gdx.graphics.Texture;
 
+import forge.adventure.champion.ChampionCard;
 import forge.assets.ImageCache;
 import forge.game.card.CardView;
 import forge.gui.GuiBase;
@@ -29,6 +30,7 @@ public abstract class CachedCardImage implements ImageFetcher.Callback {
     }
 
     public void fetch() {
+        if (ChampionCard.isPortrait(key)) return;
         try {
             if (!ImageCache.getInstance().imageKeyFileExists(key)) {
                 fetcher.fetchImage(key, this);

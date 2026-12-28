@@ -6,6 +6,9 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Array;
 import com.google.common.collect.ImmutableList;
 import forge.Adventure;
+import forge.adventure.champion.ChampionBattle;
+import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.Soulforge;
 import forge.Forge;
 import forge.Graphics;
 import forge.LobbyPlayer;
@@ -96,6 +99,7 @@ public class DuelScene extends ForgeScene {
     boolean isArena = false;
     private Snapshot challenges = Snapshot.NONE;
     private SecondWind secondWind;
+    private ChampionBattle championBattle;
     AdventureEventData eventData;
     final int enemyAvatarKey = 90001;
     final int playerAvatarKey = 90000;
@@ -200,7 +204,8 @@ public class DuelScene extends ForgeScene {
                     //Could also add the cards to the opponent's pool, but their games aren't simulated and they never edit their decks.
                 }
                 else {
-                    List<PaperCard> won = anteResult.wonCards;
+                    List<PaperCard> won = new ArrayList<>(anteResult.wonCards);
+                    won.removeIf(card -> card instanceof ChampionCard);
                     anteWonCards = enemy != null && enemy.ignoreExcludedSets
                             ? CardDb.withExclusionsLifted(() -> CardUtil.withAllowedPrints(won))
                             : CardUtil.withAllowedPrints(won);
@@ -214,6 +219,7 @@ public class DuelScene extends ForgeScene {
                     }
                 }
                 anteLostCards = new ArrayList<>(anteResult.lostCards);
+                anteLostCards.removeIf(card -> card instanceof ChampionCard);
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -298,6 +304,15 @@ public class DuelScene extends ForgeScene {
             Forge.advFreezePlayerControls = false;
             Scene last = Forge.switchToLast();
             Current.player().getStatistic().setResult(enemyName, winner);
+            if (championBattle != null) {
+                List<String> notices = championBattle.settle(Current.player().getSoulforge().progress());
+                if (!notices.isEmpty()) {
+                    String summary = String.join(", ", notices.subList(0, Math.min(3, notices.size())));
+                    if (notices.size() > 3)
+                        summary += " +" + (notices.size() - 3);
+                    GameHUD.getInstance().addNotification("Soulforge\n" + summary);
+                }
+            }
             if (unlockSecondWind) {
                 Current.player().getChallenges().unlock(Challenge.SECOND_WIND);
             }
@@ -672,7 +687,7 @@ public class DuelScene extends ForgeScene {
             players.add(aiPlayer);
 
             if (eventData == null) {
-                Current.setLatestDeck(deck);
+                Current.setLatestDeck(Soulforge.rewardDeck(deck));
             }
 
             currentEnemy = currentEnemy.nextEnemy;
@@ -693,8 +708,11 @@ public class DuelScene extends ForgeScene {
         var adventurer = humanPlayer;
         boolean backwaterEnabled = challenges.enabled().contains(Challenge.BACKWATER);
         secondWind = comeback;
+        ChampionBattle battle = new ChampionBattle();
+        championBattle = battle;
         hostedMatch.setBeforeGameHook(game -> {
             comeback.trackGame(game, adventurer);
+            battle.trackGame(game, adventurer);
             if (backwaterEnabled) {
                 Backwater.trackGame(game, adventurer);
             }

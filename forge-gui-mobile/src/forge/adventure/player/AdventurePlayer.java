@@ -9,6 +9,9 @@ import com.github.tommyettinger.textra.TextraLabel;
 import com.google.common.collect.Lists;
 
 import forge.Forge;
+import forge.adventure.champion.ChampionBuild;
+import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.Soulforge;
 import forge.adventure.data.*;
 import forge.adventure.pointofintrest.PointOfInterestChanges;
 import forge.adventure.scene.AdventureDeckEditor;
@@ -61,6 +64,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     // Names can change or repeat. An assigned deck (even an empty draft) and its art follow the deck.
     private final Set<Deck> assignedDecks = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Map<Deck, String> deckCovers = new IdentityHashMap<>();
+    private final Soulforge soulforge = new Soulforge();
     private int selectedDeckIndex = 0;
     private final DifficultyData difficultyData = new DifficultyData();
 
@@ -129,6 +133,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         decks.clear();
         assignedDecks.clear();
         deckCovers.clear();
+        soulforge.load(null, decks);
         for (int i = 0; i < MIN_DECK_COUNT; i++)
             decks.add(new Deck(Forge.getLocalizer().getMessage("lblEmptyDeck")));
         deck = decks.get(0);
@@ -183,10 +188,12 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             Collections.synchronizedMap(new LinkedHashMap<>());
 
     public boolean isCardFavorite(PaperCard card) {
+        if (card instanceof ChampionCard) return soulforge.isFavorite();
         return card != null && favoriteCards.containsKey(AdventureCardKey.of(card));
     }
 
     public boolean setCardFavorite(PaperCard card, boolean favorite) {
+        if (card instanceof ChampionCard) return soulforge.setFavorite(favorite);
         AdventureCardKey key = AdventureCardKey.of(card);
         if (favorite) {
             return favoriteCards.putIfAbsent(key, card) == null;
@@ -195,6 +202,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     }
 
     public boolean canAutoSellReward(PaperCard card) {
+        if (card instanceof ChampionCard) return false;
         if (!isCardFavorite(card)) {
             return true;
         }
@@ -345,6 +353,21 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
 
     public Deck getSelectedDeck() {
         return deck;
+    }
+
+    public Soulforge getSoulforge() {
+        return soulforge;
+    }
+
+    public boolean equipChampion(Deck target, ChampionBuild build) {
+        if (!soulforge.equip(target, build))
+            return false;
+        String cover = deckCovers.get(target);
+        if (cover != null && cover.startsWith(ChampionCard.IMAGE_PREFIX))
+            deckCovers.put(target, build.card().getImageKey(false));
+        if (deck == target)
+            refreshDeckColorIdentity();
+        return true;
     }
 
     public ArrayList<ItemData> getItems() {
@@ -858,6 +881,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             }
         }
 
+        soulforge.load(data, decks);
         // A saved vacancy flag takes precedence over the name, but never hide a deck containing cards.
         String emptyName = Forge.getLocalizer().getMessage("lblEmptyDeck");
         for (int i = 0; i < getDeckCount(); i++) {
@@ -1065,9 +1089,10 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         data.storeObject("unseenFinishedQuests", unseenFinishedQuests.toArray());
         data.storeObject("events", events.toArray());
 
-        data.storeObject("deckCards", deck.getMain().toCardList("\n").split("\n"));
+        soulforge.save(data, decks);
+        data.storeObject("deckCards", Soulforge.printedCards(deck.getMain()));
         if (deck.get(DeckSection.Sideboard) != null)
-            data.storeObject("sideBoardCards", deck.get(DeckSection.Sideboard).toCardList("\n").split("\n"));
+            data.storeObject("sideBoardCards", Soulforge.printedCards(deck.get(DeckSection.Sideboard)));
         if (deck.get(DeckSection.Attractions) != null)
             data.storeObject("attractionDeckCards", deck.get(DeckSection.Attractions).toCardList("\n").split("\n"));
         if (deck.get(DeckSection.Contraptions) != null)
@@ -1083,9 +1108,9 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             String cover = deckCovers.get(decks.get(i));
             if (cover != null)
                 data.store("deckCover_" + i, cover);
-            data.storeObject("deck_" + i, decks.get(i).getMain().toCardList("\n").split("\n"));
+            data.storeObject("deck_" + i, Soulforge.printedCards(decks.get(i).getMain()));
             if (decks.get(i).get(DeckSection.Sideboard) != null)
-                data.storeObject("sideBoardCards_" + i, decks.get(i).get(DeckSection.Sideboard).toCardList("\n").split("\n"));
+                data.storeObject("sideBoardCards_" + i, Soulforge.printedCards(decks.get(i).get(DeckSection.Sideboard)));
             if (decks.get(i).get(DeckSection.Attractions) != null)
                 data.storeObject("attractionDeckCards_" + i, decks.get(i).get(DeckSection.Attractions).toCardList("\n").split("\n"));
             if (decks.get(i).get(DeckSection.Contraptions) != null)
@@ -1167,13 +1192,15 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     }
 
     public void addCard(PaperCard card, int amount) {
+        if (card instanceof ChampionCard)
+            return;
         cards.add(card, amount);
         newCards.add(card, amount);
     }
 
     public void addCards(ItemPool<PaperCard> cardPool) {
-        cards.addAll(cardPool);
-        newCards.addAll(cardPool);
+        for (Map.Entry<PaperCard, Integer> entry : cardPool)
+            addCard(entry.getKey(), entry.getValue());
     }
 
     /**
@@ -1231,8 +1258,8 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     public void addReward(Reward reward) {
         switch (reward.getType()) {
             case Card:
-                cards.add(reward.getCard());
-                newCards.add(reward.getCard());
+                if (reward.getCard() instanceof ChampionCard) return;
+                addCard(reward.getCard());
                 if (reward.isAutoSell()) {
                     autoSellCards.add(reward.getCard());
                     refreshEditor();
@@ -1885,6 +1912,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             return;
         assignedDecks.remove(decks.get(slot));
         deckCovers.remove(decks.get(slot));
+        soulforge.forget(decks.get(slot));
         ensureDeckLoadoutsSize();
         if (slot < MIN_DECK_COUNT) {
             decks.set(slot, new Deck(Forge.getLocalizer().getMessage("lblEmptyDeck")));
@@ -1912,6 +1940,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         order.remove(Integer.valueOf(slot));
         int position = order.size();
         if (source != null) {
+            soulforge.copy(source, created);
             if (deckCovers.containsKey(source))
                 deckCovers.put(created, deckCovers.get(source));
             Map<String, Long> equipment = copyFrom == selectedDeckIndex ? equippedItems : deckLoadouts.get(copyFrom);
@@ -1966,6 +1995,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     }
 
     private void replaceEmptySlot(int i, Deck newDeck) {
+        soulforge.forget(decks.get(i));
         deckCovers.remove(decks.set(i, newDeck));
         assignedDecks.add(newDeck);
         ensureDeckLoadoutsSize();
@@ -2052,7 +2082,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     }
 
     public void removeLostCardFromPools(PaperCard card) {
-        if (card.isVeryBasicLand() && !card.isFoil()) {
+        if (card instanceof ChampionCard || (card.isVeryBasicLand() && !card.isFoil())) {
             return;
         }
 

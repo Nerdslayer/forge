@@ -276,6 +276,11 @@ public enum DeckFormat {
     }
 
     public String getDeckConformanceProblem(Deck deck) {
+        return getDeckConformanceProblem(deck, Map.of());
+    }
+
+    /** Adventure can supply deck-local cards without publishing them to either global card database. */
+    public String getDeckConformanceProblem(Deck deck, Map<String, ? extends IPaperCard> localCards) {
         if (deck == null) {
             return "is not selected";
         }
@@ -384,7 +389,8 @@ public enum DeckFormat {
 
         // Should group all cards by name, so that different editions of same card are really counted as the same card
         for (final Entry<String, Integer> cp : Aggregates.groupSumBy(allCards, pc -> StaticData.instance().getCommonCards().getNormalizedName(pc.getName()))) {
-            IPaperCard simpleCard = StaticData.instance().getCommonCards().getCard(cp.getKey());
+            IPaperCard local = localCards.get(cp.getKey());
+            IPaperCard simpleCard = local != null ? local : StaticData.instance().getCommonCards().getCard(cp.getKey());
             if (simpleCard != null && simpleCard.getRules().isCustom() && !allowCustomCards())
                 return TextUtil.concatWithSpace("contains a Custom Card:", cp.getKey(), "\nPlease Enable Custom Cards in Forge Preferences to use this deck.");
             // Might cause issues since it ignores "Special" Cards
@@ -400,7 +406,7 @@ public enum DeckFormat {
             }
 
             Integer cardCopies = canHaveSpecificNumberInDeck(simpleCard);
-            if (cardCopies != null && deck.getMain().countByName(cp.getKey()) > cardCopies) {
+            if (cardCopies != null && (local != null ? cp.getValue() : deck.getMain().countByName(cp.getKey())) > cardCopies) {
                 return TextUtil.concatWithSpace("must not contain more than", String.valueOf(cardCopies), "copies of the card", cp.getKey());
             }
 

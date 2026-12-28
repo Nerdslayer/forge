@@ -1,0 +1,593 @@
+soulforge.png
+size: 1024, 1024
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+goblin
+  rotate: false
+  xy: 2, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+egg
+  rotate: false
+  xy: 70, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+bat
+  rotate: false
+  xy: 138, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+wolf
+  rotate: false
+  xy: 206, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+horn
+  rotate: false
+  xy: 274, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+cross
+  rotate: false
+  xy: 342, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+fang
+  rotate: false
+  xy: 410, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+axe
+  rotate: false
+  xy: 478, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+bow
+  rotate: false
+  xy: 546, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+antler
+  rotate: false
+  xy: 614, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+trumpet
+  rotate: false
+  xy: 682, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+wave
+  rotate: false
+  xy: 750, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+owl
+  rotate: false
+  xy: 818, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+butterfly
+  rotate: false
+  xy: 886, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+fin
+  rotate: false
+  xy: 954, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+anchor
+  rotate: false
+  xy: 2, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+kraken
+  rotate: false
+  xy: 70, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+dragon
+  rotate: false
+  xy: 138, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+scythe
+  rotate: false
+  xy: 206, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+hydra
+  rotate: false
+  xy: 274, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+back
+  rotate: false
+  xy: 342, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+fit
+  rotate: false
+  xy: 410, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+minus
+  rotate: false
+  xy: 478, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+plus
+  rotate: false
+  xy: 546, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Body
+  rotate: false
+  xy: 614, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Head
+  rotate: false
+  xy: 682, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Arms
+  rotate: false
+  xy: 750, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Legs
+  rotate: false
+  xy: 818, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Essence
+  rotate: false
+  xy: 886, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+deck
+  rotate: false
+  xy: 954, 70
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+gear
+  rotate: false
+  xy: 2, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+master
+  rotate: false
+  xy: 70, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+locked
+  rotate: false
+  xy: 138, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+ready
+  rotate: false
+  xy: 206, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+pen
+  rotate: false
+  xy: 274, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+web
+  rotate: false
+  xy: 342, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+mystery
+  rotate: false
+  xy: 410, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+star
+  rotate: false
+  xy: 478, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+bolt
+  rotate: false
+  xy: 546, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Sneaky
+  rotate: false
+  xy: 614, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Fast
+  rotate: false
+  xy: 682, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Guardian
+  rotate: false
+  xy: 750, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Shadowstep
+  rotate: false
+  xy: 818, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Trample
+  rotate: false
+  xy: 886, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Explorer
+  rotate: false
+  xy: 954, 138
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Ghostwalk
+  rotate: false
+  xy: 2, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Charger
+  rotate: false
+  xy: 70, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Pioneer
+  rotate: false
+  xy: 138, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Bird
+  rotate: false
+  xy: 206, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Angel
+  rotate: false
+  xy: 274, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Claws
+  rotate: false
+  xy: 342, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+swords
+  rotate: false
+  xy: 410, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+Researcher
+  rotate: false
+  xy: 478, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+skull
+  rotate: false
+  xy: 546, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+flame
+  rotate: false
+  xy: 614, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+leaf
+  rotate: false
+  xy: 682, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+eye
+  rotate: false
+  xy: 750, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+horns
+  rotate: false
+  xy: 818, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+close
+  rotate: false
+  xy: 886, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+check
+  rotate: false
+  xy: 954, 206
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+left
+  rotate: false
+  xy: 2, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+right
+  rotate: false
+  xy: 70, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+arrow
+  rotate: false
+  xy: 138, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+shard
+  rotate: false
+  xy: 206, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+diamond
+  rotate: false
+  xy: 274, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+empty
+  rotate: false
+  xy: 342, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+anvil
+  rotate: false
+  xy: 410, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+spark
+  rotate: false
+  xy: 478, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+search
+  rotate: false
+  xy: 546, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+pmW
+  rotate: false
+  xy: 614, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+pmR
+  rotate: false
+  xy: 682, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+pmG
+  rotate: false
+  xy: 750, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+pmU
+  rotate: false
+  xy: 818, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+pmB
+  rotate: false
+  xy: 886, 274
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: -1
+disc
+  rotate: false
+  xy: 3, 350
+  size: 140, 140
+  orig: 140, 140
+  offset: 0, 0
+  index: -1
+ring
+  rotate: false
+  xy: 149, 350
+  size: 140, 140
+  orig: 140, 140
+  offset: 0, 0
+  index: -1
+halo
+  rotate: false
+  xy: 295, 350
+  size: 174, 174
+  orig: 174, 174
+  offset: 0, 0
+  index: -1
+node
+  rotate: false
+  xy: 476, 350
+  size: 140, 140
+  orig: 140, 140
+  offset: 0, 0
+  index: -1
+dot
+  rotate: false
+  xy: 623, 350
+  size: 8, 8
+  orig: 8, 8
+  offset: 0, 0
+  index: -1
+gradient
+  rotate: false
+  xy: 639, 350
+  size: 16, 154
+  orig: 16, 154
+  offset: 0, 0
+  index: -1
+dial
+  rotate: false
+  xy: 665, 350
+  size: 340, 340
+  orig: 340, 340
+  offset: 0, 0
+  index: -1
+sky
+  rotate: false
+  xy: 3, 535
+  size: 645, 480
+  orig: 645, 480
+  offset: 0, 0
+  index: -1
+parchment
+  rotate: false
+  xy: 665, 700
+  size: 340, 250
+  orig: 340, 250
+  offset: 0, 0
+  index: -1
+brass
+  rotate: false
+  xy: 665, 965
+  size: 340, 55
+  orig: 340, 55
+  offset: 0, 0
+  index: -1

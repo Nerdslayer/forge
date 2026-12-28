@@ -1,15 +1,21 @@
 package forge.adventure;
 
+import forge.adventure.champion.ChampionBuild;
+import forge.adventure.champion.ChampionPart;
+import forge.adventure.champion.Feat;
+import forge.adventure.champion.Soulforge;
 import forge.adventure.data.ConfigData;
 import forge.adventure.data.DifficultyData;
 import forge.adventure.data.ModifierData;
 import forge.adventure.data.SettingData;
 import forge.adventure.player.AdventurePlayer;
 import forge.adventure.util.Config;
+import forge.adventure.util.Reward;
 import forge.adventure.util.SaveFileData;
 import forge.ai.AITest;
 import forge.card.ColorSet;
 import forge.deck.Deck;
+import forge.deck.DeckFormat;
 import forge.deck.DeckSection;
 import forge.model.FModel;
 import org.testng.annotations.Test;
@@ -45,6 +51,83 @@ public class AdventureDeckGalleryTest extends AITest {
             player.load(data);
             check.accept(player);
         }
+    }
+
+    @Test
+    public void mirrorMatchesNeverTurnAChampionIntoLootOrAnInventoryItem() {
+        withPlayer(player -> {
+            var deck = player.getSelectedDeck();
+            var forest = FModel.getMagicDb().getCommonCards().getCard("Forest");
+            var build = ChampionBuild.starter();
+            var champion = build.card();
+            deck.getMain().add(forest, 2);
+            assertSame(Soulforge.rewardDeck(deck), deck);
+            deck.getMain().add(champion);
+            Deck loot = Soulforge.rewardDeck(deck);
+            assertEquals(loot.getMain().countAll(), 2);
+            assertNull(Soulforge.placement(loot));
+            assertEquals(Soulforge.placement(deck), DeckSection.Main);
+            player.addCards(deck.getMain());
+            player.addReward(new Reward(champion));
+            assertEquals(player.getCards().countAll(), 2);
+            assertEquals(player.getCards().count(forest), 2);
+            assertEquals(player.sellCard(champion, 1), 0);
+            deck.addKeyCard(champion.getName());
+            assertTrue(player.equipChampion(deck, build.renamed("Whisperwind")));
+            assertTrue(deck.isKeyCard("Whisperwind"));
+            assertFalse(deck.isKeyCard(champion.getName()));
+        });
+    }
+
+    @Test
+    public void championFollowsDeckIdentityAndRestoresSeparatelyFromCollectionPrintings() {
+        withPlayer(player -> {
+            var forge = player.getSoulforge();
+            var deck = player.getSelectedDeck();
+            var elf = ChampionPart.named("Elf");
+            var creature = ChampionBuild.starter().with(elf, false).renamed("Wildroot");
+            player.equipChampion(deck, creature);
+            assertNull(Soulforge.placement(deck));
+            assertTrue(forge.localCards(deck).isEmpty());
+            assertTrue(player.setCardFavorite(creature.card(), true));
+            assertFalse(player.canAutoSellReward(creature.card()));
+            deck.getMain().add(creature.card());
+            deck.getMain().add(FModel.getMagicDb().getCommonCards().getCard("Forest"), 39);
+            player.setDeckCover(0, creature.card());
+            assertNull(DeckFormat.Adventure.getDeckConformanceProblem(deck, forge.localCards(deck)));
+            assertNotNull(DeckFormat.Adventure.getDeckConformanceProblem(deck));
+            assertEquals(DeckFormat.Adventure.getMaxCardCopies(creature.card()), 1);
+            deck.getOrCreate(DeckSection.Sideboard).add(creature.card());
+            assertNotNull(DeckFormat.Adventure.getDeckConformanceProblem(deck, forge.localCards(deck)));
+            deck.get(DeckSection.Sideboard).removeAll(creature.card());
+            int copy = player.createDeck("Starter", 0);
+            assertEquals(forge.build(player.getDeck(copy)), creature);
+            assertEquals(player.getDeck(copy).getMain().count(creature.card()), 1);
+            var bird = creature.with(ChampionPart.named("Hatchling"), false);
+            player.equipChampion(player.getDeck(copy), bird);
+            assertEquals(player.getDeckCover(copy), bird.card());
+            assertTrue(player.isCardFavorite(bird.card()));
+            assertEquals(deck.getMain().count(creature.card()), 1);
+            player.reorderDecks(List.of(copy, 0));
+            forge.progress().record(Map.of(Feat.ELF, 3));
+            player.load(player.save());
+            assertEquals(player.getSelectedDeckIndex(), 1);
+            assertEquals(forge.build(player.getDeck(0)), bird);
+            assertEquals(forge.build(player.getDeck(1)), creature);
+            assertEquals(forge.progress().count(elf), 3);
+            assertTrue(player.isCardFavorite(creature.card()));
+            assertTrue(player.setCardFavorite(bird.card(), false));
+            assertFalse(player.isCardFavorite(creature.card()));
+            assertEquals(player.getSelectedDeck().getMain().count(creature.card()), 1);
+            assertEquals(player.getSelectedDeck().getMain().countAll(), 40);
+            assertEquals(player.getCards().count(creature.card()), 0);
+            assertEquals(player.getSellableCards().count(creature.card()), 0);
+            player.removeLostCardFromPools(creature.card());
+            assertEquals(player.getSelectedDeck().getMain().count(creature.card()), 1);
+            player.deleteDeck(0);
+            int fresh = player.createDeck("Fresh", null);
+            assertEquals(forge.build(player.getDeck(fresh)), ChampionBuild.starter());
+        });
     }
 
     @Test

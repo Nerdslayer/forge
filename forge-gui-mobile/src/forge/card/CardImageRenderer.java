@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.github.tommyettinger.textra.TextraLabel;
 import forge.ImageKeys;
+import forge.adventure.champion.ChampionCard;
 import forge.adventure.util.Config;
 import forge.adventure.util.Controls;
 import forge.adventure.util.Reward;
@@ -871,6 +872,7 @@ public class CardImageRenderer {
     private static final ConcurrentHashMap<String, String> artistByImageKey = new ConcurrentHashMap<>();
 
     private static String getArtist(String imageKey) {
+        if (ChampionCard.isPortrait(imageKey)) return "Soulforge";
         if (imageKey == null) {
             return "WOTC";
         }
@@ -1048,7 +1050,7 @@ public class CardImageRenderer {
             g.drawRect(BORDER_THICKNESS, Color.BLACK, x, y, w, h);
             return;
         }
-        if (Forge.enableUIMask.equals("Art") || cv.useCardArt()) {
+        if (Forge.enableUIMask.equals("Art") || cv.useCardArt() || ChampionCard.isPortrait(cv.getCurrentState().getImageKey())) {
             FImageComplex cardArt = CardRenderer.getCardArt(cv);
             FImageComplex altArt = cardArt;
             boolean isHidden = (cv.getCurrentState().getImageKey().equals(ImageKeys.getTokenKey(ImageKeys.HIDDEN_CARD))
