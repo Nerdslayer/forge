@@ -7,7 +7,7 @@ import com.badlogic.gdx.utils.Array;
 import com.google.common.collect.ImmutableList;
 import forge.Adventure;
 import forge.adventure.champion.ChampionBattle;
-import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.SoulforgeCard;
 import forge.adventure.champion.Soulforge;
 import forge.Forge;
 import forge.Graphics;
@@ -205,7 +205,7 @@ public class DuelScene extends ForgeScene {
                 }
                 else {
                     List<PaperCard> won = new ArrayList<>(anteResult.wonCards);
-                    won.removeIf(card -> card instanceof ChampionCard);
+                    won.removeIf(card -> card instanceof SoulforgeCard);
                     anteWonCards = enemy != null && enemy.ignoreExcludedSets
                             ? CardDb.withExclusionsLifted(() -> CardUtil.withAllowedPrints(won))
                             : CardUtil.withAllowedPrints(won);
@@ -219,7 +219,7 @@ public class DuelScene extends ForgeScene {
                     }
                 }
                 anteLostCards = new ArrayList<>(anteResult.lostCards);
-                anteLostCards.removeIf(card -> card instanceof ChampionCard);
+                anteLostCards.removeIf(card -> card instanceof SoulforgeCard);
             }
         } catch (Exception e) {
             e.printStackTrace();

@@ -3,6 +3,11 @@ package forge.adventure;
 import forge.adventure.champion.ChampionBuild;
 import forge.adventure.champion.ChampionPart;
 import forge.adventure.champion.Feat;
+import forge.adventure.champion.InvocationBuild;
+import forge.adventure.champion.InvocationCard;
+import forge.adventure.champion.InvocationCore;
+import forge.adventure.champion.InvocationModifier;
+import forge.adventure.champion.InvocationPart;
 import forge.adventure.champion.Soulforge;
 import forge.adventure.data.ConfigData;
 import forge.adventure.data.DifficultyData;
@@ -76,6 +81,115 @@ public class AdventureDeckGalleryTest extends AITest {
             assertTrue(player.equipChampion(deck, build.renamed("Whisperwind")));
             assertTrue(deck.isKeyCard("Whisperwind"));
             assertFalse(deck.isKeyCard(champion.getName()));
+        });
+    }
+
+    @Test
+    public void freeInvocationPartsSavePerDeckAndRequireMasteryBeforeUse() {
+        withPlayer(player -> {
+            var forge = player.getSoulforge();
+            var progress = forge.progress();
+            var deck = player.getSelectedDeck();
+            var base = new InvocationBuild(InvocationCore.Growth, true, false, null);
+            for (var part : InvocationModifier.values()) base = base.with(part, false);
+            player.setShards(0);
+            assertTrue(player.equipInvocation(deck, base));
+            assertEquals(player.getShards(), 0);
+            deck.getMain().add(base.card());
+            int other = player.createDeck("Copy", 0);
+            for (var part : InvocationModifier.values()) {
+                assertFalse(player.equipInvocation(deck, base.with(part, true)));
+                progress.record(Map.of(part.objective(), part.goal() - 1));
+            }
+            player.load(player.save());
+            deck = player.getDeck(0);
+            assertEquals(forge.invocation(deck), base);
+            var enhanced = base;
+            for (var part : InvocationModifier.values()) {
+                assertEquals(progress.count(part), part.goal() - 1);
+                assertFalse(progress.ready(part));
+                progress.record(Map.of(part.objective(), 1));
+                assertTrue(progress.ready(part));
+                assertFalse(progress.master(player, part));
+                player.setShards(InvocationPart.MASTERY_PRICE);
+                assertTrue(progress.master(player, part));
+                assertFalse(progress.master(player, part));
+                assertEquals(player.getShards(), 0);
+                enhanced = enhanced.with(part, true);
+            }
+            enhanced = enhanced.withSpeed(false).renamed("Twin Bloom");
+            assertTrue(player.equipInvocation(deck, enhanced));
+            var burn = base.withCore(InvocationCore.Ember, false);
+            assertFalse(burn.has(InvocationModifier.Split));
+            assertTrue(burn.has(InvocationModifier.Glimpse));
+            assertTrue(player.equipInvocation(player.getDeck(other), burn));
+            player.load(player.save());
+            assertEquals(forge.invocation(player.getDeck(0)), enhanced);
+            assertEquals(forge.invocation(player.getDeck(other)), burn);
+            assertEquals(player.getDeck(0).getMain().count(enhanced.card()), 1);
+            assertEquals(player.getDeck(0).getMain().countAll(), 1);
+            for (var part : InvocationModifier.values()) assertTrue(progress.mastered(part));
+        });
+    }
+
+    @Test
+    public void invocationAndChampionKeepIndependentBuildsSectionsAndMasteries() {
+        withPlayer(player -> {
+            var forge = player.getSoulforge();
+            var deck = player.getSelectedDeck();
+            var core = InvocationCore.Ember;
+            var base = new InvocationBuild(core, true, false, "Sunfall Spark");
+            var master = new InvocationBuild(core, true, true, "Sunfall Spark");
+            var progress = forge.progress();
+            assertTrue(forge.localCards(deck).isEmpty());
+            assertTrue(player.equipInvocation(deck, base));
+            assertNull(Soulforge.placement(deck, InvocationCard.class));
+            assertFalse(player.equipInvocation(deck, master));
+            deck.getMain().add(forge.build(deck).card());
+            deck.getMain().add(FModel.getMagicDb().getCommonCards().getCard("Forest"), 39);
+            deck.getOrCreate(DeckSection.Sideboard).add(base.card());
+            assertEquals(forge.localCards(deck).size(), 2);
+            assertNull(DeckFormat.Adventure.getDeckConformanceProblem(deck, forge.localCards(deck)));
+            assertEquals(DeckFormat.Adventure.getMaxCardCopies(base.card()), 1);
+            deck.getMain().add(base.card());
+            assertNotNull(DeckFormat.Adventure.getDeckConformanceProblem(deck, forge.localCards(deck)));
+            deck.getMain().removeAll(base.card());
+            player.setDeckCover(0, base.card());
+            assertTrue(player.equipChampion(deck, forge.build(deck).renamed("Dawn Keeper")));
+            assertEquals(player.getDeckCover(0), base.card());
+            assertFalse(player.equipChampion(deck, forge.build(deck).renamed(base.name())));
+            assertTrue(player.setCardFavorite(base.card(), true));
+            assertFalse(player.isCardFavorite(forge.build(deck).card()));
+            player.setShards(InvocationPart.MASTERY_PRICE);
+            progress.record(Map.of(core.feat, InvocationCore.MASTERY_GOAL - 1));
+            assertFalse(progress.master(player, core));
+            int other = player.createDeck("Copy", 0);
+            assertEquals(forge.invocation(player.getDeck(other)), base);
+            progress.record(Map.of(core.feat, 1));
+            assertTrue(progress.master(player, core));
+            assertEquals(player.getShards(), 0);
+            assertTrue(player.equipInvocation(deck, master));
+            assertEquals(deck.get(DeckSection.Sideboard).count(master.card()), 1);
+            assertEquals(deck.get(DeckSection.Sideboard).countAll(), 1);
+            assertEquals(forge.invocation(player.getDeck(other)), base);
+            assertTrue(player.equipInvocation(player.getDeck(other), InvocationBuild.starter()));
+            player.reorderDecks(List.of(other, 0));
+            player.load(player.save());
+            var restored = player.getDeck(1);
+            assertEquals(forge.invocation(player.getDeck(0)), InvocationBuild.starter());
+            assertEquals(forge.invocation(restored), master);
+            assertTrue(progress.mastered(core));
+            assertTrue(player.isCardFavorite(master.card()));
+            assertEquals(Soulforge.placement(restored), DeckSection.Main);
+            assertEquals(Soulforge.placement(restored, InvocationCard.class), DeckSection.Sideboard);
+            assertEquals(restored.get(DeckSection.Sideboard).countAll(), 1);
+            assertEquals(restored.getMain().countAll(), 40);
+            assertTrue(forge.localCards(Soulforge.rewardDeck(restored)).isEmpty());
+            player.addReward(new Reward(master.card()));
+            player.addCard(master.card());
+            assertFalse(player.canAutoSellReward(master.card()));
+            assertEquals(player.getCards().count(master.card()), 0);
+            assertEquals(player.sellCard(master.card(), 1), 0);
         });
     }
 

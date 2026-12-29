@@ -11,7 +11,10 @@ import com.google.common.collect.Lists;
 import forge.Forge;
 import forge.adventure.champion.ChampionBuild;
 import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.InvocationBuild;
+import forge.adventure.champion.InvocationCard;
 import forge.adventure.champion.Soulforge;
+import forge.adventure.champion.SoulforgeCard;
 import forge.adventure.data.*;
 import forge.adventure.pointofintrest.PointOfInterestChanges;
 import forge.adventure.scene.AdventureDeckEditor;
@@ -188,11 +191,13 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             Collections.synchronizedMap(new LinkedHashMap<>());
 
     public boolean isCardFavorite(PaperCard card) {
+        if (card instanceof InvocationCard) return soulforge.isInvocationFavorite();
         if (card instanceof ChampionCard) return soulforge.isFavorite();
         return card != null && favoriteCards.containsKey(AdventureCardKey.of(card));
     }
 
     public boolean setCardFavorite(PaperCard card, boolean favorite) {
+        if (card instanceof InvocationCard) return soulforge.setInvocationFavorite(favorite);
         if (card instanceof ChampionCard) return soulforge.setFavorite(favorite);
         AdventureCardKey key = AdventureCardKey.of(card);
         if (favorite) {
@@ -202,7 +207,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     }
 
     public boolean canAutoSellReward(PaperCard card) {
-        if (card instanceof ChampionCard) return false;
+        if (card instanceof SoulforgeCard) return false;
         if (!isCardFavorite(card)) {
             return true;
         }
@@ -362,9 +367,20 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     public boolean equipChampion(Deck target, ChampionBuild build) {
         if (!soulforge.equip(target, build))
             return false;
+        return refreshSoulforgeCard(target, build.card());
+    }
+
+    public boolean equipInvocation(Deck target, InvocationBuild build) {
+        if (!soulforge.equipInvocation(target, build))
+            return false;
+        return refreshSoulforgeCard(target, build.card());
+    }
+
+    private boolean refreshSoulforgeCard(Deck target, SoulforgeCard replacement) {
         String cover = deckCovers.get(target);
-        if (cover != null && cover.startsWith(ChampionCard.IMAGE_PREFIX))
-            deckCovers.put(target, build.card().getImageKey(false));
+        if (SoulforgeCard.isPortrait(cover) && cover.startsWith(SoulforgeCard.IMAGE_PREFIX + InvocationCard.ART_PREFIX)
+                == (replacement instanceof InvocationCard))
+            deckCovers.put(target, replacement.getImageKey(false));
         if (deck == target)
             refreshDeckColorIdentity();
         return true;
@@ -1192,7 +1208,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     }
 
     public void addCard(PaperCard card, int amount) {
-        if (card instanceof ChampionCard)
+        if (card instanceof SoulforgeCard)
             return;
         cards.add(card, amount);
         newCards.add(card, amount);
@@ -1258,7 +1274,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     public void addReward(Reward reward) {
         switch (reward.getType()) {
             case Card:
-                if (reward.getCard() instanceof ChampionCard) return;
+                if (reward.getCard() instanceof SoulforgeCard) return;
                 addCard(reward.getCard());
                 if (reward.isAutoSell()) {
                     autoSellCards.add(reward.getCard());
@@ -2082,7 +2098,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
     }
 
     public void removeLostCardFromPools(PaperCard card) {
-        if (card instanceof ChampionCard || (card.isVeryBasicLand() && !card.isFoil())) {
+        if (card instanceof SoulforgeCard || (card.isVeryBasicLand() && !card.isFoil())) {
             return;
         }
 

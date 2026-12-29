@@ -1,7 +1,7 @@
 package forge.adventure.data;
 
 import forge.StaticData;
-import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.SoulforgeCard;
 import forge.card.CardRarity;
 import forge.card.ColorSet;
 import forge.card.MagicColor;
@@ -117,7 +117,7 @@ public class ModifierData {
         if (loseCommander)
             lost.addAll(deck.getCommanders());
         List<PaperCard> nonbasic = deck.getMain().toFlatList();
-        nonbasic.removeIf(card -> card instanceof ChampionCard || card.getRules().getType().isBasicLand());
+        nonbasic.removeIf(card -> card instanceof SoulforgeCard || card.getRules().getType().isBasicLand());
         lost.addAll(Aggregates.random(nonbasic, lostCards));
         return lost;
     }
