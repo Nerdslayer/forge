@@ -3,6 +3,9 @@ package forge.adventure.scene;
 import forge.adventure.champion.ChampionPart;
 import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.ChampionProgress;
+import forge.adventure.champion.InvocationCore;
+import forge.adventure.champion.InvocationModifier;
+import forge.adventure.champion.SoulforgePart;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,7 +16,7 @@ import java.util.Locale;
 final class SoulforgeIndex {
     static final int PAGE_SIZE = 7;
     enum Filter { SLOT, ALL, OWNED, NEW, READY }
-    record Row(ChampionPart part, String effect, String status, int priority) {}
+    record Row(SoulforgePart part, String effect, String status, int priority) {}
 
     private final List<Row> rows = new ArrayList<>();
     private final ChampionProgress progress;
@@ -21,6 +24,7 @@ final class SoulforgeIndex {
     private final boolean debug;
     Filter filter;
 
+    /** A null Champion slot searches the separate Invocation web. */
     SoulforgeIndex(ChampionProgress progress, Slot slot, boolean debug, Filter filter) {
         this.progress = progress;
         this.slot = slot;
@@ -32,31 +36,53 @@ final class SoulforgeIndex {
         rows.clear();
         String text = plain(query.trim());
         String[] words = text.split("\\s+");
-        for (ChampionPart part : ChampionPart.all()) {
+        Iterable<? extends SoulforgePart> catalog = slot != null ? ChampionPart.all() : List.of(InvocationCore.values());
+        for (SoulforgePart part : catalog) {
             if (!debug && !progress.visible(part)) continue;
             boolean ready = progress.ready(part);
             boolean owned = progress.unlocked(part);
             boolean mastered = progress.mastered(part);
-            if (filter == Filter.SLOT && part.slot() != slot || filter == Filter.READY && !ready
+            if (filter == Filter.SLOT && !sameGroup(part) || filter == Filter.READY && !ready
                     || filter == Filter.OWNED && !owned || filter == Filter.NEW && !progress.isNew(part)) continue;
-            String effect = SoulforgePreview.effect(part, mastered || (ready && owned));
+            String effect = effect(part, mastered || (ready && owned));
             String status = ready ? owned ? "Mastery ready" : "Unlock ready"
                     : mastered ? "Mastered" : progress.isNew(part) ? "New" : owned ? "Unlocked"
                     : progress.available(part) ? progress.count(part) + " / " + progress.goal(part) : "Locked";
             if (!text.isEmpty()) {
-                String searchable = part.name() + " " + part.slot() + " " + effect + " " + status + " "
-                        + SoulforgePreview.effect(part, !mastered && !(ready && owned)) + " " + progress.objective(part).description;
+                String searchable = part.label() + " " + group(part) + " " + effect + " " + status + " "
+                        + effect(part, !mastered && !(ready && owned)) + " " + progress.objective(part).description;
                 // Preserve shorthand such as -1R and 1GW when the display shows separate signs or sorted pips.
-                searchable += " " + shorthand(part.base()) + " " + shorthand(part.mastered());
+                if (part instanceof ChampionPart champion) {
+                    searchable += " " + shorthand(champion.base()) + " " + shorthand(champion.mastered());
+                } else if (part instanceof InvocationCore core) {
+                    searchable += " " + part.feat().description + " " + part.masteryFeat().description;
+                    if (InvocationModifier.Split.supports(core)) searchable += " split";
+                    if (progress.tracked() == part) searchable += " tracked";
+                }
                 if (searchable.contains("{T}")) searchable += " tap";
                 if (!matches(part, plain(searchable), words)) continue;
             }
-            int priority = part.name().equalsIgnoreCase(text) ? -2 : !text.isEmpty() &&
-                    part.name().toLowerCase(Locale.ROOT).startsWith(text) ? -1 :
+            int priority = part.label().equalsIgnoreCase(text) ? -2 : !text.isEmpty() &&
+                    part.label().toLowerCase(Locale.ROOT).startsWith(text) ? -1 :
                     ready ? 0 : owned ? 1 : progress.available(part) ? 2 : 3;
             rows.add(new Row(part, effect, status, priority));
         }
-        rows.sort(Comparator.comparingInt(Row::priority).thenComparing(row -> row.part.name()));
+        rows.sort(Comparator.comparingInt(Row::priority).thenComparing(row -> row.part.label()));
+    }
+
+    static String effect(SoulforgePart part, boolean mastered) {
+        return part instanceof InvocationCore spell ? spell.summary(mastered)
+                : SoulforgePreview.effect((ChampionPart) part, mastered);
+    }
+
+    static String group(SoulforgePart part) {
+        return part instanceof ChampionPart champion ? champion.slot().name()
+                : ((InvocationCore) part).otherColor() != 0 ? "Two colors" : "Core";
+    }
+
+    private boolean sameGroup(SoulforgePart part) {
+        if (part instanceof ChampionPart champion) return champion.slot() == slot;
+        return ((InvocationCore) part).otherColor() != 0;
     }
 
     private static String shorthand(ChampionPart.Form form) {
@@ -69,7 +95,7 @@ final class SoulforgeIndex {
     }
 
     /** Treat colors as whole filters. For example "red" must not match every "mastered" part. */
-    private static boolean matches(ChampionPart part, String text, String[] words) {
+    private static boolean matches(SoulforgePart part, String text, String[] words) {
         for (String word : words) {
             char color = switch (word) {
                 case "white" -> 'W';
@@ -83,7 +109,8 @@ final class SoulforgeIndex {
             };
             if (color == 0) {
                 if (!text.contains(word)) return false;
-            } else if (part.color() != color && part.base().mana().indexOf(color) < 0) {
+            } else if (part.color() != color && (part instanceof ChampionPart champion
+                    ? champion.base().mana().indexOf(color) < 0 : ((InvocationCore) part).otherColor() != color)) {
                 return false;
             }
         }

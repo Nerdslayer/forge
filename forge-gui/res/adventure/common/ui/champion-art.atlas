@@ -1022,3 +1022,750 @@ Invocation-Growth
   orig: 495, 315
   offset: 0, 0
   index: -1
+
+invocation-cores-1.png
+size: 2004, 1926
+format: RGB888
+filter: Linear,Linear
+repeat: none
+Invocation-Muster
+  rotate: false
+  xy: 2, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rebuke
+  rotate: false
+  xy: 336, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Relief
+  rotate: false
+  xy: 670, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Bulwark
+  rotate: false
+  xy: 1004, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rescue
+  rotate: false
+  xy: 1338, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rally
+  rotate: false
+  xy: 1672, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Dissolve
+  rotate: false
+  xy: 2, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Sanctuary
+  rotate: false
+  xy: 336, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Skywatch
+  rotate: false
+  xy: 670, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Armory
+  rotate: false
+  xy: 1004, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Absolution
+  rotate: false
+  xy: 1338, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Benediction
+  rotate: false
+  xy: 1672, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Vanguard
+  rotate: false
+  xy: 2, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Homecoming
+  rotate: false
+  xy: 336, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Judgment
+  rotate: false
+  xy: 670, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Seraphim
+  rotate: false
+  xy: 1004, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Study
+  rotate: false
+  xy: 1338, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Undertow
+  rotate: false
+  xy: 1672, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Foresight
+  rotate: false
+  xy: 2, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Erosion
+  rotate: false
+  xy: 336, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Leak
+  rotate: false
+  xy: 670, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Icebind
+  rotate: false
+  xy: 1004, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Veil
+  rotate: false
+  xy: 1338, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Survey
+  rotate: false
+  xy: 1672, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Undercurrent
+  rotate: false
+  xy: 2, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rebound
+  rotate: false
+  xy: 336, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Denial
+  rotate: false
+  xy: 670, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Reflection
+  rotate: false
+  xy: 1004, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Commandeer
+  rotate: false
+  xy: 1338, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Deluge
+  rotate: false
+  xy: 1672, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Archives
+  rotate: false
+  xy: 2, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-BorrowedTime
+  rotate: false
+  xy: 336, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Blight
+  rotate: false
+  xy: 670, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-BloodBargain
+  rotate: false
+  xy: 1004, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Exhumation
+  rotate: false
+  xy: 1338, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Tribute
+  rotate: false
+  xy: 1672, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Extort
+  rotate: false
+  xy: 2, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Interrogate
+  rotate: false
+  xy: 336, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Thirst
+  rotate: false
+  xy: 670, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Execution
+  rotate: false
+  xy: 1004, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-GraveMarch
+  rotate: false
+  xy: 1338, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-ProfaneStudy
+  rotate: false
+  xy: 1672, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Burial
+  rotate: false
+  xy: 2, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rekindle
+  rotate: false
+  xy: 336, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Plague
+  rotate: false
+  xy: 670, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Dominion
+  rotate: false
+  xy: 1004, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-DarkPetition
+  rotate: false
+  xy: 1338, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Necromancy
+  rotate: false
+  xy: 1672, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Spark
+  rotate: false
+  xy: 2, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rush
+  rotate: false
+  xy: 336, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rummage
+  rotate: false
+  xy: 670, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Shatter
+  rotate: false
+  xy: 1004, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Skirmish
+  rotate: false
+  xy: 1338, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Warren
+  rotate: false
+  xy: 1672, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+
+invocation-cores-2.png
+size: 2004, 1926
+format: RGB888
+filter: Linear,Linear
+repeat: none
+Invocation-Panic
+  rotate: false
+  xy: 2, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Wildfire
+  rotate: false
+  xy: 336, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Hijack
+  rotate: false
+  xy: 670, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Impulse
+  rotate: false
+  xy: 1004, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Kindle
+  rotate: false
+  xy: 1338, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Demolition
+  rotate: false
+  xy: 1672, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Frenzy
+  rotate: false
+  xy: 2, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-EchoBlast
+  rotate: false
+  xy: 336, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Onslaught
+  rotate: false
+  xy: 670, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Inferno
+  rotate: false
+  xy: 1004, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Forage
+  rotate: false
+  xy: 1338, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Hunt
+  rotate: false
+  xy: 1672, 216
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Seedling
+  rotate: false
+  xy: 2, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Trailblaze
+  rotate: false
+  xy: 336, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Renewal
+  rotate: false
+  xy: 670, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Thornhide
+  rotate: false
+  xy: 1004, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Squall
+  rotate: false
+  xy: 1338, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Stampede
+  rotate: false
+  xy: 1672, 430
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Sprout
+  rotate: false
+  xy: 2, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rewild
+  rotate: false
+  xy: 336, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Mist
+  rotate: false
+  xy: 670, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Timberline
+  rotate: false
+  xy: 1004, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Menagerie
+  rotate: false
+  xy: 1338, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Colossus
+  rotate: false
+  xy: 1672, 644
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-WildCall
+  rotate: false
+  xy: 2, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Overwhelm
+  rotate: false
+  xy: 336, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Stillwater
+  rotate: false
+  xy: 670, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Truce
+  rotate: false
+  xy: 1004, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Espionage
+  rotate: false
+  xy: 1338, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-MindSnare
+  rotate: false
+  xy: 1672, 858
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Scorn
+  rotate: false
+  xy: 2, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rupture
+  rotate: false
+  xy: 336, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Rampage
+  rotate: false
+  xy: 670, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Ambush
+  rotate: false
+  xy: 1004, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Covenant
+  rotate: false
+  xy: 1338, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Orchard
+  rotate: false
+  xy: 1672, 1072
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Tithe
+  rotate: false
+  xy: 2, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Pardon
+  rotate: false
+  xy: 336, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-ArcaneBolt
+  rotate: false
+  xy: 670, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Resonance
+  rotate: false
+  xy: 1004, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Compost
+  rotate: false
+  xy: 1338, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Reclamation
+  rotate: false
+  xy: 1672, 1286
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Sunfire
+  rotate: false
+  xy: 2, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-WarCry
+  rotate: false
+  xy: 336, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Expedition
+  rotate: false
+  xy: 670, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Adaptation
+  rotate: false
+  xy: 1004, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Compass
+  rotate: false
+  xy: 1338, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Lens
+  rotate: false
+  xy: 1672, 1500
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Graft
+  rotate: false
+  xy: 2, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Brood
+  rotate: false
+  xy: 336, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Oblivion
+  rotate: false
+  xy: 670, 1714
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1

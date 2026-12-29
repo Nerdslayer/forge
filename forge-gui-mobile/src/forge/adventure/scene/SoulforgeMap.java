@@ -8,6 +8,9 @@ import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.ChampionProgress;
 import forge.adventure.champion.ChampionWeb;
 import forge.adventure.champion.ChampionWeb.Node;
+import forge.adventure.champion.InvocationBuild;
+import forge.adventure.champion.InvocationCore;
+import forge.adventure.champion.SoulforgePart;
 
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -21,14 +24,14 @@ final class SoulforgeMap {
 
     private static final class Camera {
         float scale, dx, dy, fit;
-        ChampionPart located;
+        SoulforgePart located;
     }
 
     static final class Spot {
-        final ChampionPart part;
+        final SoulforgePart part;
         final boolean known;
         float x, y, radius, labelX, labelY, labelWidth;
-        Spot(ChampionPart part, boolean known) {
+        Spot(SoulforgePart part, boolean known) {
             this.part = part;
             this.known = known;
         }
@@ -38,32 +41,53 @@ final class SoulforgeMap {
     private final Map<Slot, Camera> views = new EnumMap<>(Slot.class);
     private final Map<String, Spot> spots = new LinkedHashMap<>();
     private ChampionProgress progress;
-    private ChampionBuild.Pick equipped;
+    private SoulforgePart equipped;
+    private boolean equippedRank;
+    private ChampionWeb cores;
+    private Camera coreCamera;
     private ChampionWeb web;
     private Camera camera;
     private boolean reveal;
-    private ChampionPart selected;
+    private SoulforgePart selected;
     boolean stars = true, crowns = true;
     private float spread;
     float x, y, width, height;
 
     void reset() {
         views.clear();
+        coreCamera = null;
     }
 
     void update(float left, float top, float w, float h, Slot slot, ChampionPart focus, ChampionProgress unlocks,
                 ChampionBuild.Pick picked, boolean debug) {
+        web = focus == null ? webs.computeIfAbsent(slot, ChampionWeb::overview) : ChampionWeb.focus(focus);
+        camera = views.computeIfAbsent(slot, key -> new Camera());
+        equipped = picked == null ? null : picked.part();
+        equippedRank = picked != null && picked.mastered();
+        layout(left, top, w, h, focus, unlocks, debug);
+    }
+
+    void updateCores(float left, float top, float w, float h, InvocationCore focus,
+                     ChampionProgress unlocks, InvocationBuild build, boolean debug) {
+        if (cores == null) cores = ChampionWeb.cores();
+        if (coreCamera == null) coreCamera = new Camera();
+        web = focus == null ? cores : ChampionWeb.focus(focus);
+        camera = coreCamera;
+        equipped = build.core();
+        equippedRank = build.mastered();
+        layout(left, top, w, h, focus, unlocks, debug);
+    }
+
+    private void layout(float left, float top, float w, float h, SoulforgePart focus,
+                        ChampionProgress unlocks, boolean debug) {
         x = left;
         y = top;
         width = w;
         height = h;
         spread = focus == null ? MathUtils.clamp(w / h, 1, 1.45f) : 1;
         progress = unlocks;
-        equipped = picked;
         reveal = debug;
         selected = focus;
-        web = selected == null ? webs.computeIfAbsent(slot, ChampionWeb::overview) : ChampionWeb.focus(selected);
-        camera = views.computeIfAbsent(slot, key -> new Camera());
         spots.clear();
         for (Node node : web.nodes()) {
             boolean known = reveal || progress.visible(node.part());
@@ -71,7 +95,7 @@ final class SoulforgeMap {
                 spots.put(node.part().name(), new Spot(node.part(), known));
             }
         }
-        if (selected == null && camera.scale == 0) fit();
+        if (selected == null && (camera.scale == 0 || (camera.scale == camera.fit && camera.dx == 0 && camera.dy == 0))) fit();
         else position();
     }
 
@@ -79,7 +103,7 @@ final class SoulforgeMap {
         if (selected != null) return;
         float extentX = 0, extentY = 0;
         for (Node node : web.nodes()) {
-            ChampionPart part = node.part();
+            SoulforgePart part = node.part();
             // Include the next playable step, but don't zoom out for a distant multi-color hint.
             if (reveal || progress.unlocked(part) || progress.available(part)) {
                 extentX = Math.max(extentX, Math.abs(node.x()) * spread + 64);
@@ -93,7 +117,7 @@ final class SoulforgeMap {
     }
 
     /** From a search or a focused branch, find the same part at a readable zoom in the full web. */
-    void locate(ChampionPart part) {
+    void locate(SoulforgePart part) {
         Spot found = spot(part);
         if (selected != null || found == null || !found.known) return;
         camera.scale = Math.max(1.03f, camera.fit);
@@ -163,13 +187,13 @@ final class SoulforgeMap {
             for (Spot spot : spots.values()) {
                 if (spot == located || spot.part.parents().isEmpty()) continue;
                 // Keep discovered Hearts legible at the five tips, even when the full web is zoomed out.
-                if (showBranches || (spot.known && !spot.part.base().discount().isEmpty())) placeLabel(spot);
+                if (showBranches || (spot.known && spot.part instanceof ChampionPart p && !p.base().discount().isEmpty())) placeLabel(spot);
             }
         } else {
             for (Spot spot : spots.values()) {
-                boolean used = equipped != null && equipped.part() == spot.part;
+                boolean used = equipped == spot.part;
                 spot.labelY = spot.y + spot.radius + (spot.part == selected || used ? 8 : 4);
-                spot.labelWidth = spot.part == selected ? MathUtils.clamp(spot.part.name().length() * 13, 136, 220)
+                spot.labelWidth = spot.part == selected ? MathUtils.clamp(spot.part.label().length() * 13, 136, 220)
                         : Math.min(136, (width - 150) / 4 - 6);
                 spot.labelX = spot.x - spot.labelWidth / 2;
             }
@@ -182,7 +206,7 @@ final class SoulforgeMap {
 
     private void placeLabel(Spot spot) {
         float size = labelSize();
-        float w = Math.min(148, size * (.76f * spot.part.name().length() + 1.4f));
+        float w = Math.min(148, size * (.76f * spot.part.label().length() + 1.4f));
         float gap = spot.radius + 5;
         for (int option = 0; option < 8; option++) {
             float left = spot.x - w / 2, top = spot.y + gap;
@@ -197,9 +221,21 @@ final class SoulforgeMap {
         // Starters can be boxed in between the center and their own children. Try a narrower
         // caption just under the icon before dropping the label like an ordinary branch.
         if (spot.part.parents().isEmpty()) {
-            float compact = size * (.64f * spot.part.name().length() + .45f);
+            float compact = size * (.64f * spot.part.label().length() + .45f);
             for (int offset : STARTER_OFFSETS) {
                 if (place(spot, spot.x - compact / 2 + offset, spot.y + gap - 2, compact, size + 8)) return;
+            }
+            // At full zoom-out the five colorless Cores occupy the usual space below Healing.
+            // Try the gaps along the sides of each colored entry before giving up its caption.
+            if (spot.part instanceof InvocationCore && !spot.part.central()) {
+                float h = size + 8;
+                for (int shift = 0; shift <= 9; shift++) {
+                    float offset = (shift % 2 == 0 ? 2 : -2) * ((shift + 1) / 2);
+                    float side = spot.y + offset - h / 2;
+                    if (place(spot, spot.x + gap - 3, side, compact, h)
+                            || place(spot, spot.x - gap + 3 - compact, side, compact, h)
+                            || place(spot, spot.x + offset - compact / 2, spot.y - gap + 3 - h, compact, h)) return;
+                }
             }
         }
     }
@@ -217,8 +253,12 @@ final class SoulforgeMap {
         for (Spot other : spots.values()) {
             if (spot == other) continue;
             float r = other.radius + 4;
-            if (other.x + r > left && other.x - r < left + w && other.y + r > top && other.y - r < top + h)
-                return false;
+            if (other.x + r > left && other.x - r < left + w && other.y + r > top && other.y - r < top + h) {
+                if (!(spot.part instanceof InvocationCore) || !spot.part.parents().isEmpty()) return false;
+                float dx = MathUtils.clamp(other.x, left, left + w) - other.x;
+                float dy = MathUtils.clamp(other.y, top, top + h) - other.y;
+                if (dx * dx + dy * dy < (other.radius + 1) * (other.radius + 1)) return false;
+            }
             if (other.labelWidth > 0 && other.labelX + other.labelWidth + 3 > left && other.labelX < left + w + 3
                     && other.labelY + h + 3 > top && other.labelY < top + h + 3) return false;
         }
@@ -263,7 +303,7 @@ final class SoulforgeMap {
         return best == null ? current : best;
     }
 
-    Spot spot(ChampionPart part) {
+    Spot spot(SoulforgePart part) {
         return part == null ? null : spots.get(part.name());
     }
 
@@ -330,9 +370,9 @@ final class SoulforgeMap {
     }
 
     private void node(SoulforgeSkin g, Spot spot, boolean hover) {
-        ChampionPart part = spot.part;
+        SoulforgePart part = spot.part;
         boolean owned = progress.unlocked(part), ready = progress.ready(part);
-        boolean used = equipped != null && equipped.part().equals(part);
+        boolean used = equipped == part;
         int color = tint(part.color());
         float cx = spot.x, cy = spot.y, r = spot.radius;
         if (selected == null && camera.located == part) {
@@ -345,8 +385,15 @@ final class SoulforgeMap {
         }
         if (used || part == selected) g.icon("ring", cx, cy, 2.42f * r, color, 1);
         g.icon("disc", cx, cy + 2, r * 2 + 3, INK, .85f);
+        // Below one pixel the atlas outline disappears. Paint a solid rim behind small nodes.
+        boolean small = r < 24;
+        int rim = hover ? WHITE : ready ? ICE : color;
+        if (spot.known && part instanceof InvocationCore core && core.otherColor() != 0) {
+            g.icon(small ? "disc" : "ring", cx, cy, 2 * r + Math.max(6, .23f * r), tint(core.otherColor()), opacity);
+        }
+        if (small) g.icon("disc", cx, cy, 2 * r + 2.5f, rim, opacity);
         g.icon("node", cx, cy, 2 * r, WHITE, 1);
-        g.icon("ring", cx, cy, 2 * r + 1, hover ? WHITE : ready ? ICE : color, opacity);
+        if (!small) g.icon("ring", cx, cy, 2 * r + 1, rim, opacity);
         if (owned || hover) g.icon("halo", cx, cy, r * 1.95f, color, .29f);
         g.icon(spot.known ? part.icon() : "mystery", cx, cy, 1.32f * r, color, opacity);
         if (r >= 10 && spot.known) {
@@ -355,18 +402,22 @@ final class SoulforgeMap {
             else if (!owned && r >= 18) badge(g, "locked", cx + r * .72f, cy + r * .69f, r, FAINT);
             if (progress.tracked() == part) badge(g, "star", cx - r * .75f, cy - r * .65f, r, GOLD);
             else if (progress.isNew(part)) badge(g, "spark", cx - r * .75f, cy - r * .65f, r, MINT);
-            if (crowns && progress.mastered(part)) badge(g, "master", cx, cy - r, r, GOLD);
-            else if (used && ready) badge(g, "ready", cx, cy - r, r, ICE);
+            if (crowns && progress.mastered(part)) {
+                if (r >= 15 || hover) badge(g, "master", cx, cy - r, r, GOLD);
+                else g.icon("disc", cx, cy - r, 4, GOLD, 1);
+            } else if (used && ready) badge(g, "ready", cx, cy - r, r, ICE);
         }
         if (selected == null && spot.labelWidth == 0) return;
         float labelY = spot.labelY;
         float size = selected == null ? labelSize() : part == selected ? 17 : 13;
-        String name = spot.known ? part.name() : "Unknown";
+        String name = spot.known ? part.label() : "Unknown";
         float limit = spot.labelWidth;
         if (selected == null) cx = spot.labelX + spot.labelWidth / 2;
-        float w = Math.min(g.measure(name, size, false) + 12, limit);
+        float measured = g.measure(name, size, false);
+        float w = Math.min(measured + 12, limit);
+        float captionSize = size * Math.min(1, (w - 7) / measured);
         g.fill(cx - w / 2, labelY, w, size + 8, INK, .96f);
-        g.text(name, cx - w / 2 + 3, labelY, w - 6, size + 8, size, owned || part == selected ? color : PAPER, Align.center);
+        g.text(name, cx - w / 2 + 3, labelY, w - 6, size + 8, captionSize, owned || part == selected ? color : PAPER, Align.center);
         if (selected != null && part != selected) {
             boolean parent = selected.parents().contains(part.name());
             g.fill(cx - 33, labelY + size + 8, 66, 18, INK, .95f);
@@ -382,10 +433,10 @@ final class SoulforgeMap {
     }
 
     private void tooltip(SoulforgeSkin g, Spot hover) {
-        ChampionPart part = hover.part;
+        SoulforgePart part = hover.part;
         boolean mastered = progress.mastered(part);
-        boolean rank = equipped != null && equipped.part() == part ? equipped.mastered() : mastered;
-        String effect = SoulforgePreview.effect(part, rank);
+        boolean rank = equipped == part ? equippedRank : mastered;
+        String effect = SoulforgeIndex.effect(part, rank);
         float w = 300, textWidth = w - 28;
         float effectH = g.paragraphHeight(effect, textWidth, 12);
         float h = 83 + effectH;
@@ -394,7 +445,7 @@ final class SoulforgeMap {
         if (top < y + 4) top = hover.y + hover.radius + 13;
         int color = tint(part.color());
         g.box(left, top, w, h, INK, color);
-        g.heading(part.name(), left + 14, top + 5, textWidth - 20, 30, 17, color, Align.left);
+        g.heading(part.label(), left + 14, top + 5, textWidth - 20, 30, 17, color, Align.left);
         if (rank) g.icon("master", left + w - 21, top + 20, 20, GOLD, 1);
         g.paragraph(effect, left + 14, top + 40, textWidth, effectH + 1, 12, CREAM, false);
         g.fill(left + 14, top + h - 32, textWidth, 1, color, .42f);

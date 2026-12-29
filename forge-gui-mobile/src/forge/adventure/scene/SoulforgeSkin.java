@@ -36,7 +36,7 @@ final class SoulforgeSkin implements Disposable {
 
     private final Map<String, TextureRegion> icons = new HashMap<>();
     private static final int SYMBOL_BASE = 0xe000;
-    private static final String SYMBOLS = "TXWUBRG0123456789";
+    private static final String SYMBOLS = "TXWUBRGC0123456789";
     private final TextureRegion[] symbols = new TextureRegion[SYMBOLS.length()];
     private final TextureAtlas art = Config.instance().getAtlas(SoulforgeCard.ART_ATLAS);
     private final GlyphLayout layout = new GlyphLayout();
@@ -54,7 +54,9 @@ final class SoulforgeSkin implements Disposable {
         for (TextureAtlas.AtlasRegion sprite : Config.instance().getAtlas("ui/soulforge.atlas").getRegions()) {
             icons.put(sprite.name, sprite);
         }
-        pixel = icons.get("dot");
+        // Keep thin lines opaque when minifying the other sprites on a large web.
+        TextureRegion dot = icons.get("dot");
+        pixel = new TextureRegion(dot, dot.getRegionWidth() / 2, dot.getRegionHeight() / 2, 1, 1);
         // Reserve glyph advances in both fonts so a tap cost or Ward symbol wraps with its sentence.
         for (int i = 0; i < symbols.length; i++) {
             var image = Forge.getAssets().manaImages().get(SYMBOLS.substring(i, i + 1));

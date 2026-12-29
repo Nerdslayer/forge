@@ -77,6 +77,12 @@ final class SoulforgePreview {
         float manaWidth = Math.min(space * .62f, Math.max(space * .45f, space - titleWidth * .77f));
         float pip = Math.min(w * .076f, manaWidth / Math.max(count, 1) - 2);
         float nameWidth = space - count * (pip + 2);
+        String title = name;
+        // Let the workshop thumbnail show which Core this is instead of "Invocation of ...".
+        if (allowRename && stats == null && titleWidth * .73f > nameWidth && name.startsWith("Invocation of ")) {
+            title = name.substring("Invocation of ".length());
+            titleWidth = g.measure(title, w * .055f, true);
+        }
 
         g.box(x, y, w, h, 0x191824, preview ? MINT : 0x967346);
         g.box(x + 5, y + 5, w - 10, h - 10, 0x8d643f, GOLD);
@@ -88,7 +94,7 @@ final class SoulforgePreview {
             g.box(x + 8, row, w - 16, titleH, CREAM, DARK);
             g.sprite("gradient", x + 10, row + 1, w - 20, titleH - 2, 0xe2c087, .56f);
         }
-        g.heading(name, x + 15, y + 10, nameWidth, titleH, w * .055f, DARK, Align.left);
+        g.heading(title, x + 15, y + 10, nameWidth, titleH, w * .055f, DARK, Align.left);
         if (allowRename) {
             float dx = Math.min(titleWidth, nameWidth);
             g.icon("pen", x + 25 + dx, y + 10 + titleH / 2, w * .047f, DARK, .7f);
