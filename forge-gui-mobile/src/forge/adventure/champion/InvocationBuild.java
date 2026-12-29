@@ -10,12 +10,12 @@ public record InvocationBuild(InvocationCore core, boolean instant, boolean mast
     public InvocationBuild {
         Objects.requireNonNull(core);
         // A speed-locked Core also normalizes a saved deck or a switch from another Core.
-        if (!core.supports(instant)) instant = !instant;
+        if (!supports(core, modifiers, instant)) instant = !instant;
         if (customName != null && !ChampionBuild.validName(customName)) {
             throw new IllegalArgumentException("Invalid Invocation name");
         }
         modifiers = Map.copyOf(modifiers);
-        if (modifiers.keySet().stream().anyMatch(m -> !m.supports(core))
+        if (!supports(core, modifiers, instant) || modifiers.keySet().stream().anyMatch(m -> !m.supports(core))
                 || modifiers.keySet().stream().map(m -> m.slot).distinct().count() != modifiers.size()) {
             throw new IllegalArgumentException("Incompatible Invocation parts");
         }
@@ -66,6 +66,21 @@ public record InvocationBuild(InvocationCore core, boolean instant, boolean mast
         return new InvocationBuild(core, instant, mastered, customName, copy);
     }
 
+    public InvocationModifier part(InvocationModifier.Slot slot) {
+        for (var part : modifiers.keySet()) if (part.slot == slot) return part;
+        return null;
+    }
+
+    private static boolean supports(InvocationCore core, Map<InvocationModifier, Boolean> parts, boolean fast) {
+        if (!core.supports(fast)) return false;
+        for (var part : parts.keySet()) if (!part.supportsSpeed(fast)) return false;
+        return true;
+    }
+
+    public boolean supports(boolean fast) {
+        return supports(core, modifiers, fast);
+    }
+
     public boolean has(InvocationModifier part) {
         return modifiers.containsKey(part);
     }
@@ -82,11 +97,11 @@ public record InvocationBuild(InvocationCore core, boolean instant, boolean mast
 
     String scriptCost(boolean fast) {
         String cost = core.cost(fast, mastered);
-        if (cost == null) throw new IllegalArgumentException("Unsupported speed for " + core);
+        if (!supports(fast)) throw new IllegalArgumentException("Unsupported speed for " + core);
         int pos = 0;
         while (pos < cost.length() && Character.isDigit(cost.charAt(pos))) pos++;
         int generic = pos == 0 ? 0 : Integer.parseInt(cost.substring(0, pos));
-        for (var modifier : modifiers.keySet()) generic += modifier.generic;
+        for (var entry : modifiers.entrySet()) generic += entry.getKey().generic(entry.getValue());
         StringBuilder mana = new StringBuilder();
         if (generic > 0) mana.append(generic);
         for (; pos < cost.length(); pos++) {
@@ -97,7 +112,7 @@ public record InvocationBuild(InvocationCore core, boolean instant, boolean mast
     }
 
     public String cost(boolean fast) {
-        return core.supports(fast) ? "{" + scriptCost(fast).replace(" ", "}{") + "}" : "";
+        return supports(fast) ? "{" + scriptCost(fast).replace(" ", "}{") + "}" : "";
     }
 
     public InvocationCard card() {

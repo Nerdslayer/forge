@@ -10,6 +10,7 @@ import forge.adventure.champion.ChampionWeb;
 import forge.adventure.champion.ChampionWeb.Node;
 import forge.adventure.champion.InvocationBuild;
 import forge.adventure.champion.InvocationCore;
+import forge.adventure.champion.InvocationModifier;
 import forge.adventure.champion.SoulforgePart;
 
 import java.util.EnumMap;
@@ -44,7 +45,9 @@ final class SoulforgeMap {
     private SoulforgePart equipped;
     private boolean equippedRank;
     private ChampionWeb cores;
-    private Camera coreCamera;
+    private Camera coreCamera, shapeCamera;
+    private ChampionWeb shapes;
+    private InvocationCore matchingCore;
     private ChampionWeb web;
     private Camera camera;
     private boolean reveal;
@@ -55,11 +58,12 @@ final class SoulforgeMap {
 
     void reset() {
         views.clear();
-        coreCamera = null;
+        coreCamera = shapeCamera = null;
     }
 
     void update(float left, float top, float w, float h, Slot slot, ChampionPart focus, ChampionProgress unlocks,
                 ChampionBuild.Pick picked, boolean debug) {
+        matchingCore = null;
         web = focus == null ? webs.computeIfAbsent(slot, ChampionWeb::overview) : ChampionWeb.focus(focus);
         camera = views.computeIfAbsent(slot, key -> new Camera());
         equipped = picked == null ? null : picked.part();
@@ -69,6 +73,7 @@ final class SoulforgeMap {
 
     void updateCores(float left, float top, float w, float h, InvocationCore focus,
                      ChampionProgress unlocks, InvocationBuild build, boolean debug) {
+        matchingCore = null;
         if (cores == null) cores = ChampionWeb.cores();
         if (coreCamera == null) coreCamera = new Camera();
         web = focus == null ? cores : ChampionWeb.focus(focus);
@@ -78,13 +83,31 @@ final class SoulforgeMap {
         layout(left, top, w, h, focus, unlocks, debug);
     }
 
+    void updateShapes(float left, float top, float w, float h, InvocationModifier focus,
+                      ChampionProgress unlocks, InvocationBuild build, InvocationCore current, boolean debug) {
+        if (shapes == null) shapes = ChampionWeb.shapes();
+        if (shapeCamera == null) shapeCamera = new Camera();
+        web = focus == null ? shapes : ChampionWeb.focus(focus);
+        matchingCore = current;
+        camera = shapeCamera;
+        equipped = build.part(InvocationModifier.Slot.Shape);
+        equippedRank = equipped instanceof InvocationModifier mod && build.usesMastery(mod);
+        layout(left, top, w, h, focus, unlocks, debug);
+    }
+
+    private boolean fits(SoulforgePart part) {
+        return matchingCore == null || !(part instanceof InvocationModifier mod) || mod.supports(matchingCore);
+    }
+
     private void layout(float left, float top, float w, float h, SoulforgePart focus,
                         ChampionProgress unlocks, boolean debug) {
         x = left;
         y = top;
         width = w;
         height = h;
-        spread = focus == null ? MathUtils.clamp(w / h, 1, 1.45f) : 1;
+        // A short Shape branch can use the width of a landscape panel without crowding its hub.
+        spread = focus != null ? 1 : matchingCore != null ? MathUtils.clamp(w / h * 1.12f, 1, 2.8f)
+                : MathUtils.clamp(w / h, 1, 1.45f);
         progress = unlocks;
         reveal = debug;
         selected = focus;
@@ -170,6 +193,7 @@ final class SoulforgeMap {
                 spot.x = originX() + (solo ? 0 : node.x() * camera.scale * (spot.part.central() ? 1 : spread));
                 spot.y = originY() + (solo ? 0 : node.y() * camera.scale);
                 float radius = spot.part.central() ? 29 : spot.part.parents().isEmpty() ? 37 : camera.scale < .65f ? 36 : 31;
+                if (matchingCore != null) radius = spot.part.central() ? 34 : 39;
                 spot.radius = MathUtils.clamp(radius * camera.scale, 8, 53);
             } else {
                 spot.x = originX() + node.x() * (width / 2 - 75);
@@ -201,7 +225,7 @@ final class SoulforgeMap {
     }
 
     private float labelSize() {
-        return MathUtils.clamp(camera.scale * 14, 10, 14);
+        return MathUtils.clamp(camera.scale * 14, matchingCore != null ? 11 : 10, 14);
     }
 
     private void placeLabel(Spot spot) {
@@ -373,13 +397,17 @@ final class SoulforgeMap {
         SoulforgePart part = spot.part;
         boolean owned = progress.unlocked(part), ready = progress.ready(part);
         boolean used = equipped == part;
-        int color = tint(part.color());
+        boolean compatible = !spot.known || fits(part);
+        int color = compatible || hover || part == selected ? tint(part.color()) : FAINT;
         float cx = spot.x, cy = spot.y, r = spot.radius;
         if (selected == null && camera.located == part) {
             g.icon("halo", cx, cy, r * 5.1f, GOLD, .8f);
             g.icon("fit", cx, cy, r * 3.2f, GOLD, 1);
         }
         float opacity = owned || ready || hover || part == selected || r < 17 ? 1 : .78f;
+        if (compatible && matchingCore != null && spot.known && selected == null) {
+            g.icon("ring", cx, cy, 2 * r + 7, MINT, .95f);
+        }
         if (used || ready || hover || part == selected || progress.tracked() == part) {
             g.icon("halo", cx, cy, 4.6f * r, ready ? ICE : color, .78f);
         }
@@ -437,6 +465,9 @@ final class SoulforgeMap {
         boolean mastered = progress.mastered(part);
         boolean rank = equipped == part ? equippedRank : mastered;
         String effect = SoulforgeIndex.effect(part, rank);
+        if (matchingCore != null) {
+            effect += "\n" + (fits(part) ? "Fits " + matchingCore.label() + "." : "Choose another Core to use this Shape.");
+        }
         float w = 300, textWidth = w - 28;
         float effectH = g.paragraphHeight(effect, textWidth, 12);
         float h = 83 + effectH;

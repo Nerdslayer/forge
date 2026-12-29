@@ -87,6 +87,10 @@ public final class ChampionWeb {
         return overview(List.of(InvocationCore.values()));
     }
 
+    public static ChampionWeb shapes() {
+        return overview(InvocationModifier.SHAPES);
+    }
+
     private static ChampionWeb overview(List<? extends SoulforgePart> parts) {
         ChampionWeb web = new ChampionWeb();
         Map<SoulforgePart, Integer> depths = new HashMap<>();
@@ -177,7 +181,8 @@ public final class ChampionWeb {
             for (String name : child.parents()) {
                 Node from = web.nodes.get(name);
                 SoulforgePart parent = from.part;
-                if (parent.color() == child.color() || (side(parent, child) != 0 && child.parents().size() <= 2
+                if (parent.color() == child.color() || (parent instanceof InvocationModifier && parent.central()
+                        && to.distance() <= 320) || (side(parent, child) != 0 && child.parents().size() <= 2
                         && Math.hypot(from.x - to.x, from.y - to.y) <= (child.position() == null ? 265 : 380))) {
                     web.links.add(new Link(from, to));
                 }
@@ -194,7 +199,8 @@ public final class ChampionWeb {
         for (int i = 0; i < 5; i++) lanes.add(new ArrayList<>());
         List<SoulforgePart> central = new ArrayList<>();
         List<? extends SoulforgePart> parts = center instanceof ChampionPart part
-                ? ChampionPart.in(part.slot()) : List.of(InvocationCore.values());
+                ? ChampionPart.in(part.slot()) : center instanceof InvocationModifier ? InvocationModifier.SHAPES
+                : List.of(InvocationCore.values());
         for (SoulforgePart other : parts) {
             if (other.parents().contains(center.name()) || center.parents().contains(other.name())) {
                 if (other.central()) central.add(other);

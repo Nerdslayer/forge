@@ -25,7 +25,7 @@ public final class ChampionProgress {
     public boolean canEquip(InvocationBuild build) {
         if (!unlocked(build.core()) || (build.mastered() && !mastered(build.core()))) return false;
         for (var entry : build.modifiers().entrySet()) {
-            if (entry.getValue() && !mastered(entry.getKey())) return false;
+            if (!unlocked(entry.getKey()) || (entry.getValue() && !mastered(entry.getKey()))) return false;
         }
         return true;
     }
@@ -47,9 +47,13 @@ public final class ChampionProgress {
         return unseen.contains(part.key());
     }
 
+    private static boolean spellKey(String key) {
+        return key.startsWith("core:") || key.startsWith("modifier:");
+    }
+
     public int newCount(boolean spells) {
         int total = 0;
-        for (String key : unseen) if (key.startsWith("core:") == spells) total++;
+        for (String key : unseen) if (spellKey(key) == spells) total++;
         return total;
     }
 
@@ -58,7 +62,7 @@ public final class ChampionProgress {
     }
 
     public void markAllSeen(boolean spells) {
-        unseen.removeIf(key -> key.startsWith("core:") == spells);
+        unseen.removeIf(key -> spellKey(key) == spells);
     }
 
     public boolean available(SoulforgePart part) {

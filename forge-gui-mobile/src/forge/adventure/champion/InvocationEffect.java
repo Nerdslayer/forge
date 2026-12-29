@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static forge.adventure.champion.InvocationCore.*;
+import static forge.adventure.champion.InvocationModifier.*;
 
 /**
  * One evaluation produces numeric Forge instructions, printed rules, and annotated workshop text.
@@ -55,50 +56,55 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
         return new InvocationEffect(steps, join(support, List.of(lines)), text, description);
     }
 
-    static InvocationEffect of(InvocationCore core, int magnitude, boolean split) {
+    static InvocationEffect of(InvocationCore core, int magnitude, InvocationModifier shape, boolean mastered) {
         // Only explicit life changes may cross zero. All other amounts floor at zero.
         int m = Math.max(0, magnitude);
         int half = m / 2;
-        String targets = split ? TWO : "";
-        String creature = split ? "up to two target creatures" : "target creature";
+        boolean split = shape == Split;
+        boolean wave = shape == Tempest;
+        boolean exile = shape == Banish;
+        int extra = shape == Curation ? extraCards(mastered) : 0;
+        String counter = COUNTER + (shape == Rebuttal ? ".nonCreature" : "");
+        String spell = shape == Rebuttal ? "target noncreature spell" : "target spell";
         return switch (core) {
             case Healing -> life(2 * magnitude, "2M");
             case Dampen, Growth, Blight, Rush, Veil, Sanctuary, Skirmish, Thornhide,
-                    Bulwark, Stampede, Rampage, Frenzy -> combat(core, m, split);
-            case Dread, Extort -> discard(core == Dread ? 1 : 2, magnitude);
-            case Ember -> scaled("DealDamage | ValidTgts$ Opponent | NumDmg$ " + m,
-                    "CARDNAME deals %s damage to target opponent.", "M", m);
+                    Bulwark, Stampede, Rampage, Frenzy -> combat(core, m, shape);
+            case Dread, Extort -> discard(core == Dread ? 1 : 2, magnitude, shape);
+            case Ember -> burn(m, shape, true);
 
-            case Muster -> tokens("w_1_1_soldier", "1/1 white Soldier", half, HALF);
-            case Rebuke -> scaled(EXILE + "Creature.tapped+powerLE" + m + targets,
+            case Muster, Warren, Sprout -> squad(core, m, shape);
+            case Rebuke -> wave ? scaled("ChangeZoneAll | Origin$ Battlefield | Destination$ Exile"
+                    + " | ChangeType$ Creature.OppCtrl+tapped+powerLE" + m,
+                    "Exile all tapped creatures your opponents control with power %s or less.", "M", m)
+                    : scaled(EXILE + "Creature.tapped+powerLE" + m + (split ? TWO : ""),
                     "Exile " + (split ? "up to two target tapped creatures" : "target tapped creature")
                             + " with power %s or less.", "M", m);
             case Relief -> life(m, "M").then(draw(1));
-            case Rescue, Homecoming, Rekindle, Exhumation, Renewal, Reclamation -> recover(core, m);
+            case Rescue, Homecoming, Rekindle, Exhumation, Renewal, Reclamation -> recover(core, m, shape);
             case Rally, WarCry, Overwhelm -> team(core, half);
-            case Dissolve, Shatter, Rewild, Rupture, Absolution, Oblivion -> removal(core, m);
+            case Dissolve, Shatter, Rewild, Rupture, Absolution, Oblivion -> removal(core, m, exile);
             case Skywatch -> tokens("w_1_1_spirit_flying", "1/1 white Spirit", half, HALF);
             case Armory -> scaled(SEARCH + "Hand | ChangeType$ Aura.cmcLE" + m + ",Equipment.cmcLE" + m,
                     "Search your library for an Aura or Equipment card with mana value %s or less, reveal it, "
                             + "put it into your hand, then shuffle.", "M", m);
-            case Benediction, Graft, Seedling, Orchard, Adaptation -> counters(core, m, split);
+            case Benediction, Graft, Seedling, Orchard, Adaptation -> counters(core, m, shape);
             case Vanguard -> fixed("PutCounterAll | ValidCards$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ 1",
                     "Put a +1/+1 counter on each creature you control.").then(life(m, "M"));
-            case Judgment -> fixed("DestroyAll | ValidCards$ Creature", "Destroy all creatures.").then(life(m, "M"));
+            case Judgment, Wildfire, Plague, Inferno -> sweep(core, m, shape);
             case Seraphim -> fixed("Token | TokenScript$ w_4_4_angel_flying | TokenOwner$ You",
                     "Create a 4/4 white Angel creature token with flying.").then(life(m, "M"));
 
-            case Study, Archives -> scaledDraw(half);
-            case Undertow, Rebound -> bounce(m, split).then(core == Rebound ? draw(1) : EMPTY);
-            case Foresight, Lens -> scry(m).then(draw(1));
+            case Study, Archives -> drawCards(half, true, extra);
+            case Undertow, Rebound -> bounce(m, shape).then(core == Rebound ? draw(1) : EMPTY);
+            case Foresight, Lens -> selection(m, shape).then(draw(1));
             case Erosion -> scaled("Mill | ValidTgts$ Opponent | NumCards$ " + 2 * m,
                     "Target opponent mills %s cards.", "2M", 2 * m);
-            case Leak, Resonance -> tax(m).then(core == Resonance ? draw(1) : EMPTY);
-            case Icebind -> fixed("Tap | ValidTgts$ Creature" + targets, "Tap " + creature + ".")
-                    .then(m == 0 ? omitted("stun counters", "M") : scaled("PutCounter | Defined$ Targeted | CounterType$ STUN | CounterNum$ " + m,
-                            "Put %s stun " + plural(m, "counter") + " on " + (split ? "each of them." : "it."), "M", m));
-            case Survey, Undercurrent, Forage, Menagerie, Compost -> dig(core, m);
-            case Denial -> scaled(COUNTER + ".cmcLE" + m, "Counter target spell with mana value %s or less.", "M", m);
+            case Leak, Resonance -> tax(m, counter, spell).then(core == Resonance ? draw(1) : EMPTY);
+            case Icebind -> freeze(m, shape);
+            case Survey, Undercurrent, Forage, Menagerie, Compost -> dig(core, m, shape);
+            case Denial -> scaled(counter + (shape == Rebuttal ? "+" : ".") + "cmcLE" + m,
+                    "Counter " + spell + " with mana value %s or less.", "M", m);
             case Reflection -> scaled("CopyPermanent | ValidTgts$ Creature.YouCtrl+cmcLE" + m,
                     "Create a token that's a copy of target creature you control with mana value %s or less.", "M", m);
             case Commandeer -> scaled("GainControl | ValidTgts$ Creature.cmcLE" + m,
@@ -106,24 +112,22 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
             case Deluge -> scaled("ChangeZoneAll | ChangeType$ Creature.attacking+powerLE" + m
                             + " | Origin$ Battlefield | Destination$ Hand",
                     "Return all attacking creatures with power %s or less to their owners' hands.", "M", m);
-            case BorrowedTime -> scry(m).then("AddTurn | NumTurns$ 1", "Take an extra turn after this one.")
+            case BorrowedTime -> selection(m, shape).then("AddTurn | NumTurns$ 1", "Take an extra turn after this one.")
                     .then("ChangeZone | Origin$ Stack | Destination$ Exile", "Exile CARDNAME.");
 
-            case BloodBargain -> draw(2).then(life(magnitude, "M"));
+            case BloodBargain -> drawCards(2, false, extra).then(life(magnitude, "M"));
             case Tribute -> fixed("Sacrifice | ValidTgts$ Opponent | SacValid$ Creature",
                     "Target opponent sacrifices a creature of their choice.").then(loss(m, "That player", "Targeted"));
             case Interrogate, MindSnare -> inspectHand(m).then(core == MindSnare
                     ? fixed("Surveil | Amount$ 1", "Surveil 1.") : EMPTY);
-            case Thirst, Sunfire -> burn(m, false).then(life(m, "M"));
-            case Execution -> fixed("Destroy | ValidTgts$ Creature", "Destroy target creature.").then(life(magnitude, "M"));
+            case Thirst, Sunfire -> burn(m, shape, false).then(life(m, "M"));
+            case Execution -> fixed(destroy(exile) + "Creature", verb(exile) + " target creature.").then(life(magnitude, "M"));
             case GraveMarch -> tokens("b_2_2_zombie", "2/2 black Zombie", half, HALF);
             case ProfaneStudy -> (m == 0 ? omitted("surveil", "M") : scaled("Surveil | Amount$ " + m, "Surveil %s.", "M", m))
-                    .then(draw(2)).then("LoseLife | Defined$ You | LifeAmount$ 2", "You lose 2 life.");
-            case Burial -> scaled(SEARCH + "Graveyard | ChangeType$ Creature.cmcLE" + m,
-                    "Search your library for a creature card with mana value %s or less, "
+                    .then(drawCards(2, false, extra)).then("LoseLife | Defined$ You | LifeAmount$ 2", "You lose 2 life.");
+            case Burial -> scaled(SEARCH + "Graveyard | ChangeType$ " + recoverTypes(shape, false, m),
+                    "Search your library for " + (shape == Salvage ? "an artifact or creature" : "a creature") + " card with mana value %s or less, "
                             + "put it into your graveyard, then shuffle.", "M", m);
-            case Plague -> scaled("PumpAll | ValidCards$ Creature | NumAtt$ -" + m + " | NumDef$ -" + m + " | IsCurse$ True",
-                    "All creatures get %s until end of turn.", "-M/-M", "-" + m + "/-" + m);
             case Dominion -> dominion(m);
             case DarkPetition -> scaled(SEARCH + "Hand | ChangeType$ Card.cmcLE" + m,
                     "Search your library for a card with mana value %s or less, reveal it, "
@@ -131,22 +135,18 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
             case Necromancy -> fixed(RETURN + "Battlefield | GainControl$ True | ValidTgts$ Creature",
                     "Put target creature card from a graveyard onto the battlefield under your control.").then(life(magnitude, "M"));
 
-            case Spark, ArcaneBolt -> burn(m, split).then(core == ArcaneBolt ? draw(1) : EMPTY);
-            case Rummage -> scaledDraw(half).then("Discard | Defined$ You | NumCards$ 1 | Mode$ TgtChoose", "Discard a card.");
-            case Warren -> tokens("r_1_1_goblin", "1/1 red Goblin", half, HALF);
+            case Spark, ArcaneBolt -> burn(m, shape, false).then(core == ArcaneBolt ? draw(1) : EMPTY);
+            case Rummage -> drawCards(half, true, extra).then("Discard | Defined$ You | NumCards$ 1 | Mode$ TgtChoose", "Discard a card.");
             case Panic -> m == 0 ? omitted("blocking restriction", "M") : scaled("Pump | ValidTgts$ Creature | TargetMin$ 0 | TargetMax$ " + m
                             + " | KW$ HIDDEN CARDNAME can't block. | IsCurse$ True",
                     "Up to %s target " + plural(m, "creature") + " can't block this turn.", "M", m);
-            case Wildfire, Inferno -> scaled("DamageAll | NumDmg$ " + m + " | ValidCards$ Creature"
-                            + (core == Inferno ? " | ValidPlayers$ Player" : ""),
-                    "CARDNAME deals %s damage to each creature" + (core == Inferno ? " and each player." : "."), "M", m);
             case Hijack -> scaled("GainControl | ValidTgts$ Creature.powerLE" + m + " | LoseControl$ EOT | Untap$ True | AddKWs$ Haste",
                     "Gain control of target creature with power %s or less until end of turn. Untap it. "
                             + "It gains haste until end of turn.", "M", m);
             case Impulse -> impulse(half);
             case Kindle -> scaled("Mana | Produced$ R | Amount$ " + m + " | AILogic$ ManaRitual | AINoRecursiveCheck$ True",
                     "Add %s.", "M × {R}", "{R}".repeat(m));
-            case Demolition -> fixed("Destroy | ValidTgts$ Artifact", "Destroy target artifact.")
+            case Demolition -> fixed(destroy(exile) + "Artifact", verb(exile) + " target artifact.")
                     .then(m == 0 ? omitted("damage to the controller", "M") : scaled("DealDamage | Defined$ TargetedController | NumDmg$ " + m,
                             "CARDNAME deals %s damage to that artifact's controller.", "M", m));
             case EchoBlast -> scaled("CopySpellAbility | ValidTgts$ Instant.cmcLE" + m + ",Sorcery.cmcLE" + m
@@ -159,12 +159,11 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
                             "After this main phase, there is an additional combat phase followed by an additional main phase.");
 
             case Hunt -> hunt(m);
-            case Trailblaze -> ramp(1, false).then(life(m, "M"));
-            case Squall -> scaled("Destroy | ValidTgts$ Creature.withFlying+powerLE" + m,
-                    "Destroy target creature with flying and power %s or less.", "M", m);
-            case Sprout -> tokens("g_1_1_saproling", "1/1 green Saproling", m, "M");
+            case Trailblaze -> ramp(1, false, shape).then(life(m, "M"));
+            case Squall -> scaled(destroy(exile) + "Creature.withFlying+powerLE" + m,
+                    verb(exile) + " target creature with flying and power %s or less.", "M", m);
             case Mist -> life(m, "M").then("Fog", "Prevent all combat damage that would be dealt this turn.");
-            case Timberline -> ramp(half, true);
+            case Timberline -> ramp(half, true, shape);
             case Colossus -> scaled("PutCounter | ValidTgts$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ " + m,
                     "Put %s +1/+1 counters on target creature you control.", "M", m);
             case WildCall -> scaled(SEARCH + "Battlefield | ChangeType$ Creature.Green+cmcLE" + m + " | Tapped$ True",
@@ -173,20 +172,20 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
 
             case Stillwater -> (m == 0 ? omitted("tap effect", "M") : scaled("Tap | ValidTgts$ Creature | TargetMin$ 0 | TargetMax$ " + m,
                     "Tap up to %s target " + plural(m, "creature") + ".", "M", m)).then(draw(1));
-            case Truce -> fixed(COUNTER, "Counter target spell.").then(life(m, "M"));
+            case Truce -> fixed(counter, "Counter " + spell + ".").then(life(m, "M"));
             case Espionage -> (m == 0 ? omitted("mill effect", "M") : scaled("Mill | ValidTgts$ Opponent | NumCards$ " + m,
-                    "Target opponent mills %s " + plural(m, "card") + ".", "M", m)).then(draw(2));
-            case Scorn -> scorn(m);
+                    "Target opponent mills %s " + plural(m, "card") + ".", "M", m)).then(drawCards(2, false, extra));
+            case Scorn -> scorn(m, shape);
             case Ambush -> ambush(m);
             case Covenant -> fixed("Token | TokenOwner$ You | TokenScript$ g_3_3_centaur",
                     "Create a 3/3 green Centaur creature token.").then(life(m, "M"));
             case Tithe -> scaled("LoseLife | ValidTgts$ Opponent | LifeAmount$ " + m,
                     "Target opponent loses %s life.", "M", m).then(life(m, "M"));
             case Pardon -> fixed(EXILE + "Permanent.nonLand", "Exile target nonland permanent.").then(life(magnitude, "M"));
-            case Expedition -> scaledDraw(half).then(ramp(1, false));
+            case Expedition -> drawCards(half, true, extra).then(ramp(1, false, shape));
 
-            case Compass -> fixed(SEARCH + "Hand | ChangeType$ Land.Basic | ChangeTypeDesc$ basic land",
-                    "Search your library for a basic land card, reveal it, put it into your hand, then shuffle.").then(life(m, "M"));
+            case Compass -> fixed(SEARCH + "Hand" + landFilter(shape),
+                    "Search your library for a " + landType(shape) + ", reveal it, put it into your hand, then shuffle.").then(life(m, "M"));
             case Brood -> tokens("c_0_1_eldrazi_spawn_sac", "0/1 colorless Eldrazi Spawn", m, "M");
         };
     }
@@ -199,12 +198,20 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
         return fixed("Draw | Defined$ You | NumCards$ " + n, n == 1 ? "Draw a card." : "Draw " + n + " cards.");
     }
 
-    private static InvocationEffect scaledDraw(int n) {
-        return n == 0 ? omitted("draw", HALF) : scaled("Draw | Defined$ You | NumCards$ " + n,
-                "Draw %s " + plural(n, "card") + ".", HALF, n);
+    private static InvocationEffect drawCards(int n, boolean scales, int extra) {
+        if (n == 0) return omitted("draw", HALF);
+        if (extra == 0) return scales ? scaled("Draw | Defined$ You | NumCards$ " + n,
+                "Draw %s " + plural(n, "card") + ".", HALF, n) : draw(n);
+        String step = "Dig | DigNum$ " + (n + extra) + " | ChangeNum$ " + n + " | NoReveal$ True";
+        String rule = "Look at the top %s cards of your library. Put %s of them into your hand and the rest"
+                + " on the bottom of your library in any order.";
+        String text = rule.formatted(n + extra, n);
+        return new InvocationEffect(List.of(step), List.of(), text, scales
+                ? rule.formatted(HALF + " + " + extra + " (" + (n + extra) + ")", HALF + " (" + n + ")") : text);
     }
 
-    private static InvocationEffect scry(int n) {
+    private static InvocationEffect selection(int n, InvocationModifier shape) {
+        if (shape == Silt) return scaled("Surveil | Amount$ " + n, "Surveil %s.", "M", n);
         return n == 0 ? omitted("scry", "M") : scaled("Scry | Defined$ You | ScryNum$ " + n, "Scry %s.", "M", n);
     }
 
@@ -221,52 +228,147 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
                 subject + " loses %s life.", "M", n);
     }
 
-    private static InvocationEffect discard(int cards, int n) {
-        String script = "Discard | ValidTgts$ Opponent | NumCards$ " + cards + " | Mode$ TgtChoose";
-        String text = "Target opponent discards " + (cards == 1 ? "a card" : "two cards");
+    private static InvocationEffect handAttack(int cards, InvocationModifier shape, boolean target) {
+        String player = target ? "Target opponent" : "That player";
+        String step = "Discard | " + (target ? "ValidTgts$ Opponent" : "Defined$ Targeted") + " | NumCards$ " + cards;
+        if (shape == Precision) {
+            return fixed(step + " | Mode$ RevealYouChoose | DiscardValid$ Card.nonLand",
+                    player + " reveals their hand. You choose " + (cards == 1 ? "a nonland card" : "two nonland cards")
+                            + " from it. That player discards " + (cards == 1 ? "that card" : "those cards") + ".");
+        }
+        boolean random = shape == Chaos;
+        return fixed(step + " | Mode$ " + (random ? "Random" : "TgtChoose"),
+                player + " discards " + (cards == 1 ? "a card" : "two cards") + (random ? " at random." : "."));
+    }
+
+    private static InvocationEffect discard(int cards, int n, InvocationModifier shape) {
+        var hand = handAttack(cards, shape, true);
+        String text = hand.text.substring(0, hand.text.length() - 1);
         boolean gain = n < 0;
         int amount = Math.abs(n);
         String verb = gain ? " and gains " : " and loses ";
         String formula = gain ? "-M" : "M";
         String description = text + verb + formula + " (" + amount + ") life.";
         // Show the formula even when the life change vanishes from the card.
-        if (amount == 0) return new InvocationEffect(List.of(script), List.of(), text + ".", description);
+        if (amount == 0) return new InvocationEffect(hand.steps, List.of(), hand.text, description);
         String change = (gain ? "GainLife" : "LoseLife") + " | Defined$ Targeted | LifeAmount$ " + amount;
-        return new InvocationEffect(List.of(script, change), List.of(), text + verb + amount + " life.", description);
+        return new InvocationEffect(join(hand.steps, List.of(change)), List.of(), text + verb + amount + " life.", description);
     }
 
-    private static InvocationEffect burn(int m, boolean split) {
+    private static InvocationEffect burn(int m, InvocationModifier shape, boolean face) {
         if (m == 0) return omitted("damage", "M");
-        return scaled("DealDamage | ValidTgts$ Creature | NumDmg$ " + m + (split ? TWO : ""),
-                "CARDNAME deals %s damage to " + (split ? "each of up to two target creatures." : "target creature."), "M", m);
+        if (shape == Tempest) return scaled("DamageAll | ValidCards$ Creature.OppCtrl | NumDmg$ " + m,
+                "CARDNAME deals %s damage to each creature your opponents control.", "M", m);
+        String step = "DealDamage | NumDmg$ " + m + " | ValidTgts$ ";
+        String rule = "CARDNAME deals %s damage ";
+        if (shape == Volley && m > 1) {
+            return scaled(step + "Any | TargetMin$ 1 | TargetMax$ " + m + " | DividedAsYouChoose$ " + m,
+                    rule + "divided as you choose among any number of targets.", "M", m);
+        }
+        if (shape == Volley || shape == FreeAim) return scaled(step + "Any", rule + "to any target.", "M", m);
+        if (shape == BattleLine) return scaled(step + "Creature.attacking,Creature.blocking",
+                rule + "to target attacking or blocking creature.", "M", m);
+        if (face) return scaled(step + "Opponent", rule + "to target opponent.", "M", m);
+        return scaled(step + "Creature" + (shape == Split ? TWO : ""),
+                rule + (shape == Split ? "to each of up to two target creatures." : "to target creature."), "M", m);
+    }
+
+    private static InvocationEffect squad(InvocationCore core, int m, InvocationModifier shape) {
+        int n = core == Sprout ? m : m / 2;
+        String formula = core == Sprout ? "M" : HALF;
+        if (shape == Masquerade) return tokens("c_1_1_shapeshifter_changeling", "1/1 colorless Shapeshifter", n, formula);
+        return switch (core) {
+            case Muster -> tokens("w_1_1_soldier", "1/1 white Soldier", n, formula);
+            case Warren -> tokens("r_1_1_goblin", "1/1 red Goblin", n, formula);
+            case Sprout -> tokens("g_1_1_saproling", "1/1 green Saproling", n, formula);
+            default -> throw new IllegalArgumentException(core.name());
+        };
     }
 
     private static InvocationEffect tokens(String id, String type, int n, String formula) {
         if (n == 0) return omitted("tokens", formula);
         String suffix = id.endsWith("_flying") ? " with flying." : ".";
+        if (id.endsWith("_changeling")) suffix = " with changeling.";
         if (id.endsWith("_sac")) suffix += " They have \"Sacrifice this creature: Add {C}.\"";
         return scaled("Token | TokenOwner$ You | TokenScript$ " + id + " | TokenAmount$ " + n,
                 "Create %s " + type + " creature " + plural(n, "token") + suffix, formula, n);
     }
 
-    private static InvocationEffect tax(int m) {
-        return m == 0 ? omitted("counterspell", "M") : scaled(COUNTER + " | UnlessCost$ " + m,
-                "Counter target spell unless its controller pays %s.", "M", "{" + m + "}");
+    private static InvocationEffect tax(int m, String counter, String spell) {
+        return m == 0 ? omitted("counterspell", "M") : scaled(counter + " | UnlessCost$ " + m,
+                "Counter " + spell + " unless its controller pays %s.", "M", "{" + m + "}");
     }
 
-    private static InvocationEffect bounce(int m, boolean split) {
+    private static InvocationEffect bounce(int m, InvocationModifier shape) {
+        if (shape == Tempest) return scaled("ChangeZoneAll | Origin$ Battlefield | Destination$ Hand"
+                        + " | ChangeType$ Creature.OppCtrl+powerLE" + m,
+                "Return all creatures your opponents control with power %s or less to their owners' hands.", "M", m);
+        boolean split = shape == Split;
         return scaled("ChangeZone | Origin$ Battlefield | Destination$ Hand | ValidTgts$ Creature.powerLE" + m + (split ? TWO : ""),
                 split ? "Return up to two target creatures with power %s or less to their owners' hands."
                         : "Return target creature with power %s or less to its owner's hand.", "M", m);
     }
 
-    private static InvocationEffect combat(InvocationCore core, int m, boolean split) {
+    private static InvocationEffect freeze(int m, InvocationModifier shape) {
+        boolean split = shape == Split;
+        boolean wave = shape == Tempest;
+        String tap = wave ? "TapAll | ValidCards$ Creature.OppCtrl" : "Tap | ValidTgts$ Creature" + (split ? TWO : "");
+        String put = wave ? "PutCounterAll | ValidCards$ Creature.OppCtrl" : "PutCounter | Defined$ Targeted";
+        String subject = wave ? "all creatures your opponents control" : split ? "up to two target creatures" : "target creature";
+        return fixed(tap, "Tap " + subject + ".")
+                .then(m == 0 ? omitted("stun counters", "M") : scaled(put + " | CounterType$ STUN | CounterNum$ " + m,
+                        "Put %s stun " + plural(m, "counter") + " on " + (split || wave ? "each of them." : "it."), "M", m));
+    }
+
+    private static InvocationEffect sweep(InvocationCore core, int m, InvocationModifier shape) {
+        boolean spare = shape == Selective, ground = shape == HighGround;
+        String valid = ground ? "Creature.withoutFlying" : spare ? "Creature.nonChosenCard" : "Creature";
+        String which = ground ? " without flying" : spare ? " not chosen this way" : "";
+        InvocationEffect effect;
+        if (core == Judgment) {
+            effect = (shape == Banish ? fixed("ChangeZoneAll | Origin$ Battlefield | Destination$ Exile | ChangeType$ Creature",
+                    "Exile all creatures.") : fixed("DestroyAll | ValidCards$ " + valid, "Destroy all creatures" + which + "."))
+                    .then(life(m, "M"));
+        } else if (core == Plague) {
+            effect = m == 0 ? omitted("stat change", "-M/-M")
+                    : scaled("PumpAll | ValidCards$ " + valid + " | NumAtt$ -" + m + " | NumDef$ -" + m + " | IsCurse$ True",
+                    "All creatures" + which + " get %s until end of turn.", "-M/-M", "-" + m + "/-" + m);
+        } else {
+            effect = m == 0 ? omitted("damage", "M") : scaled("DamageAll | NumDmg$ " + m + " | ValidCards$ " + valid
+                            + (core == Inferno ? " | ValidPlayers$ Player" : ""),
+                    "CARDNAME deals %s damage to each creature" + which + (core == Inferno ? " and each player." : "."), "M", m);
+        }
+        return spare ? fixed("ChooseCard | Defined$ You | Amount$ 1 | MinAmount$ 0 | Choices$ Creature"
+                        + " | ChoiceTitle$ Choose a creature to spare | AILogic$ Duneblast", "Choose up to one creature.")
+                .then(effect) : effect;
+    }
+
+    private static InvocationEffect chooseType(InvocationModifier shape, InvocationEffect effect) {
+        if (shape != Bloodline || effect.steps.isEmpty()) return effect;
+        return fixed("ChooseType | Defined$ You | Type$ Creature | AILogic$ MostProminentComputerControls",
+                "Choose a creature type.").then(effect);
+    }
+
+    private static String groupFilter(InvocationModifier shape) {
+        if (shape == Tempest) return "Creature.OppCtrl";
+        return shape == Bloodline ? "Creature.YouCtrl+ChosenType" : "Creature.YouCtrl";
+    }
+
+    private static String groupSubject(InvocationModifier shape) {
+        if (shape == Tempest) return "creatures your opponents control";
+        return shape == Bloodline ? "creatures you control of the chosen type" : "creatures you control";
+    }
+
+    private static InvocationEffect combat(InvocationCore core, int m, InvocationModifier shape) {
         boolean own = core == Veil || core == Thornhide;
-        String subject = split ? "Up to two target creatures" : "Target creature";
-        if (own) subject += " you control";
+        boolean split = shape == Split, line = shape == BattleLine;
+        boolean group = shape == Bloodline || shape == Chorus || shape == Tempest;
+        String subject = group ? "All " + groupSubject(shape) : split ? "Up to two target creatures"
+                : line ? "Target attacking or blocking creature" : "Target creature";
+        if (!group && own) subject += " you control";
         if (split) subject += " each";
-        String get = split ? " get " : " gets ";
-        String gain = split ? " gain " : " gains ";
+        String get = split || group ? " get " : " gets ";
+        String gain = split || group ? " gain " : " gains ";
         String keyword = switch (core) {
             case Veil, Thornhide -> "Hexproof";
             case Sanctuary -> "Indestructible";
@@ -276,29 +378,43 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
             case Stampede, Rampage -> "Trample";
             default -> "";
         };
-        String parameters = " | ValidTgts$ Creature" + (own ? ".YouCtrl" : "") + (split ? TWO : "");
+        String valid = own ? "Creature.YouCtrl" : "Creature";
+        if (line) {
+            String prefix = valid + (own ? "+" : ".");
+            valid = prefix + "attacking," + prefix + "blocking";
+        }
+        String targets = group ? "All | ValidCards$ " + groupFilter(shape) : " | ValidTgts$ " + valid + (split ? TWO : "");
         String ability = keyword.toLowerCase(java.util.Locale.ROOT);
         boolean negative = core == Dampen || core == Blight;
         boolean defOnly = core == Veil || core == Bulwark || core == Sanctuary;
         boolean both = core == Growth || core == Blight || core == Thornhide || core == Stampede;
         String sign = negative ? "-" : "+";
-        String attack = sign + (defOnly ? "0" : "M");
-        String defense = sign + (defOnly || both ? "M" : "0");
-        String formula = attack + "/" + defense;
-        if (m == 0) {
-            var zero = omitted("stat change", formula);
-            if (core == Bulwark) return zero.then("Untap" + parameters,
-                    split ? "Untap up to two target creatures." : "Untap target creature.");
-            return keyword.isEmpty() ? zero : zero.then("Pump" + parameters + " | KW$ " + keyword,
-                    subject + gain + ability + " until end of turn.");
+        if (shape == Lasting && m > 0) {
+            var counters = scaled("PutCounter" + targets + " | CounterType$ " + (negative ? "M1M1" : "P1P1") + " | CounterNum$ " + m,
+                    "Put %s " + sign + "1/" + sign + "1 " + plural(m, "counter") + " on target creature" + (own ? " you control." : "."), "M", m);
+            return keyword.isEmpty() ? counters : counters.then("Pump | Defined$ Targeted | KW$ " + keyword,
+                    "It gains " + ability + " until end of turn.");
         }
-        String script = "Pump" + parameters + (negative ? " | IsCurse$ True" : "")
-                + (defOnly ? "" : " | NumAtt$ " + sign + m)
-                + (defOnly || both ? " | NumDef$ " + sign + m : "")
-                + (keyword.isEmpty() ? "" : " | KW$ " + keyword);
-        String rule = subject + get + "%s" + (keyword.isEmpty() ? "" : " and" + gain + ability) + " until end of turn.";
-        InvocationEffect pump = scaled(script, rule, formula, formula.replace("M", String.valueOf(m)));
-        return core == Bulwark ? pump.then("Untap | Defined$ Targeted", split ? "Untap them." : "Untap it.") : pump;
+        String formula = sign + (defOnly ? "0" : "M") + "/" + sign + (defOnly || both ? "M" : "0");
+        InvocationEffect effect;
+        if (m == 0) {
+            effect = omitted("stat change", formula);
+            if (!keyword.isEmpty()) effect = effect.then("Pump" + targets + " | KW$ " + keyword,
+                    subject + gain + ability + " until end of turn.");
+        } else {
+            String script = "Pump" + targets + (negative ? " | IsCurse$ True" : "")
+                    + (defOnly ? "" : " | NumAtt$ " + sign + m)
+                    + (defOnly || both ? " | NumDef$ " + sign + m : "")
+                    + (keyword.isEmpty() ? "" : " | KW$ " + keyword);
+            String rule = subject + get + "%s" + (keyword.isEmpty() ? "" : " and" + gain + ability) + " until end of turn.";
+            effect = scaled(script, rule, formula, formula.replace("M", String.valueOf(m)));
+        }
+        if (core == Bulwark) {
+            if (group) effect = effect.then("Untap" + targets, "Untap all " + groupSubject(shape) + ".");
+            else if (m == 0) effect = effect.then("Untap" + targets, split ? "Untap up to two target creatures." : "Untap target creature.");
+            else effect = effect.then("Untap | Defined$ Targeted", split ? "Untap them." : "Untap it.");
+        }
+        return chooseType(shape, effect);
     }
 
     private static InvocationEffect team(InvocationCore core, int n) {
@@ -320,7 +436,14 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
                 formula, formula.replace(HALF, String.valueOf(n)));
     }
 
-    private static InvocationEffect counters(InvocationCore core, int m, boolean split) {
+    private static InvocationEffect counters(InvocationCore core, int m, InvocationModifier shape) {
+        boolean split = shape == Split;
+        if (shape == Chorus || shape == Bloodline) {
+            int count = m / 2;
+            return count == 0 ? omitted("counters", HALF) : chooseType(shape,
+                    scaled("PutCounterAll | ValidCards$ " + groupFilter(shape) + " | CounterType$ P1P1 | CounterNum$ " + count,
+                            "Put %s +1/+1 " + plural(count, "counter") + " on all " + groupSubject(shape) + ".", HALF, count));
+        }
         boolean multiple = core == Orchard || split;
         int n = core == Seedling ? m / 2 : m;
         String keyword = core == Graft ? "Vigilance" : core == Benediction ? "Lifelink" : "";
@@ -337,7 +460,15 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
         return core == Adaptation ? effect.then(draw(1)) : effect;
     }
 
-    private static InvocationEffect removal(InvocationCore core, int m) {
+    private static String destroy(boolean exile) {
+        return exile ? EXILE : "Destroy | ValidTgts$ ";
+    }
+
+    private static String verb(boolean exile) {
+        return exile ? "Exile" : "Destroy";
+    }
+
+    private static InvocationEffect removal(InvocationCore core, int m, boolean exile) {
         String types, label;
         switch (core) {
             case Shatter -> { types = "Artifact.cmcLE" + m; label = "artifact"; }
@@ -352,23 +483,31 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
             }
             default -> throw new IllegalArgumentException(core.name());
         }
-        return scaled("Destroy | ValidTgts$ " + types, "Destroy target " + label + " with mana value %s or less.", "M", m);
+        return scaled(destroy(exile) + types, verb(exile) + " target " + label + " with mana value %s or less.", "M", m);
     }
 
-    private static InvocationEffect recover(InvocationCore core, int m) {
+    private static String recoverTypes(InvocationModifier shape, boolean own, int m) {
+        String filter = (own ? ".YouOwn+" : ".") + "cmcLE" + m;
+        return "Creature" + filter + (shape == Salvage ? ",Artifact" + filter : "");
+    }
+
+    private static InvocationEffect recover(InvocationCore core, int m, InvocationModifier shape) {
         boolean play = core == Rescue || core == Homecoming || core == Rekindle;
         boolean two = core == Reclamation;
         boolean tapped = core == Rescue;
-        String type = core == Renewal ? "Card" : "Creature";
-        String subject = (two ? "up to two target " : "target ") + (core == Renewal ? "" : "creature ")
-                + (two ? "cards" : "card");
-        String step = RETURN + (play ? "Battlefield" : "Hand") + " | ValidTgts$ " + type + ".YouOwn+cmcLE" + m
-                + (two ? TWO : "") + (tapped ? " | Tapped$ True" : "");
-        return scaled(step, "Return " + subject + " with mana value %s or less from your graveyard to "
-                + (play ? "the battlefield" : "your hand") + (tapped ? " tapped." : "."), "M", m);
+        boolean steal = shape == GraveClaim;
+        String types = core == Renewal ? "Card.YouOwn+cmcLE" + m : recoverTypes(shape, !steal, m);
+        String kind = core == Renewal ? "" : shape == Salvage ? "artifact or creature " : "creature ";
+        String subject = (two ? "up to two target " : "target ") + kind + (two ? "cards" : "card");
+        String step = RETURN + (play ? "Battlefield" : "Hand") + " | ValidTgts$ " + types
+                + (two ? TWO : "") + (tapped ? " | Tapped$ True" : "") + (steal ? " | GainControl$ True" : "");
+        String source = steal ? " from a graveyard onto the battlefield" : " from your graveyard to "
+                + (play ? "the battlefield" : "your hand");
+        return scaled(step, (steal ? "Put " : "Return ") + subject + " with mana value %s or less" + source
+                + (tapped ? " tapped" : "") + (steal ? " under your control." : "."), "M", m);
     }
 
-    private static InvocationEffect dig(InvocationCore core, int m) {
+    private static InvocationEffect dig(InvocationCore core, int m, InvocationModifier shape) {
         String step = "Dig | DigNum$ " + m + " | ChangeNum$ " + (core == Menagerie ? "Any" : "1");
         String start = (core == Compost ? "Reveal" : "Look at") + " the top %s " + plural(m, "card") + " of your library. ";
         String choose;
@@ -387,17 +526,30 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
                 choose = "Put one of them into your hand.";
             }
         }
-        boolean grave = core == Undercurrent || core == Compost;
+        boolean grave = core == Undercurrent || core == Compost || shape == Silt;
         if (grave) step += " | DestinationZone2$ Graveyard";
         String rest = grave ? " into your graveyard." : " on the bottom of your library in any order.";
         return scaled(step, start + choose + " Put the rest" + rest, "M", m);
     }
 
-    private static InvocationEffect ramp(int n, boolean scale) {
-        String script = SEARCH + "Battlefield | ChangeType$ Land.Basic | ChangeTypeDesc$ basic land | Tapped$ True | ChangeNum$ " + n;
-        String rule = "Search your library for %s basic land " + plural(n, "card") + ", put "
+    private static String landFilter(InvocationModifier shape) {
+        return " | ChangeType$ Land.Basic" + (shape == Wayfinding
+                ? ",Plains,Island,Swamp,Mountain,Forest | ChangeTypeDesc$ basic land or land with a basic land type"
+                : " | ChangeTypeDesc$ basic land");
+    }
+
+    private static String landType(InvocationModifier shape) {
+        return shape == Wayfinding ? "basic land card or a land card with a basic land type" : "basic land card";
+    }
+
+    private static InvocationEffect ramp(int n, boolean scale, InvocationModifier shape) {
+        if (n == 0) return omitted("land search", HALF);
+        String script = SEARCH + "Battlefield" + landFilter(shape) + " | Tapped$ True | ChangeNum$ " + n;
+        String type = n == 1 ? landType(shape) : shape == Wayfinding
+                ? "land cards that are basic or have a basic land type" : "basic land cards";
+        String rule = "Search your library for " + (scale ? "up to %s " : "a ") + type + ", put "
                 + (n == 1 ? "it" : "them") + " onto the battlefield tapped, then shuffle.";
-        return scale ? scaled(script, rule.replace("for ", "for up to "), HALF, n) : fixed(script, rule.formatted("a"));
+        return scale ? scaled(script, rule, HALF, n) : fixed(script, rule);
     }
 
     private static InvocationEffect inspectHand(int m) {
@@ -408,12 +560,11 @@ record InvocationEffect(List<String> steps, List<String> support, String text, S
                         + "That player discards that card.", "M", m);
     }
 
-    private static InvocationEffect scorn(int m) {
-        String discard = "Discard | Mode$ TgtChoose | NumCards$ 2";
-        if (m == 0) return omitted("damage", "M").then(discard + " | ValidTgts$ Opponent", "Target opponent discards two cards.");
+    private static InvocationEffect scorn(int m, InvocationModifier shape) {
+        if (m == 0) return omitted("damage", "M").then(handAttack(2, shape, true));
         return scaled("DealDamage | ValidTgts$ Opponent | NumDmg$ " + m,
                 "CARDNAME deals %s damage to target opponent.", "M", m)
-                .then(discard + " | Defined$ Targeted", "That player discards two cards.");
+                .then(handAttack(2, shape, false));
     }
 
     private static InvocationEffect dominion(int m) {

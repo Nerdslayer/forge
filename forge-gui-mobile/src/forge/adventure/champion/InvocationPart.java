@@ -1,6 +1,6 @@
 package forge.adventure.champion;
 
-/** Free starters and optional modifiers begin on the mastery goal. */
+/** Starter Cores and modifiers begin on their mastery goal. Other parts first require an unlock. */
 public sealed interface InvocationPart extends SoulforgePart permits InvocationCore, InvocationModifier {
     int MASTERY_PRICE = 5;
 

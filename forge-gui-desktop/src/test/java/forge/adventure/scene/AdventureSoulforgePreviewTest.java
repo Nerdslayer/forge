@@ -156,6 +156,39 @@ public class AdventureSoulforgePreviewTest extends AITest {
         }
     }
 
+    @Test
+    public void shapeSearchWorksBothWaysWithoutRevealingUndiscoveredBranches() {
+        var progress = new ChampionProgress();
+        var normal = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.SLOT, InvocationCore.Growth);
+        assertEquals(results(normal, ""), Set.of(InvocationModifier.Split, InvocationModifier.GrandScale, InvocationModifier.BattleLine));
+        normal.filter = SoulforgeIndex.Filter.ALL;
+        assertTrue(results(normal, "any target").contains(InvocationModifier.FreeAim));
+        assertFalse(results(normal, "Volley").contains(InvocationModifier.Volley));
+        var cores = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.ALL);
+        assertTrue(results(cores, "volley").isEmpty());
+        var reverse = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, InvocationModifier.Volley);
+        assertEquals(results(reverse, ""), Set.of(InvocationCore.Ember, InvocationCore.Spark, InvocationCore.ArcaneBolt,
+                InvocationCore.Thirst, InvocationCore.Sunfire));
+        assertEquals(results(reverse, "blue red"), Set.of(InvocationCore.ArcaneBolt));
+        var compatible = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, InvocationCore.ArcaneBolt);
+        assertTrue(results(compatible, "divide").contains(InvocationModifier.Volley));
+        assertFalse(results(compatible, "").contains(InvocationModifier.Curation));
+    }
+
+    @Test
+    public void fullShapeWebStaysClickableIncludingIncompatibleAndUnownedParts() {
+        for (int[] size : new int[][]{{660, 520}, {660, 653}, {731, 474}, {1079, 475}, {1079, 448}}) {
+            var map = new SoulforgeMap();
+            map.updateShapes(0, 0, size[0], size[1], null, new ChampionProgress(), InvocationBuild.starter(),
+                    InvocationCore.ArcaneBolt, true);
+            for (var part : InvocationModifier.SHAPES) {
+                var spot = map.spot(part);
+                assertSame(map.hit(spot.x, spot.y), spot, part.label());
+                if (spot.labelWidth > 0) assertSame(map.hit(spot.labelX + spot.labelWidth / 2, spot.labelY + 8), spot, part.label());
+            }
+        }
+    }
+
     private static Set<SoulforgePart> results(SoulforgeIndex index, String query) {
         index.search(query);
         Set<SoulforgePart> parts = new HashSet<>();

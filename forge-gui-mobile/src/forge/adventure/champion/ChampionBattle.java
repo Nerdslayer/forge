@@ -80,6 +80,7 @@ public final class ChampionBattle {
         private int creatureSpells;
         private int instantsAndSorceries;
         private int spellColors;
+        private int deathTurn = -1, deaths;
         private int damageTurn = -1;
         private final Set<Integer> hitters = new HashSet<>();
         private int landTurn = -1;
@@ -124,7 +125,8 @@ public final class ChampionBattle {
             Card card = spell.getHostCard();
             // Count a spell once across its modes. Targeting the same creature twice isn't Split.
             Set<Integer> creatures = new HashSet<>();
-            boolean friendly = false, opposing = false, onStack = false;
+            boolean friendly = false, opposing = false, onStack = false, inCombat = false;
+            var combat = player.getGame().getCombat();
             for (var targets : spell.getAllTargetChoices()) {
                 for (var target : targets.getTargetSpells()) {
                     if (target.isSpell()) onStack = true;
@@ -132,10 +134,12 @@ public final class ChampionBattle {
                 for (Card target : targets.getTargetCards()) {
                     if (!target.isCreature() || !target.isInPlay()) continue;
                     creatures.add(target.getId());
+                    if (combat != null && (combat.isAttacking(target) || combat.isBlocking(target))) inCombat = true;
                     if (target.getController() == player) friendly = true;
                     else if (target.getController().isOpponentOf(player)) opposing = true;
                 }
             }
+            if (inCombat) add(Feat.COMBAT_TARGET, 1);
             if (friendly) add(Feat.HEROIC, 1);
             if (opposing) add(Feat.OPP_TARGET, 1);
             if (onStack) add(Feat.STACK_TARGET, 1);
@@ -170,6 +174,7 @@ public final class ChampionBattle {
             if (card.isInstantOrSorcery()) {
                 add(Feat.SPELL, 1);
                 if (card.getCMC() >= 3) add(Feat.LARGE_SPELL, 1);
+                if (card.getCMC() >= 5) add(Feat.GREAT_SPELL, 1);
                 recordSpellColors(card.getColor().getColor());
                 instantsAndSorceries++;
                 if (instantsAndSorceries == 2) add(Feat.SPELL_PAIR, 1);
@@ -347,6 +352,14 @@ public final class ChampionBattle {
                 Card dying = before.stream().filter(c -> c.getId() == event.card().getId()).findFirst().orElse(null);
                 var type = dying == null ? state.getType() : dying.getType();
                 if (type.isArtifact() || type.isEnchantment()) add(Feat.BREAK_RELIC, 1);
+                if (type.isCreature() && to == ZoneType.Graveyard) {
+                    int turn = player.getGame().getPhaseHandler().getTurn();
+                    if (deathTurn != turn) {
+                        deathTurn = turn;
+                        deaths = 0;
+                    }
+                    if (++deaths == 2) add(Feat.MASS_DEATH, 1);
+                }
                 boolean own = mine(event.from().player());
                 if (type.isCreature() && !own && event.from().player() != null) {
                     add(to == ZoneType.Exile ? Feat.FOE_EXILE : Feat.FOE_DEATH, 1);

@@ -9,7 +9,7 @@ import static org.testng.Assert.*;
 
 public class AdventureInvocationMagnitudeTest {
     private static InvocationEffect effect(InvocationCore core, int m) {
-        return InvocationEffect.of(core, m, false);
+        return InvocationEffect.of(core, m, null, false);
     }
 
     @Test

@@ -237,7 +237,7 @@ public final class Soulforge {
         InvocationBuild build = new InvocationBuild(core, slot.readBool("instant"),
                 slot.readBool("mastered") && progress.mastered(core), ChampionBuild.validName(name) ? name : null);
         for (var part : InvocationModifier.values()) {
-            if (part.supports(core) && part.name().equals(slot.readString(part.slot.name()))) {
+            if (progress.unlocked(part) && part.supports(core) && part.name().equals(slot.readString(part.slot.name()))) {
                 build = build.with(part, slot.readBool("mastered:" + part.slot) && progress.mastered(part));
             }
         }

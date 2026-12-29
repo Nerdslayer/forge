@@ -322,7 +322,7 @@ public enum InvocationCore implements InvocationPart {
         var build = new InvocationBuild(this, false, rank, null);
         String timing = supports(false) ? "Sorcery " + build.cost(false) : "";
         if (supports(true)) timing += (timing.isEmpty() ? "" : " / ") + "Instant " + build.cost(true);
-        String text = InvocationEffect.of(this, magnitude(rank), false).text().replace("CARDNAME", label);
+        String text = InvocationEffect.of(this, magnitude(rank), null, false).text().replace("CARDNAME", label);
         return timing + "  " + text;
     }
 

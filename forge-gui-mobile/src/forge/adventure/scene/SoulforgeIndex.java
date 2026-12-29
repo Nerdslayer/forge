@@ -5,6 +5,7 @@ import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.ChampionProgress;
 import forge.adventure.champion.InvocationCore;
 import forge.adventure.champion.InvocationModifier;
+import forge.adventure.champion.InvocationPart;
 import forge.adventure.champion.SoulforgePart;
 
 import java.util.ArrayList;
@@ -22,22 +23,40 @@ final class SoulforgeIndex {
     private final ChampionProgress progress;
     private final Slot slot;
     private final boolean debug;
+    final InvocationPart match;
+    final boolean shapes;
     Filter filter;
 
     /** A null Champion slot searches the separate Invocation web. */
     SoulforgeIndex(ChampionProgress progress, Slot slot, boolean debug, Filter filter) {
+        this(progress, slot, debug, filter, null);
+    }
+
+    /** Match a current Core against Shapes or a chosen Shape against Cores, even during previews. */
+    SoulforgeIndex(ChampionProgress progress, Slot slot, boolean debug, Filter filter, InvocationPart match) {
         this.progress = progress;
         this.slot = slot;
+        this.match = match;
+        shapes = match instanceof InvocationCore;
         this.debug = debug;
         this.filter = filter;
+    }
+
+    private Iterable<? extends SoulforgePart> catalog() {
+        if (slot != null) return ChampionPart.all();
+        if (filter == Filter.NEW || filter == Filter.READY) {
+            List<InvocationPart> all = new ArrayList<>(List.of(InvocationCore.values()));
+            all.addAll(List.of(InvocationModifier.values()));
+            return all;
+        }
+        return shapes ? InvocationModifier.SHAPES : List.of(InvocationCore.values());
     }
 
     void search(String query) {
         rows.clear();
         String text = plain(query.trim());
         String[] words = text.split("\\s+");
-        Iterable<? extends SoulforgePart> catalog = slot != null ? ChampionPart.all() : List.of(InvocationCore.values());
-        for (SoulforgePart part : catalog) {
+        for (SoulforgePart part : catalog()) {
             if (!debug && !progress.visible(part)) continue;
             boolean ready = progress.ready(part);
             boolean owned = progress.unlocked(part);
@@ -54,10 +73,14 @@ final class SoulforgeIndex {
                 // Preserve shorthand such as -1R and 1GW when the display shows separate signs or sorted pips.
                 if (part instanceof ChampionPart champion) {
                     searchable += " " + shorthand(champion.base()) + " " + shorthand(champion.mastered());
-                } else if (part instanceof InvocationCore core) {
+                } else {
                     searchable += " " + part.feat().description + " " + part.masteryFeat().description;
-                    if (InvocationModifier.Split.supports(core)) searchable += " split";
                     if (progress.tracked() == part) searchable += " tracked";
+                    if (part instanceof InvocationCore core) {
+                        for (var shape : InvocationModifier.SHAPES) {
+                            if ((debug || progress.visible(shape)) && shape.supports(core)) searchable += " " + shape.label();
+                        }
+                    }
                 }
                 if (searchable.contains("{T}")) searchable += " tap";
                 if (!matches(part, plain(searchable), words)) continue;
@@ -71,18 +94,22 @@ final class SoulforgeIndex {
     }
 
     static String effect(SoulforgePart part, boolean mastered) {
+        if (part instanceof InvocationModifier mod) return mod.description(mastered);
         return part instanceof InvocationCore spell ? spell.summary(mastered)
                 : SoulforgePreview.effect((ChampionPart) part, mastered);
     }
 
     static String group(SoulforgePart part) {
+        if (part instanceof InvocationModifier mod) return mod.slot.name();
         return part instanceof ChampionPart champion ? champion.slot().name()
                 : ((InvocationCore) part).otherColor() != 0 ? "Two colors" : "Core";
     }
 
     private boolean sameGroup(SoulforgePart part) {
         if (part instanceof ChampionPart champion) return champion.slot() == slot;
-        return ((InvocationCore) part).otherColor() != 0;
+        if (match instanceof InvocationCore core) return part instanceof InvocationModifier mod && mod.supports(core);
+        if (match instanceof InvocationModifier mod) return part instanceof InvocationCore core && mod.supports(core);
+        return part instanceof InvocationCore core && core.otherColor() != 0;
     }
 
     private static String shorthand(ChampionPart.Form form) {
@@ -110,7 +137,7 @@ final class SoulforgeIndex {
             if (color == 0) {
                 if (!text.contains(word)) return false;
             } else if (part.color() != color && (part instanceof ChampionPart champion
-                    ? champion.base().mana().indexOf(color) < 0 : ((InvocationCore) part).otherColor() != color)) {
+                    ? champion.base().mana().indexOf(color) < 0 : !(part instanceof InvocationCore core) || core.otherColor() != color)) {
                 return false;
             }
         }

@@ -91,13 +91,13 @@ public class AdventureDeckGalleryTest extends AITest {
             var progress = forge.progress();
             var deck = player.getSelectedDeck();
             var base = new InvocationBuild(InvocationCore.Growth, true, false, null);
-            for (var part : InvocationModifier.values()) base = base.with(part, false);
+            for (var part : InvocationModifier.STARTERS) base = base.with(part, false);
             player.setShards(0);
             assertTrue(player.equipInvocation(deck, base));
             assertEquals(player.getShards(), 0);
             deck.getMain().add(base.card());
             int other = player.createDeck("Copy", 0);
-            for (var part : InvocationModifier.values()) {
+            for (var part : InvocationModifier.STARTERS) {
                 assertFalse(player.equipInvocation(deck, base.with(part, true)));
                 progress.record(Map.of(part.objective(), part.goal() - 1));
             }
@@ -105,7 +105,7 @@ public class AdventureDeckGalleryTest extends AITest {
             deck = player.getDeck(0);
             assertEquals(forge.invocation(deck), base);
             var enhanced = base;
-            for (var part : InvocationModifier.values()) {
+            for (var part : InvocationModifier.STARTERS) {
                 assertEquals(progress.count(part), part.goal() - 1);
                 assertFalse(progress.ready(part));
                 progress.record(Map.of(part.objective(), 1));
@@ -128,7 +128,7 @@ public class AdventureDeckGalleryTest extends AITest {
             assertEquals(forge.invocation(player.getDeck(other)), burn);
             assertEquals(player.getDeck(0).getMain().count(enhanced.card()), 1);
             assertEquals(player.getDeck(0).getMain().countAll(), 1);
-            for (var part : InvocationModifier.values()) assertTrue(progress.mastered(part));
+            for (var part : InvocationModifier.STARTERS) assertTrue(progress.mastered(part));
         });
     }
 
