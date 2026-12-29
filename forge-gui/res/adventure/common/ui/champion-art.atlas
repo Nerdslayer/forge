@@ -981,3 +981,44 @@ Workshop Construct
   orig: 330, 210
   offset: 0, 0
   index: -1
+
+invocation-art.png
+size: 499, 1595
+format: RGB888
+filter: Linear,Linear
+repeat: none
+Invocation-Healing
+  rotate: false
+  xy: 2, 2
+  size: 495, 315
+  orig: 495, 315
+  offset: 0, 0
+  index: -1
+Invocation-Dampen
+  rotate: false
+  xy: 2, 321
+  size: 495, 315
+  orig: 495, 315
+  offset: 0, 0
+  index: -1
+Invocation-Dread
+  rotate: false
+  xy: 2, 640
+  size: 495, 315
+  orig: 495, 315
+  offset: 0, 0
+  index: -1
+Invocation-Ember
+  rotate: false
+  xy: 2, 959
+  size: 495, 315
+  orig: 495, 315
+  offset: 0, 0
+  index: -1
+Invocation-Growth
+  rotate: false
+  xy: 2, 1278
+  size: 495, 315
+  orig: 495, 315
+  offset: 0, 0
+  index: -1

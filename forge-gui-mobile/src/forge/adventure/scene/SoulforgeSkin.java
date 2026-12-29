@@ -15,7 +15,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import forge.Forge;
-import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.SoulforgeCard;
 import forge.adventure.util.Config;
 import forge.localinstance.properties.ForgeConstants;
 
@@ -38,7 +38,7 @@ final class SoulforgeSkin implements Disposable {
     private static final int SYMBOL_BASE = 0xe000;
     private static final String SYMBOLS = "TXWUBRG0123456789";
     private final TextureRegion[] symbols = new TextureRegion[SYMBOLS.length()];
-    private final TextureAtlas art = Config.instance().getAtlas(ChampionCard.ART_ATLAS);
+    private final TextureAtlas art = Config.instance().getAtlas(SoulforgeCard.ART_ATLAS);
     private final GlyphLayout layout = new GlyphLayout();
     private final Color ink = new Color();
     private final float[] vertices = new float[20];

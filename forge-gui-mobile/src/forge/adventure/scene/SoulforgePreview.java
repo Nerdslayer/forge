@@ -6,6 +6,7 @@ import forge.adventure.champion.ChampionCard;
 import forge.adventure.champion.ChampionPart;
 import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.ChampionProgress;
+import forge.adventure.champion.SoulforgeCard;
 import forge.card.ColorSet;
 import forge.card.MagicColor;
 
@@ -22,21 +23,32 @@ final class SoulforgePreview {
     private final int accent;
 
     SoulforgePreview(ChampionBuild build, boolean preview) {
-        ChampionPart part = build.get(Slot.Body).part();
+        this(build.card(), preview, slotCostLabel(build, preview));
+    }
+
+    SoulforgePreview(SoulforgeCard card, boolean preview) {
+        this(card, preview, "");
+    }
+
+    private SoulforgePreview(SoulforgeCard card, boolean preview, String slotCostLabel) {
         this.preview = preview;
-        name = build.name();
-        body = part.key();
-        int count = build.addOnCount();
-        String slots = count + (count == 1 ? " add-on" : " add-ons");
-        slotCostLabel = (preview ? "Preview  ·  " + slots : slots + "  ·  Slot cost") + " +{" + build.slotCost() + "}";
-        var face = build.card().getMainFace();
+        this.slotCostLabel = slotCostLabel;
+        name = card.getName();
+        body = card.art();
+        var face = card.getMainFace();
         accent = cardAccent(face.getColor());
         // Keep X and a following generic cost separate, including costs above nine.
         String mana = face.getManaCost().toString();
         cost = mana.substring(1, mana.length() - 1).split("\\}\\{");
         type = face.getType().toString();
-        stats = face.getPower() + "/" + face.getToughness();
+        stats = face.getType().isCreature() ? face.getPower() + "/" + face.getToughness() : null;
         rules = face.getOracleText().replace("\\n", "\n");
+    }
+
+    private static String slotCostLabel(ChampionBuild build, boolean preview) {
+        int count = build.addOnCount();
+        String slots = count + (count == 1 ? " add-on" : " add-ons");
+        return (preview ? "Preview  ·  " + slots : slots + "  ·  Slot cost") + " +{" + build.slotCost() + "}";
     }
 
     String slotCostLabel() {
@@ -88,8 +100,10 @@ final class SoulforgePreview {
             float textHeight = base - rulesY - titleH * .75f - 15;
             g.paragraph(rules, x + 20, rulesY + 9, inner - 17, textHeight, w * .049f, DARK, true);
         }
-        g.box(x + w * .739f, base - titleH * .75f, w * .24f, titleH, 0xf4dfb9, DARK);
-        g.heading(stats, x + w * .739f, base - titleH * .75f, w * .24f, titleH, w * .057f, DARK, Align.center);
+        if (stats != null) {
+            g.box(x + w * .739f, base - titleH * .75f, w * .24f, titleH, 0xf4dfb9, DARK);
+            g.heading(stats, x + w * .739f, base - titleH * .75f, w * .24f, titleH, w * .057f, DARK, Align.center);
+        }
         if (preview && allowRename) {
             g.box(x + 17, artY + 9, w * .32f, w * .084f, INK, MINT);
             g.text("COMPARE", x + 17, artY + 9, w * .32f, w * .084f, w * .035f, MINT, Align.center);

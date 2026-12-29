@@ -120,13 +120,18 @@ public final class ChampionBattle {
 
         private void recordSpell(SpellAbility spell) {
             Card card = spell.getHostCard();
-            // A single spell can target several friendly creatures across its modes.
+            // Count a spell once across its modes. Targeting the same creature twice isn't Split.
+            Set<Integer> creatures = new HashSet<>();
+            boolean friendly = false;
             for (var targets : spell.getAllTargetChoices()) {
-                if (targets.getTargetCards().anyMatch(c -> c.isCreature() && c.isInPlay() && c.getController() == player)) {
-                    add(Feat.HEROIC, 1);
-                    break;
+                for (Card target : targets.getTargetCards()) {
+                    if (!target.isCreature() || !target.isInPlay()) continue;
+                    creatures.add(target.getId());
+                    if (target.getController() == player) friendly = true;
                 }
             }
+            if (friendly) add(Feat.HEROIC, 1);
+            if (creatures.size() >= 2) add(Feat.MULTI_TARGET, 1);
             var phase = player.getGame().getPhaseHandler();
             if (spellTurn != phase.getTurn()) {
                 spellTurn = phase.getTurn();
@@ -156,6 +161,10 @@ public final class ChampionBattle {
             if (card.isEnchantment()) add(Feat.ENCHANTMENT, 1);
             if (card.isInstantOrSorcery()) {
                 add(Feat.SPELL, 1);
+                if (card.getCMC() >= 3) add(Feat.LARGE_SPELL, 1);
+                for (InvocationCore core : InvocationCore.values()) {
+                    if (card.getColor().hasAnyColor(core.colorMask)) add(core.feat, 1);
+                }
                 instantsAndSorceries++;
                 if (instantsAndSorceries == 2) add(Feat.SPELL_PAIR, 1);
                 if (instantsAndSorceries == 3 && phase.getPlayerTurn() == player) add(Feat.SPELL_CHAIN, 1);

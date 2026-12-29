@@ -2,10 +2,6 @@ package forge.adventure.champion;
 
 import forge.adventure.champion.ChampionPart.Form;
 import forge.adventure.champion.ChampionPart.Slot;
-import forge.card.CardEdition;
-import forge.card.CardRarity;
-import forge.card.CardRules;
-import forge.item.PaperCard;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,63 +10,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** One virtual printing, scoped to an Adventure deck. Never register it in the shared card database. */
-public final class ChampionCard extends PaperCard {
+public final class ChampionCard extends SoulforgeCard {
     private static final long serialVersionUID = 1L;
-    public static final String IMAGE_PREFIX = "soulforge:";
-    public static final String ART_ATLAS = "ui/champion-art.atlas";
-    private final String body;
-    private final String signature;
 
     ChampionCard(ChampionBuild build) {
-        this(build, compile(build));
-    }
-
-    private ChampionCard(ChampionBuild build, List<String> script) {
-        super(CardRules.fromScript(script), CardEdition.UNKNOWN_CODE, CardRarity.MythicRare, 1, false, "1", "Soulforge", null);
-        body = build.get(Slot.Body).part().key();
-        signature = String.join("\n", script);
-    }
-
-    @Override
-    public boolean hasNoSellValue() {
-        return true;
-    }
-
-    @Override
-    public PaperCard getNoSellVersion() {
-        return this;
-    }
-
-    @Override
-    public String getImageKey(boolean altState) {
-        return IMAGE_PREFIX + body;
-    }
-
-    public static boolean isPortrait(String key) {
-        return key != null && key.startsWith(IMAGE_PREFIX);
-    }
-
-    @Override
-    public String getCardImageKey() {
-        return getImageKey(false);
-    }
-
-    @Override
-    public boolean hasImage(boolean update) {
-        return true;
-    }
-
-    // Forge caches the corresponding UI card by PaperCard. A rebuild must invalidate that lookup,
-    // including when only a rule, the art, or the selected mastery changed.
-    @Override
-    public boolean equals(Object other) {
-        return other instanceof ChampionCard c && body.equals(c.body) && signature.equals(c.signature);
-    }
-
-    @Override
-    public int hashCode() {
-        return 31 * body.hashCode() + signature.hashCode();
+        super(build.get(Slot.Body).part().key(), compile(build));
     }
 
     private static List<String> compile(ChampionBuild build) {

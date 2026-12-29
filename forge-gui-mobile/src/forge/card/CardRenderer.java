@@ -23,7 +23,7 @@ import com.google.common.collect.Multiset;
 import forge.CachedCardImage;
 import forge.Forge;
 import forge.Graphics;
-import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.SoulforgeCard;
 import forge.adventure.util.Config;
 import forge.assets.FImage;
 import forge.assets.FImageComplex;
@@ -291,9 +291,9 @@ public class CardRenderer {
 
     public static FImageComplex getCardArt(String imageKey, boolean isSplitCard, boolean isHorizontalCard, boolean isAftermathCard, boolean isSaga, boolean isClass, boolean isDungeon, boolean isFlipCard, boolean isPlanesWalker, boolean isModernFrame, boolean isBattle, boolean isSagaCreature) {
         FImageComplex cardArt = Forge.getAssets().cardArtCache().get(imageKey);
-        if (cardArt == null && ChampionCard.isPortrait(imageKey)) {
-            var atlas = Config.instance().getAtlas(ChampionCard.ART_ATLAS);
-            var region = atlas.findRegion(imageKey.substring(ChampionCard.IMAGE_PREFIX.length()));
+        if (cardArt == null && SoulforgeCard.isPortrait(imageKey)) {
+            var atlas = Config.instance().getAtlas(SoulforgeCard.ART_ATLAS);
+            var region = atlas.findRegion(imageKey.substring(SoulforgeCard.IMAGE_PREFIX.length()));
             if (region == null) return CardImageRenderer.forgeArt;
             cardArt = new FTextureRegionImage(region);
             Forge.getAssets().cardArtCache().put(imageKey, cardArt);
@@ -628,7 +628,7 @@ public class CardRenderer {
         FSkinFont typeFont = FSkinFont.get(12);
         float availableTypeWidth = w - cardArtWidth;
         float lineHeight = typeFont.getLineHeight();
-        if (!StringUtils.isEmpty(set) && !ChampionCard.isPortrait(cardCurrentState.getImageKey())) {
+        if (!StringUtils.isEmpty(set) && !SoulforgeCard.isPortrait(cardCurrentState.getImageKey())) {
             float setWidth = getSetWidth(typeFont, set);
             availableTypeWidth -= setWidth;
             drawSetLabel(g, typeFont, set, rarity, x + availableTypeWidth + SET_BOX_MARGIN, y - SET_BOX_MARGIN, setWidth, lineHeight + 2 * SET_BOX_MARGIN);

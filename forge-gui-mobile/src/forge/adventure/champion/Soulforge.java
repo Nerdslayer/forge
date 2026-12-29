@@ -7,16 +7,19 @@ import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.item.PaperCard;
 
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** An Adventure character's single virtual collection entry, materialized separately for each deck. */
+/** One Champion and one Invocation per deck, independent of the character's printed cards. */
 public final class Soulforge {
     private static final List<DeckSection> SECTIONS = List.of(DeckSection.Main, DeckSection.Sideboard);
     private final ChampionProgress progress = new ChampionProgress();
     private final Map<Deck, ChampionBuild> builds = new IdentityHashMap<>();
+    private final Map<Deck, InvocationBuild> invocations = new IdentityHashMap<>();
     private boolean favorite;
+    private boolean invocationFavorite;
 
     public ChampionProgress progress() {
         return progress;
@@ -27,7 +30,16 @@ public final class Soulforge {
         return current == null ? ChampionBuild.starter() : current;
     }
 
+    public InvocationBuild invocation(Deck deck) {
+        InvocationBuild spell = invocations.get(deck);
+        if (spell != null) return spell;
+        InvocationBuild starter = InvocationBuild.starter();
+        // A pre-Invocation save may already have a Champion with the default spell name.
+        return build(deck).name().equalsIgnoreCase(starter.name()) ? starter.renamed("First Invocation") : starter;
+    }
+
     public void forget(Deck deck) {
+        invocations.remove(deck);
         builds.remove(deck);
     }
 
@@ -42,75 +54,100 @@ public final class Soulforge {
         return changed;
     }
 
-    public Map<String, ChampionCard> localCards(Deck deck) {
+    public boolean isInvocationFavorite() {
+        return invocationFavorite;
+    }
+
+    public boolean setInvocationFavorite(boolean value) {
+        boolean changed = invocationFavorite != value;
+        invocationFavorite = value;
+        return changed;
+    }
+
+    public Map<String, SoulforgeCard> localCards(Deck deck) {
+        Map<String, SoulforgeCard> cards = new HashMap<>();
         for (DeckSection section : SECTIONS) {
-            ChampionCard card = find(deck.get(section));
-            if (card != null) return Map.of(card.getName(), card);
+            CardPool pool = deck.get(section);
+            if (pool == null) continue;
+            for (Map.Entry<PaperCard, Integer> entry : pool) {
+                if (entry.getKey() instanceof SoulforgeCard card) cards.put(card.getName(), card);
+            }
         }
-        return Map.of();
+        return cards;
     }
 
     public void copy(Deck source, Deck target) {
-        if (builds.containsKey(source)) {
-            builds.put(target, builds.get(source));
-        }
+        if (builds.containsKey(source)) builds.put(target, builds.get(source));
+        if (invocations.containsKey(source)) invocations.put(target, invocations.get(source));
     }
 
     public static DeckSection placement(Deck deck) {
+        return placement(deck, ChampionCard.class);
+    }
+
+    public static DeckSection placement(Deck deck, Class<? extends SoulforgeCard> type) {
         for (DeckSection section : SECTIONS) {
-            if (find(deck.get(section)) != null) return section;
+            if (contains(deck.get(section), type)) return section;
         }
         return null;
     }
 
-    private static ChampionCard find(CardPool pool) {
+    private static boolean contains(CardPool pool, Class<? extends SoulforgeCard> type) {
         if (pool != null) {
             for (Map.Entry<PaperCard, Integer> entry : pool) {
-                if (entry.getKey() instanceof ChampionCard champion) return champion;
+                if (type.isInstance(entry.getKey())) return true;
             }
         }
-        return null;
+        return false;
     }
 
-    /** Preserve inclusion and section. Editing a build never inserts a card into a deck. */
     public boolean equip(Deck deck, ChampionBuild build) {
-        if (!progress.canEquip(build)) {
-            return false;
-        }
-        String previous = build(deck).name();
-        if (!previous.equals(build.name()) && deck.isKeyCard(previous)) {
-            deck.removeKeyCard(previous);
-            deck.addKeyCard(build.name());
-        }
-        DeckSection current = placement(deck);
-        if (current != null) {
-            ChampionCard replacement = build.card();
-            removeChampion(deck);
-            deck.get(current).add(replacement);
-        }
+        if (!progress.canEquip(build) || invocation(deck).name().equalsIgnoreCase(build.name())) return false;
+        replace(deck, build(deck).name(), build.card());
         builds.put(deck, build);
         return true;
     }
 
-    private static void removeChampion(Deck deck) {
-        for (DeckSection section : SECTIONS) {
-            CardPool pool = deck.get(section);
-            if (pool != null) pool.removeAll(pool.getFilteredPool(card -> card instanceof ChampionCard));
+    public boolean equipInvocation(Deck deck, InvocationBuild build) {
+        if (!progress.canEquip(build)) return false;
+        if (build(deck).name().equalsIgnoreCase(build.name())) return false;
+        replace(deck, invocation(deck).name(), build.card());
+        invocations.put(deck, build);
+        return true;
+    }
+
+    /** Preserve inclusion and section. Editing a build never inserts a card into a deck. */
+    private static void replace(Deck deck, String previous, SoulforgeCard replacement) {
+        if (!previous.equals(replacement.getName()) && deck.isKeyCard(previous)) {
+            deck.removeKeyCard(previous);
+            deck.addKeyCard(replacement.getName());
+        }
+        DeckSection current = placement(deck, replacement.getClass());
+        if (current != null) {
+            remove(deck, replacement.getClass());
+            deck.get(current).add(replacement);
         }
     }
 
-    /** Mirror encounters can play a copy of the Champion, but must never offer it as loot. */
+    private static void remove(Deck deck, Class<? extends SoulforgeCard> type) {
+        for (DeckSection section : SECTIONS) {
+            CardPool pool = deck.get(section);
+            if (pool != null) pool.removeAll(pool.getFilteredPool(type::isInstance));
+        }
+    }
+
+    /** Mirror encounters can play virtual cards but must never offer them as loot. */
     public static Deck rewardDeck(Deck opponent) {
-        if (placement(opponent) == null) return opponent;
+        if (placement(opponent, SoulforgeCard.class) == null) return opponent;
         Deck rewardDeck = new Deck(opponent);
-        removeChampion(rewardDeck);
+        remove(rewardDeck, SoulforgeCard.class);
         return rewardDeck;
     }
 
     // The ordinary deck format resolves card names through CardDb. Only save real printings there.
     public static String[] printedCards(CardPool pool) {
-        if (find(pool) != null) {
-            return pool.getFilteredPool(card -> !(card instanceof ChampionCard)).toCardList("\n").split("\n");
+        if (contains(pool, SoulforgeCard.class)) {
+            return pool.getFilteredPool(card -> !(card instanceof SoulforgeCard)).toCardList("\n").split("\n");
         }
         return pool.toCardList("\n").split("\n");
     }
@@ -118,8 +155,24 @@ public final class Soulforge {
     public void save(SaveFileData player, List<Deck> decks) {
         SaveFileData data = progress.save();
         if (favorite) data.store("favorite", true);
+        if (invocationFavorite) data.store("invocationFavorite", true);
         for (int i = 0; i < decks.size(); i++) {
             Deck deck = decks.get(i);
+            DeckSection spellSection = placement(deck, InvocationCard.class);
+            if (invocations.containsKey(deck) || spellSection != null) {
+                InvocationBuild spell = invocation(deck);
+                SaveFileData entry = new SaveFileData();
+                entry.store("core", spell.core().name());
+                if (spell.customName() != null) entry.store("name", spell.customName());
+                entry.store("instant", spell.instant());
+                entry.store("mastered", spell.mastered());
+                spell.modifiers().forEach((part, mastery) -> {
+                    entry.store(part.slot.name(), part.name());
+                    entry.store("mastered:" + part.slot, mastery);
+                });
+                if (spellSection != null) entry.store("section", spellSection.name());
+                data.store("invocation:" + i, entry);
+            }
             DeckSection section = placement(deck);
             if (!builds.containsKey(deck) && section == null) {
                 continue;
@@ -144,36 +197,58 @@ public final class Soulforge {
     public void load(SaveFileData player, List<Deck> decks) {
         SaveFileData data = player == null ? null : player.readSubData("soulforge");
         builds.clear();
+        invocations.clear();
+        invocationFavorite = data != null && data.readBool("invocationFavorite");
         progress.load(data);
         favorite = data != null && data.readBool("favorite");
-        if (data == null) {
-            return;
-        }
         for (int i = 0; i < decks.size(); i++) {
-            SaveFileData slot = data.readSubData("deck:" + i);
-            if (slot == null) {
-                continue;
-            }
             Deck deck = decks.get(i);
-            // The snapshot owns the virtual card's placement, even when reusing a deck.
-            removeChampion(deck);
-            ChampionBuild build = ChampionBuild.starter();
-            String name = slot.readString("name");
-            if (ChampionBuild.validName(name)) {
-                build = build.renamed(name);
+            // A snapshot owns both placements, even if one is absent or a deck is reused.
+            if (deck == null) continue;
+            remove(deck, SoulforgeCard.class);
+            if (data == null) continue;
+            SaveFileData slot = data.readSubData("deck:" + i);
+            if (slot != null) loadChampion(deck, slot);
+            SaveFileData spell = data.readSubData("invocation:" + i);
+            if (spell != null) loadInvocation(deck, spell);
+        }
+    }
+
+    private void loadChampion(Deck deck, SaveFileData slot) {
+        ChampionBuild build = ChampionBuild.starter();
+        String name = slot.readString("name");
+        if (ChampionBuild.validName(name)) {
+            build = build.renamed(name);
+        }
+        for (Slot key : Slot.values()) {
+            ChampionPart part = ChampionPart.saved(slot.readString(key.name()));
+            if (part != null && part.slot() == key && progress.unlocked(part)) {
+                build = build.with(part, slot.readBool("mastered:" + key.name()) && progress.mastered(part));
             }
-            for (Slot key : Slot.values()) {
-                ChampionPart part = ChampionPart.saved(slot.readString(key.name()));
-                if (part != null && part.slot() == key && progress.unlocked(part)) {
-                    build = build.with(part, slot.readBool("mastered:" + key.name()) && progress.mastered(part));
-                }
+        }
+        builds.put(deck, build);
+        restore(deck, slot, build.card());
+    }
+
+    private void loadInvocation(Deck deck, SaveFileData slot) {
+        InvocationCore core = InvocationCore.saved(slot.readString("core"));
+        if (core == null) return;
+        String name = slot.readString("name");
+        InvocationBuild build = new InvocationBuild(core, slot.readBool("instant"),
+                slot.readBool("mastered") && progress.mastered(core), ChampionBuild.validName(name) ? name : null);
+        for (var part : InvocationModifier.values()) {
+            if (part.supports(core) && part.name().equals(slot.readString(part.slot.name()))) {
+                build = build.with(part, slot.readBool("mastered:" + part.slot) && progress.mastered(part));
             }
-            builds.put(deck, build);
-            for (DeckSection section : SECTIONS) {
-                if (section.name().equals(slot.readString("section"))) {
-                    deck.getOrCreate(section).add(build.card());
-                }
-            }
+        }
+        if (build.name().equalsIgnoreCase(build(deck).name())) build = build.renamed(invocation(deck).name());
+        invocations.put(deck, build);
+        restore(deck, slot, build.card());
+    }
+
+    private static void restore(Deck deck, SaveFileData slot, SoulforgeCard card) {
+        for (DeckSection section : SECTIONS) {
+            if (section.name().equals(slot.readString("section"))) deck.getOrCreate(section).add(card);
         }
     }
 }

@@ -14,7 +14,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.BaseDrawable;
 import forge.CachedCardImage;
 import forge.Forge;
-import forge.adventure.champion.ChampionCard;
+import forge.adventure.champion.SoulforgeCard;
 import forge.adventure.util.Config;
 import forge.adventure.util.Controls;
 import forge.adventure.util.Paths;
@@ -166,14 +166,14 @@ final class DeckGalleryStyle {
             if (image == null)
                 return;
             Texture face = image.getImage();
-            if (!(card instanceof ChampionCard) && (face == null || face == ImageCache.getInstance().getDefaultImage()))
+            if (!(card instanceof SoulforgeCard) && (face == null || face == ImageCache.getInstance().getDefaultImage()))
                 return;
             float old = batch.getPackedColor();
             batch.setColor(1, 1, 1, parentAlpha);
             var viewport = getStage().getViewport();
             float correction = ScreenAspectCorrection.widthCorrection(viewport.getWorldWidth(), viewport.getWorldHeight(),
                     viewport.getScreenWidth(), viewport.getScreenHeight());
-            if (full && !(card instanceof ChampionCard)) {
+            if (full && !(card instanceof SoulforgeCard)) {
                 float scale = Math.min(getWidth() / (face.getWidth() * correction), getHeight() / face.getHeight());
                 float w = scale * face.getWidth() * correction, h = scale * face.getHeight();
                 batch.setColor(DARK);

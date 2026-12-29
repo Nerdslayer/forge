@@ -11,6 +11,9 @@ import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.ChampionProgress;
 import forge.adventure.champion.ChampionWeb;
 import forge.adventure.champion.Feat;
+import forge.adventure.champion.InvocationCard;
+import forge.adventure.champion.InvocationCore;
+import forge.adventure.champion.InvocationModifier;
 import forge.adventure.champion.Soulforge;
 import forge.adventure.player.AdventurePlayer;
 import forge.adventure.util.SaveFileData;
@@ -594,6 +597,13 @@ public class AdventureChampionTest extends ChampionGameTestBase {
     public void everyPartHasAnIconAndEveryBodyHasPackagedArt() throws IOException {
         Set<String> icons = atlasRegions("ui/soulforge.atlas");
         Set<String> portraits = atlasRegions(ChampionCard.ART_ATLAS);
+        for (InvocationModifier part : InvocationModifier.values()) {
+            assertTrue(icons.contains(part.icon), part.name());
+        }
+        for (InvocationCore core : InvocationCore.values()) {
+            assertTrue(icons.contains(core.icon), core.name());
+            assertTrue(portraits.contains(InvocationCard.ART_PREFIX + core), core.name());
+        }
         for (ChampionPart part : ChampionPart.all()) {
             assertTrue(icons.contains(part.icon()), part.name());
             if (part.slot() == Slot.Body) assertTrue(portraits.contains(part.key()), part.name());

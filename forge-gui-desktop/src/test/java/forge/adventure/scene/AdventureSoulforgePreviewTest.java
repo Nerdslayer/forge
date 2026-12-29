@@ -5,6 +5,8 @@ import forge.adventure.champion.ChampionCard;
 import forge.adventure.champion.ChampionPart;
 import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.ChampionProgress;
+import forge.adventure.champion.InvocationBuild;
+import forge.adventure.champion.InvocationModifier;
 import forge.ai.AITest;
 import org.testng.annotations.Test;
 
@@ -50,6 +52,9 @@ public class AdventureSoulforgePreviewTest extends AITest {
         assertEquals(new SoulforgePreview(preview, true).slotCostLabel(), "Preview  ·  2 add-ons +{1}");
         assertEquals(new SoulforgePreview(preview, false).slotCostLabel(), "2 add-ons  ·  Slot cost +{1}");
         assertEquals(SoulforgePreview.effect(named("Fast"), true, build), "Haste");
+        var spell = InvocationBuild.starter().with(InvocationModifier.Amplify, false).with(InvocationModifier.Glimpse, false);
+        assertEquals(spell.cost(false), "{1}{W}");
+        assertEquals(new SoulforgePreview(spell.card(), true).slotCostLabel(), "");
     }
 
     @Test

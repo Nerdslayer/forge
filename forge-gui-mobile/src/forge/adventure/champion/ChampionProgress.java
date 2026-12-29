@@ -16,7 +16,36 @@ public final class ChampionProgress {
     private final Set<String> mastered = new HashSet<>();
     private final Set<String> unseen = new HashSet<>();
     private final Map<String, Integer> counts = new HashMap<>();
+    private final Map<InvocationPart, Integer> spellCounts = new HashMap<>();
+    private final Set<InvocationPart> spellMasteries = new HashSet<>();
     private ChampionPart tracked;
+
+    public int count(InvocationPart part) {
+        return spellCounts.getOrDefault(part, 0);
+    }
+
+    public boolean mastered(InvocationPart part) {
+        return spellMasteries.contains(part);
+    }
+
+    public boolean ready(InvocationPart part) {
+        return !mastered(part) && count(part) >= part.goal();
+    }
+
+    public boolean master(AdventurePlayer player, InvocationPart part) {
+        if (!ready(part) || player.getShards() < InvocationPart.MASTERY_PRICE) return false;
+        spellMasteries.add(part);
+        player.takeShards(InvocationPart.MASTERY_PRICE);
+        return true;
+    }
+
+    public boolean canEquip(InvocationBuild build) {
+        if (build.mastered() && !mastered(build.core())) return false;
+        for (var entry : build.modifiers().entrySet()) {
+            if (entry.getValue() && !mastered(entry.getKey())) return false;
+        }
+        return true;
+    }
 
     public boolean unlocked(ChampionPart part) {
         return part != null && (unlocked.contains(part.key()) || starter(part));
@@ -126,6 +155,12 @@ public final class ChampionProgress {
     public List<String> record(Map<Feat, Integer> results) {
         List<String> notices = new ArrayList<>();
         String before = trackedProgress();
+        for (InvocationPart part : InvocationPart.ALL) {
+            int earned = results.getOrDefault(part.objective(), 0);
+            if (earned <= 0 || mastered(part) || ready(part)) continue;
+            spellCounts.put(part, count(part) + Math.min(part.goal() - count(part), earned));
+            if (ready(part)) notices.add(part.name() + " mastery ready");
+        }
         for (ChampionPart part : ChampionPart.all()) {
             int earned = results.getOrDefault(objective(part), 0);
             if (earned <= 0 || !available(part) || mastered(part) || ready(part)) {
@@ -181,9 +216,20 @@ public final class ChampionProgress {
         return true;
     }
 
+    // Keep the keys used by saves that predate the first optional parts.
+    private static String progressKey(InvocationPart part) {
+        return (part instanceof InvocationCore ? "casts:" : "modifierCount:") + part.name();
+    }
+
+    private static String masteryKey(InvocationPart part) {
+        return (part instanceof InvocationCore ? "coreMastery:" : "modifierMastery:") + part.name();
+    }
+
     SaveFileData save() {
         SaveFileData data = new SaveFileData();
         if (tracked != null) data.store("tracked", tracked.key());
+        spellCounts.forEach((part, amount) -> data.store(progressKey(part), amount));
+        for (InvocationPart part : spellMasteries) data.store(masteryKey(part), true);
         counts.forEach((key, amount) -> data.store("count:" + key, amount));
         for (String key : unlocked) {
             data.store("unlocked:" + key, true);
@@ -198,6 +244,8 @@ public final class ChampionProgress {
     }
 
     void load(SaveFileData data) {
+        spellCounts.clear();
+        spellMasteries.clear();
         counts.clear();
         unlocked.clear();
         mastered.clear();
@@ -219,6 +267,11 @@ public final class ChampionProgress {
             if (amount > 0) {
                 counts.put(id, Math.min(goal(part), amount));
             }
+        }
+        for (InvocationPart part : InvocationPart.ALL) {
+            int amount = data.readInt(progressKey(part));
+            if (amount > 0) spellCounts.put(part, Math.min(part.goal(), amount));
+            if (data.readBool(masteryKey(part))) spellMasteries.add(part);
         }
         unlockFree(new ArrayList<>());
         ChampionPart saved = ChampionPart.saved(data.readString("tracked"));
