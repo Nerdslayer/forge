@@ -1008,7 +1008,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
     public void newlyDiscoveredPartsRemainUnseenAcrossSavesUntilInspected() {
         Soulforge forge = new Soulforge();
         ChampionProgress progress = forge.progress();
-        assertEquals(progress.newCount(), 0);
+        assertEquals(progress.newCount(false), 0);
         progress.record(Map.of(Feat.FLYER, 20, Feat.HUMAN, 8));
         assertTrue(progress.isNew(named("Angel")));
         assertTrue(progress.isNew(named("Drake")));
@@ -1020,8 +1020,8 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         restored.load(data, List.of());
         assertFalse(restored.progress().isNew(named("Drake")));
         assertTrue(restored.progress().isNew(named("Angel")));
-        restored.progress().markAllSeen();
-        assertEquals(restored.progress().newCount(), 0);
+        restored.progress().markAllSeen(false);
+        assertEquals(restored.progress().newCount(false), 0);
         assertTrue(restored.progress().unlocked(named("Angel")));
     }
 

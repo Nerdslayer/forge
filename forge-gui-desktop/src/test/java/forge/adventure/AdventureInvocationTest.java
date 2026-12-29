@@ -16,7 +16,7 @@ import static org.testng.Assert.*;
 public class AdventureInvocationTest extends ChampionGameTestBase {
     @Test
     public void bothSpeedsAndRanksCastThePrintedCoreWithTheRightTargets() {
-        for (InvocationCore core : InvocationCore.values()) {
+        for (InvocationCore core : InvocationCore.STARTERS) {
             for (boolean instant : List.of(false, true)) {
                 for (boolean mastered : List.of(false, true)) {
                     var game = initAndCreateGame();
@@ -27,6 +27,7 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                     var build = new InvocationBuild(core, instant, mastered, "Trial of " + core);
                     var paper = build.card();
                     String description = switch (core) {
+                        default -> throw new AssertionError(core);
                         case Healing -> mastered ? "You gain 2M (6) life." : "You gain 2M (4) life.";
                         case Dampen -> "Target creature gets -M/-0 (" + (mastered ? "-5" : "-3") + "/-0) until end of turn.";
                         case Dread -> "Target opponent discards a card and loses M (" + (mastered ? 2 : 0) + ") life.";
@@ -35,6 +36,7 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                     };
                     assertEquals(paper.coreDescription(), description);
                     String printed = switch (core) {
+                        default -> throw new AssertionError(core);
                         case Healing -> mastered ? "You gain 6 life." : "You gain 4 life.";
                         case Dampen -> "Target creature gets " + (mastered ? "-5" : "-3") + "/-0 until end of turn.";
                         case Dread -> "Target opponent discards a card" + (mastered ? " and loses 2 life." : ".");
@@ -46,12 +48,15 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                     p.getZone(ZoneType.Hand).add(card);
                     assertEquals(card.isInstant(), instant);
                     assertEquals(card.isSorcery(), !instant);
-                    String extra = switch (core) {
-                        case Healing, Dampen -> "";
-                        case Dread -> "{2}";
-                        case Ember, Growth -> "{1}";
+                    String expected = switch (core) {
+                        case Healing -> "{1}{W}";
+                        case Dampen -> "{U}";
+                        case Dread -> instant ? "{2}{B}" : "{B}";
+                        case Ember -> instant ? "{2}{R}" : "{1}{R}";
+                        case Growth -> instant ? "{1}{G}" : "{G}";
+                        default -> throw new AssertionError(core);
                     };
-                    assertEquals(card.getManaCost().toString(), (instant ? extra : "") + "{" + core.color + "}");
+                    assertEquals(card.getManaCost().toString(), expected);
                     var spell = card.getSpells().get(0);
                     spell.setActivatingPlayer(p);
                     Card bear = addCard("Runeclaw Bear", p);
@@ -91,7 +96,7 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                             assertEquals(bear.getNetToughness(), mastered ? 5 : 4);
                         }
                     }
-                    assertEquals(settle(game, battle).getOrDefault(core.feat, 0).intValue(), 1);
+                    assertEquals(settle(game, battle).getOrDefault(core.masteryFeat(), 0).intValue(), 1);
                 }
             }
         }
@@ -191,12 +196,17 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
     @Test
     public void costAndMagnitudeStackForAllAllowedPartCombinations() {
         var p = initAndCreateGame().getPlayers().get(1);
-        int tested = 0;
+        int starters = 0;
         for (var core : InvocationCore.values()) {
             for (int i = 0; i < 4; i++) {
                 var bare = new InvocationBuild(core, i % 2 == 1, i >= 2, null);
-                boolean creatures = core == InvocationCore.Dampen || core == InvocationCore.Growth;
-                assertEquals(Split.supports(core), creatures);
+                if (!core.supports(i % 2 == 1)) {
+                    assertEquals(bare.instant(), i % 2 == 0);
+                    assertEquals(bare.cost(i % 2 == 1), "");
+                    continue;
+                }
+                boolean creatures = Split.supports(core);
+                int cmc = bare.card().getMainFace().getManaCost().getCMC();
                 if (!creatures) assertThrows(IllegalArgumentException.class, () -> bare.with(Split, false));
                 for (int split = 0; split <= (creatures ? 2 : 0); split++) {
                     for (int amplify = 0; amplify <= 2; amplify++) {
@@ -209,25 +219,32 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                             assertEquals(build.magnitude(), m);
                             var paper = build.card();
                             var card = Card.fromPaperCard(paper, p);
-                            assertEquals(card.getCMC(), bare.card().getMainFace().getManaCost().getCMC()
+                            assertEquals(card.getCMC(), cmc
                                     + (split > 0 ? 1 : 0) + (amplify > 0 ? 1 : 0));
                             assertEquals(card.getManaCost().toString(), build.cost(build.instant()));
                             String text = paper.getMainFace().getOracleText();
-                            assertEquals(text.endsWith("Scry 1."), glimpse > 0);
+                            assertEquals(card.isInstant(), bare.instant());
+                            assertEquals(card.getSpells().size(), 1, build.toString());
+                            assertFalse(text.isBlank(), build.toString());
+                            if (glimpse > 0) assertTrue(text.endsWith("Scry 1."), build.toString());
+                            if (split > 0 && card.getSpells().get(0).usesTargeting()) {
+                                assertEquals(card.getSpells().get(0).getMaxTargets(), 2, build.toString());
+                            }
                             assertFalse(text.contains("M ("));
+                            assertTrue(paper.coreDescription().contains(" ("), build.toString());
                             if (core == InvocationCore.Growth && m == 0) {
                                 assertEquals(text, "Scry 1.");
                                 assertFalse(card.getSpells().get(0).usesTargeting());
                             }
                             if (core == InvocationCore.Healing) assertTrue(paper.coreDescription().contains("2M (" + 2 * m + ")"));
                             if (core == InvocationCore.Ember) assertTrue(text.contains("deals " + m + " damage"));
-                            tested++;
+                            if (InvocationCore.STARTERS.contains(core)) starters++;
                         }
                     }
                 }
             }
         }
-        assertEquals(tested, 324);
+        assertEquals(starters, 324);
     }
 
     @Test
@@ -240,9 +257,9 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
         castSpell(p, "Call of the Conclave");
         castSpell(p.getSingleOpponent(), "Chaplain's Blessing");
         var earned = settle(game, battle);
-        for (InvocationCore core : InvocationCore.values()) {
+        for (InvocationCore core : InvocationCore.STARTERS) {
             int expected = core == InvocationCore.Growth || core == InvocationCore.Healing ? 1 : 0;
-            assertEquals(earned.getOrDefault(core.feat, 0).intValue(), expected, core.name());
+            assertEquals(earned.getOrDefault(core.masteryFeat(), 0).intValue(), expected, core.name());
         }
     }
 }

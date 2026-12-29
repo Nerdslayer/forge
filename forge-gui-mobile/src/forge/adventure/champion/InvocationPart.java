@@ -1,22 +1,17 @@
 package forge.adventure.champion;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-
-/** Starter Cores and modifiers are free. Each mastery is earned once per character. */
-public sealed interface InvocationPart permits InvocationCore, InvocationModifier {
+/** Free starters and optional modifiers begin on the mastery goal. */
+public sealed interface InvocationPart extends SoulforgePart permits InvocationCore, InvocationModifier {
     int MASTERY_PRICE = 5;
-    List<InvocationPart> ALL = allParts();
 
-    private static List<InvocationPart> allParts() {
-        List<InvocationPart> parts = new ArrayList<>();
-        Collections.addAll(parts, InvocationCore.values());
-        Collections.addAll(parts, InvocationModifier.values());
-        return List.copyOf(parts);
-    }
-
-    String name();
     Feat objective();
     int goal();
+
+    @Override default String key() { return (this instanceof InvocationCore ? "core:" : "modifier:") + name(); }
+    @Override default Feat feat() { return objective(); }
+    @Override default int target() { return 0; }
+    @Override default int price() { return 0; }
+    @Override default Feat masteryFeat() { return objective(); }
+    @Override default int masteryTarget() { return goal(); }
+    @Override default int masteryPrice() { return MASTERY_PRICE; }
 }

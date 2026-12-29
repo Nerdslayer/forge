@@ -13,7 +13,7 @@ import java.util.Map;
 public final class ChampionWeb {
     public static final double SECTOR = Math.PI * 2 / 5;
     public static final float CORE_RADIUS = 117;
-    public record Node(ChampionPart part, float x, float y) {
+    public record Node(SoulforgePart part, float x, float y) {
         public float distance() {
             return (float) Math.hypot(x, y);
         }
@@ -41,35 +41,35 @@ public final class ChampionWeb {
         return links;
     }
 
-    public Node node(ChampionPart part) {
+    public Node node(SoulforgePart part) {
         return nodes.get(part.name());
     }
 
-    private void place(ChampionPart part, float x, float y) {
+    private void place(SoulforgePart part, float x, float y) {
         nodes.put(part.name(), new Node(part, x, y));
     }
 
-    private void radial(ChampionPart part, double angle, double radius) {
+    private void radial(SoulforgePart part, double angle, double radius) {
         place(part, (float) (Math.sin(angle) * radius), (float) (-Math.cos(angle) * radius));
     }
 
-    private static int sector(ChampionPart part) {
+    private static int sector(SoulforgePart part) {
         return ChampionPart.COLORS.indexOf(part.color());
     }
 
-    private static int depth(ChampionPart part, Map<ChampionPart, Integer> depths) {
+    private static int depth(SoulforgePart part, Map<SoulforgePart, Integer> depths) {
         if (depths.containsKey(part)) return depths.get(part);
         int level = 1;
         if (!part.central()) {
             for (String key : part.parents()) {
-                level = Math.max(level, 1 + depth(ChampionPart.named(key), depths));
+                level = Math.max(level, 1 + depth(part.parent(key), depths));
             }
         }
         depths.put(part, part.central() ? 0 : level);
         return depths.get(part);
     }
 
-    private static int side(ChampionPart part, ChampionPart other) {
+    private static int side(SoulforgePart part, SoulforgePart other) {
         if (part.central() || other.central()) return 0;
         return switch ((sector(other) - sector(part) + 5) % 5) {
             case 1 -> 1;
@@ -80,28 +80,35 @@ public final class ChampionWeb {
 
     /** Build from the complete catalog, even in discovery mode, so nodes don't jump after an unlock. */
     public static ChampionWeb overview(Slot slot) {
+        return overview(ChampionPart.in(slot));
+    }
+
+    public static ChampionWeb cores() {
+        return overview(List.of(InvocationCore.values()));
+    }
+
+    private static ChampionWeb overview(List<? extends SoulforgePart> parts) {
         ChampionWeb web = new ChampionWeb();
-        List<ChampionPart> parts = ChampionPart.in(slot);
-        Map<ChampionPart, Integer> depths = new HashMap<>();
-        Map<ChampionPart, Float> order = new HashMap<>();
+        Map<SoulforgePart, Integer> depths = new HashMap<>();
+        Map<SoulforgePart, Float> order = new HashMap<>();
         int layers = 0;
         double radius = CORE_RADIUS - 45;
-        List<ChampionPart> core = new ArrayList<>();
-        for (ChampionPart part : parts) {
-            if (part.central()) {
+        List<SoulforgePart> core = new ArrayList<>();
+        for (SoulforgePart part : parts) {
+            if (part.central() && part.position() == null) {
                 core.add(part);
             } else if (part.position() != null) {
                 // Dense, interlinked branches use authored spacing. New unpositioned branches
                 // can keep growing beyond them without moving the landmarks the player knows.
                 var position = part.position();
                 double offset = Math.toRadians(position.degrees());
-                web.radial(part, sector(part) * SECTOR + offset, position.radius());
+                web.radial(part, (part.central() ? 0 : sector(part) * SECTOR) + offset, position.radius());
                 order.put(part, (float) (2 * offset / SECTOR));
                 depths.put(part, 0);
                 radius = Math.max(radius, position.radius());
             }
         }
-        for (ChampionPart part : parts) {
+        for (SoulforgePart part : parts) {
             layers = Math.max(layers, depth(part, depths));
         }
         // A seventh icon fits inside a six-node ring. Keep the hub in the first catalog
@@ -112,9 +119,9 @@ public final class ChampionWeb {
             web.radial(core.get(i), Math.PI * 2 * i / core.size() - Math.PI / 2, orbit);
         }
         for (int level = 1; level <= layers; level++) {
-            List<List<ChampionPart>> lanes = new ArrayList<>();
+            List<List<SoulforgePart>> lanes = new ArrayList<>();
             for (int c = 0; c < 5; c++) lanes.add(new ArrayList<>());
-            for (ChampionPart part : parts) {
+            for (SoulforgePart part : parts) {
                 if (depths.get(part) != level) continue;
                 lanes.get(sector(part)).add(part);
                 float bias = 0;
@@ -122,7 +129,7 @@ public final class ChampionWeb {
                 int seam = 0;
                 boolean longLink = false;
                 for (String name : part.parents()) {
-                    ChampionPart parent = ChampionPart.named(name);
+                    SoulforgePart parent = part.parent(name);
                     if (parent.color() == part.color()) {
                         bias += order.getOrDefault(parent, 0f);
                         count++;
@@ -131,7 +138,7 @@ public final class ChampionWeb {
                         seam += side(part, parent);
                     }
                 }
-                for (ChampionPart child : parts) {
+                for (SoulforgePart child : parts) {
                     if (child.parents().contains(part.name())) seam += side(part, child);
                 }
                 // A shortcut back to an early prerequisite would run over the intervening chain.
@@ -143,17 +150,17 @@ public final class ChampionWeb {
             }
             // Grow a ring when a lane needs more room. No fixed outside radius or final tier.
             radius += 110;
-            for (List<ChampionPart> lane : lanes) {
+            for (List<SoulforgePart> lane : lanes) {
                 radius = Math.max(radius, lane.size() * 105 / SECTOR);
             }
             for (int c = 0; c < lanes.size(); c++) {
-                List<ChampionPart> lane = lanes.get(c);
+                List<SoulforgePart> lane = lanes.get(c);
                 lane.sort(Comparator.comparingDouble(order::get));
                 double inset = SECTOR / 2 - 52 / radius;
                 double spacing = 104 / (radius * inset);
                 double previous = -1 - spacing;
                 for (int i = 0; i < lane.size(); i++) {
-                    ChampionPart part = lane.get(i);
+                    SoulforgePart part = lane.get(i);
                     double preferred = level == 1 ? 0 : Math.max(-1, Math.min(1, order.get(part)));
                     if (lane.size() > 1 && level <= 3 && Math.abs(order.get(part)) <= 1) {
                         preferred = (2.0 * i / (lane.size() - 1) - 1) * .72;
@@ -165,11 +172,11 @@ public final class ChampionWeb {
                 }
             }
         }
-        for (ChampionPart child : parts) {
+        for (SoulforgePart child : parts) {
             Node to = web.node(child);
             for (String name : child.parents()) {
                 Node from = web.nodes.get(name);
-                ChampionPart parent = from.part;
+                SoulforgePart parent = from.part;
                 if (parent.color() == child.color() || (side(parent, child) != 0 && child.parents().size() <= 2
                         && Math.hypot(from.x - to.x, from.y - to.y) <= (child.position() == null ? 265 : 380))) {
                     web.links.add(new Link(from, to));
@@ -180,20 +187,22 @@ public final class ChampionWeb {
     }
 
     /** In focus coordinates the center is (0,0) and each axis extends to ±1. */
-    public static ChampionWeb focus(ChampionPart center) {
+    public static ChampionWeb focus(SoulforgePart center) {
         ChampionWeb web = new ChampionWeb();
         web.place(center, 0, 0);
-        List<List<ChampionPart>> lanes = new ArrayList<>();
+        List<List<SoulforgePart>> lanes = new ArrayList<>();
         for (int i = 0; i < 5; i++) lanes.add(new ArrayList<>());
-        List<ChampionPart> central = new ArrayList<>();
-        for (ChampionPart other : ChampionPart.in(center.slot())) {
+        List<SoulforgePart> central = new ArrayList<>();
+        List<? extends SoulforgePart> parts = center instanceof ChampionPart part
+                ? ChampionPart.in(part.slot()) : List.of(InvocationCore.values());
+        for (SoulforgePart other : parts) {
             if (other.parents().contains(center.name()) || center.parents().contains(other.name())) {
                 if (other.central()) central.add(other);
                 else lanes.get(sector(other)).add(other);
             }
         }
         // A neutral neighbor uses an otherwise free direction, with its own white rim.
-        for (ChampionPart part : central) {
+        for (SoulforgePart part : central) {
             lanes.stream().min(Comparator.comparingInt(List::size)).orElseThrow().add(part);
         }
         // Space the spokes along the perimeter, not by equal angle. On the short edge of a
@@ -207,14 +216,14 @@ public final class ChampionWeb {
         int places = 14;
         while (!placeLanes(lanes, order, starts, places)) places += 2;
         for (int i : order) {
-            List<ChampionPart> lane = lanes.get(i);
+            List<SoulforgePart> lane = lanes.get(i);
             double first = spoke(starts[i], places);
             double last = spoke(starts[i] + lane.size() - 1, places);
             int previous = (i + 4) % 5;
             web.boundaries[previous] = Math.min(web.boundaries[previous], first - .1 + (i == 0 ? Math.PI * 2 : 0));
             web.boundaries[i] = Math.max(web.boundaries[i], last + .1);
             for (int j = 0; j < lane.size(); j++) {
-                ChampionPart part = lane.get(j);
+                SoulforgePart part = lane.get(j);
                 double angle = spoke(starts[i] + j, places);
                 web.radial(part, angle, 1 / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle))));
                 Node selected = web.node(center), other = web.node(part);
@@ -235,7 +244,7 @@ public final class ChampionWeb {
         return left ? Math.PI * 2 - angle : angle;
     }
 
-    private static boolean placeLanes(List<List<ChampionPart>> lanes, List<Integer> order, int[] starts, int places) {
+    private static boolean placeLanes(List<List<SoulforgePart>> lanes, List<Integer> order, int[] starts, int places) {
         for (int i : order) {
             int size = lanes.get(i).size();
             if (size > places / 2) return false;

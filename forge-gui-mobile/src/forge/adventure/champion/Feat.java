@@ -1,5 +1,7 @@
 package forge.adventure.champion;
 
+import forge.card.MagicColor;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -64,6 +66,23 @@ public enum Feat {
     BLACK_MAGIC("Cast black instants or sorceries"),
     RED_MAGIC("Cast red instants or sorceries"),
     GREEN_MAGIC("Cast green instants or sorceries"),
+    PAIR_WU("white", "blue"),
+    PAIR_UB("blue", "black"),
+    PAIR_BR("black", "red"),
+    PAIR_RG("red", "green"),
+    PAIR_GW("green", "white"),
+    PAIR_WB("white", "black"),
+    PAIR_UR("blue", "red"),
+    PAIR_BG("black", "green"),
+    PAIR_RW("red", "white"),
+    PAIR_GU("green", "blue"),
+    OPP_TARGET("Cast spells targeting opposing creatures"),
+    STACK_TARGET("Cast spells targeting spells on the stack"),
+    FOE_DEATH("Have opposing creatures die"),
+    FOE_EXILE("Have opposing creatures leave play for exile"),
+    BREAK_RELIC("Have artifacts or enchantments leave play for graveyards or exile"),
+    RECOVER("Return creature cards from your graveyard to your hand"),
+    OWN_LIFE_LOSS("Lose life during your own turns"),
     SPELL_PAIR("Cast 2+ instants or sorceries in a turn"),
     SPELL_CHAIN("Cast 3+ instants or sorceries in one of your turns"),
     SECOND_SPELL("Cast a second spell in a turn"),
@@ -143,16 +162,27 @@ public enum Feat {
     // Indexed in WUBRG order, matching the engine's mana cost counts.
     static final List<Feat> DOUBLE_COSTS = List.of(DOUBLE_WHITE, DOUBLE_BLUE, DOUBLE_BLACK, DOUBLE_RED, DOUBLE_GREEN);
     static final List<Feat> DEVOTION_WINS = List.of(DEVOTION_WHITE, DEVOTION_BLUE, DEVOTION_BLACK, DEVOTION_RED, DEVOTION_GREEN);
+    static final List<Feat> SPELL_COLORS = List.of(WHITE_MAGIC, BLUE_MAGIC, BLACK_MAGIC, RED_MAGIC, GREEN_MAGIC);
+    static final List<Feat> PAIRS = Arrays.stream(values()).filter(f -> f.pairMask != 0).collect(Collectors.toList());
+    final int pairMask;
     final String creatureType;
     public final String description;
 
     /** Bare entries are single-word creature types, including those granted by changeling. */
     Feat() {
+        pairMask = 0;
         creatureType = name().charAt(0) + name().substring(1).toLowerCase(Locale.ROOT);
         description = "Cast " + creatureType + " creatures";
     }
 
+    Feat(String first, String second) {
+        pairMask = MagicColor.fromName(first) | MagicColor.fromName(second);
+        creatureType = null;
+        description = "Battles casting separate " + first + " and " + second + " instants or sorceries";
+    }
+
     Feat(String description) {
+        pairMask = 0;
         this.creatureType = null;
         this.description = description;
     }

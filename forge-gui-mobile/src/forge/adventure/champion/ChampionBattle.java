@@ -1,6 +1,7 @@
 package forge.adventure.champion;
 
 import com.google.common.eventbus.Subscribe;
+import forge.card.MagicColor;
 import forge.game.Game;
 import forge.game.GameStage;
 import forge.game.card.Card;
@@ -78,6 +79,7 @@ public final class ChampionBattle {
         private int spells;
         private int creatureSpells;
         private int instantsAndSorceries;
+        private int spellColors;
         private int damageTurn = -1;
         private final Set<Integer> hitters = new HashSet<>();
         private int landTurn = -1;
@@ -122,15 +124,21 @@ public final class ChampionBattle {
             Card card = spell.getHostCard();
             // Count a spell once across its modes. Targeting the same creature twice isn't Split.
             Set<Integer> creatures = new HashSet<>();
-            boolean friendly = false;
+            boolean friendly = false, opposing = false, onStack = false;
             for (var targets : spell.getAllTargetChoices()) {
+                for (var target : targets.getTargetSpells()) {
+                    if (target.isSpell()) onStack = true;
+                }
                 for (Card target : targets.getTargetCards()) {
                     if (!target.isCreature() || !target.isInPlay()) continue;
                     creatures.add(target.getId());
                     if (target.getController() == player) friendly = true;
+                    else if (target.getController().isOpponentOf(player)) opposing = true;
                 }
             }
             if (friendly) add(Feat.HEROIC, 1);
+            if (opposing) add(Feat.OPP_TARGET, 1);
+            if (onStack) add(Feat.STACK_TARGET, 1);
             if (creatures.size() >= 2) add(Feat.MULTI_TARGET, 1);
             var phase = player.getGame().getPhaseHandler();
             if (spellTurn != phase.getTurn()) {
@@ -162,9 +170,7 @@ public final class ChampionBattle {
             if (card.isInstantOrSorcery()) {
                 add(Feat.SPELL, 1);
                 if (card.getCMC() >= 3) add(Feat.LARGE_SPELL, 1);
-                for (InvocationCore core : InvocationCore.values()) {
-                    if (card.getColor().hasAnyColor(core.colorMask)) add(core.feat, 1);
-                }
+                recordSpellColors(card.getColor().getColor());
                 instantsAndSorceries++;
                 if (instantsAndSorceries == 2) add(Feat.SPELL_PAIR, 1);
                 if (instantsAndSorceries == 3 && phase.getPlayerTurn() == player) add(Feat.SPELL_CHAIN, 1);
@@ -196,6 +202,21 @@ public final class ChampionBattle {
             if (power >= 6) add(Feat.TITANIC, 1);
             if (card.getCMC() == 1) add(Feat.ONE_DROP, 1);
             if (card.getCMC() >= 6) add(Feat.EXPENSIVE, 1);
+        }
+
+        private void recordSpellColors(int colors) {
+            if (ended || player.getGame().getAge() != GameStage.Play) return;
+            for (int i = 0; i < MagicColor.WUBRG.length; i++) {
+                if ((colors & MagicColor.WUBRG[i]) != 0) add(Feat.SPELL_COLORS.get(i), 1);
+            }
+            // Each color must be represented by a different spell. The first gold spell
+            // can fill either role, but never earns a two-color battle by itself.
+            for (Feat pair : Feat.PAIRS) {
+                int now = colors & pair.pairMask;
+                int before = spellColors & pair.pairMask;
+                if (now != 0 && before != 0 && (now | before) == pair.pairMask) earned.put(pair, 1);
+            }
+            spellColors |= colors;
         }
 
         @Subscribe
@@ -320,12 +341,17 @@ public final class ChampionBattle {
             ZoneType from = event.from() == null ? null : event.from().zoneType();
             ZoneType to = event.to().zoneType();
             var state = event.card().getCurrentState();
-            if (from == ZoneType.Battlefield && to == ZoneType.Graveyard && mine(event.from().player())) {
+            if (from == ZoneType.Battlefield && (to == ZoneType.Graveyard || to == ZoneType.Exile)) {
                 // Use battlefield types and controllers even if a whole group died together.
                 var before = player.getGame().getLastStateBattlefield();
                 Card dying = before.stream().filter(c -> c.getId() == event.card().getId()).findFirst().orElse(null);
                 var type = dying == null ? state.getType() : dying.getType();
-                if (type.isCreature()) {
+                if (type.isArtifact() || type.isEnchantment()) add(Feat.BREAK_RELIC, 1);
+                boolean own = mine(event.from().player());
+                if (type.isCreature() && !own && event.from().player() != null) {
+                    add(to == ZoneType.Exile ? Feat.FOE_EXILE : Feat.FOE_DEATH, 1);
+                }
+                if (type.isCreature() && own && to == ZoneType.Graveyard) {
                     add(Feat.DEATH, 1);
                     var others = dying == null ? player.getCreaturesInPlay() : before;
                     if (others.anyMatch(c -> c.getId() != event.card().getId() && c.getController() == player
@@ -340,6 +366,8 @@ public final class ChampionBattle {
                 if (from == ZoneType.Hand) add(own ? Feat.HAND_LOSS : Feat.FOE_HAND_LOSS, 1);
             }
             if (!mine(event.to().player())) return;
+            if (to == ZoneType.Hand && from == ZoneType.Graveyard && mine(event.from().player())
+                    && state.isCreature() && !event.card().isToken()) add(Feat.RECOVER, 1);
             if (to == ZoneType.Hand && from == ZoneType.Library) add(Feat.CARD, 1);
             if (to == ZoneType.Hand && from == ZoneType.Battlefield && state.isCreature()
                     && !event.card().isToken()) add(Feat.RECALL, 1);
@@ -373,7 +401,13 @@ public final class ChampionBattle {
 
         @Subscribe
         public void life(GameEventPlayerLivesChanged event) {
-            if (!mine(event.player()) || event.newLives() <= event.oldLives()) return;
+            if (!mine(event.player())) return;
+            if (event.newLives() <= event.oldLives()) {
+                if (player.getGame().getPhaseHandler().getPlayerTurn() == player) {
+                    add(Feat.OWN_LIFE_LOSS, event.oldLives() - event.newLives());
+                }
+                return;
+            }
             add(Feat.LIFE, event.newLives() - event.oldLives());
             add(Feat.HEAL, 1);
         }

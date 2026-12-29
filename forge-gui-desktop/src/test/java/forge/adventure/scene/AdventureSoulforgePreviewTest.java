@@ -6,7 +6,9 @@ import forge.adventure.champion.ChampionPart;
 import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.ChampionProgress;
 import forge.adventure.champion.InvocationBuild;
+import forge.adventure.champion.InvocationCore;
 import forge.adventure.champion.InvocationModifier;
+import forge.adventure.champion.SoulforgePart;
 import forge.ai.AITest;
 import org.testng.annotations.Test;
 
@@ -53,7 +55,7 @@ public class AdventureSoulforgePreviewTest extends AITest {
         assertEquals(new SoulforgePreview(preview, false).slotCostLabel(), "2 add-ons  ·  Slot cost +{1}");
         assertEquals(SoulforgePreview.effect(named("Fast"), true, build), "Haste");
         var spell = InvocationBuild.starter().with(InvocationModifier.Amplify, false).with(InvocationModifier.Glimpse, false);
-        assertEquals(spell.cost(false), "{1}{W}");
+        assertEquals(spell.cost(false), "{2}{W}");
         assertEquals(new SoulforgePreview(spell.card(), true).slotCostLabel(), "");
     }
 
@@ -118,9 +120,45 @@ public class AdventureSoulforgePreviewTest extends AITest {
         }
     }
 
-    private static Set<ChampionPart> results(SoulforgeIndex index, String query) {
+    @Test
+    public void searchTestsBothCoreColorsAndBothRanksWithinTheDiscoveryFrontier() {
+        var progress = new ChampionProgress();
+        var normal = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.ALL);
+        var debug = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.ALL);
+        assertTrue(results(normal, "blue red").isEmpty());
+        assertTrue(results(normal, "red damage").contains(InvocationCore.Spark));
+        assertEquals(results(normal, "red split damage"), Set.of(InvocationCore.Spark));
+        progress.track(InvocationCore.Spark);
+        assertEquals(results(normal, "tracked"), Set.of(InvocationCore.Spark));
+        assertEquals(results(debug, "blue red"), Set.of(InvocationCore.ArcaneBolt, InvocationCore.Resonance));
+        assertEquals(results(debug, "{1}{U}{R} red draw"), Set.of(InvocationCore.ArcaneBolt));
+        assertEquals(results(debug, "Study 2U"), Set.of(InvocationCore.Study));
+        assertEquals(results(debug, "Study 3U"), Set.of(InvocationCore.Study));
+        assertFalse(progress.visible(InvocationCore.ArcaneBolt));
+        debug.filter = SoulforgeIndex.Filter.SLOT;
+        var pairs = results(debug, "blue");
+        assertTrue(pairs.contains(InvocationCore.ArcaneBolt));
+        assertTrue(pairs.stream().allMatch(p -> ((InvocationCore) p).otherColor() != 0));
+    }
+
+    @Test
+    public void fullCoreWebKeepsAllIconsAndStarterNamesClickableAtFit() {
+        for (int[] size : new int[][]{{660, 520}, {660, 653}, {731, 474}, {1079, 475}, {1079, 448}}) {
+            var map = new SoulforgeMap();
+            map.updateCores(0, 0, size[0], size[1], null, new ChampionProgress(), InvocationBuild.starter(), true);
+            for (var core : InvocationCore.values()) {
+                var spot = map.spot(core);
+                assertSame(map.hit(spot.x, spot.y), spot, core.label());
+                if (!InvocationCore.STARTERS.contains(core)) continue;
+                assertTrue(spot.labelWidth > 0, core + " at " + size[0]);
+                assertSame(map.hit(spot.labelX + spot.labelWidth / 2, spot.labelY + 8), spot, core.label());
+            }
+        }
+    }
+
+    private static Set<SoulforgePart> results(SoulforgeIndex index, String query) {
         index.search(query);
-        Set<ChampionPart> parts = new HashSet<>();
+        Set<SoulforgePart> parts = new HashSet<>();
         for (int page = 0; page <= index.lastPage(); page++) {
             for (SoulforgeIndex.Row row : index.page(page)) {
                 parts.add(row.part());

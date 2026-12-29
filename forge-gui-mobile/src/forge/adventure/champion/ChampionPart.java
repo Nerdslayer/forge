@@ -12,7 +12,7 @@ import java.util.Map;
 /** A character-wide unlock. The key persists across display renames and also identifies body art. */
 public record ChampionPart(Slot slot, String name, char color, String icon, List<String> parents, String types,
                            Form base, Form mastered, Feat feat, int target, int price,
-                           Feat masteryFeat, int masteryTarget, int masteryPrice, String key, Position position) {
+                           Feat masteryFeat, int masteryTarget, int masteryPrice, String key, Position position) implements SoulforgePart {
     public enum Slot { Body, Head, Arms, Legs, Essence }
 
     public static final String COLORS = "WUBRG";
@@ -112,10 +112,6 @@ public record ChampionPart(Slot slot, String name, char color, String icon, List
             }
         }
         return parts;
-    }
-
-    public boolean central() {
-        return color == 'C' || color == 'M';
     }
 
     public Form form(boolean useMastery) {

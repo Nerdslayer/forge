@@ -161,11 +161,11 @@ public class AdventureDeckGalleryTest extends AITest {
             assertTrue(player.setCardFavorite(base.card(), true));
             assertFalse(player.isCardFavorite(forge.build(deck).card()));
             player.setShards(InvocationPart.MASTERY_PRICE);
-            progress.record(Map.of(core.feat, InvocationCore.MASTERY_GOAL - 1));
+            progress.record(Map.of(core.masteryFeat(), core.masteryTarget() - 1));
             assertFalse(progress.master(player, core));
             int other = player.createDeck("Copy", 0);
             assertEquals(forge.invocation(player.getDeck(other)), base);
-            progress.record(Map.of(core.feat, 1));
+            progress.record(Map.of(core.masteryFeat(), 1));
             assertTrue(progress.master(player, core));
             assertEquals(player.getShards(), 0);
             assertTrue(player.equipInvocation(deck, master));

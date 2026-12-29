@@ -27,8 +27,11 @@ public enum InvocationModifier implements InvocationPart {
     @Override public Feat objective() { return feat; }
     @Override public int goal() { return goal; }
 
+    @Override public char color() { return 'C'; }
+    @Override public String icon() { return icon; }
+
     public boolean supports(InvocationCore core) {
-        return this != Split || core == InvocationCore.Growth || core == InvocationCore.Dampen;
+        return this != Split || core.splittable;
     }
 
     public int adjustment(boolean mastery) {

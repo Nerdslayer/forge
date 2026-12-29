@@ -232,7 +232,7 @@ public final class Soulforge {
 
     private void loadInvocation(Deck deck, SaveFileData slot) {
         InvocationCore core = InvocationCore.saved(slot.readString("core"));
-        if (core == null) return;
+        if (core == null || !progress.unlocked(core)) return;
         String name = slot.readString("name");
         InvocationBuild build = new InvocationBuild(core, slot.readBool("instant"),
                 slot.readBool("mastered") && progress.mastered(core), ChampionBuild.validName(name) ? name : null);

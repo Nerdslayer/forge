@@ -9,6 +9,8 @@ public record InvocationBuild(InvocationCore core, boolean instant, boolean mast
                               Map<InvocationModifier, Boolean> modifiers) {
     public InvocationBuild {
         Objects.requireNonNull(core);
+        // A speed-locked Core also normalizes a saved deck or a switch from another Core.
+        if (!core.supports(instant)) instant = !instant;
         if (customName != null && !ChampionBuild.validName(customName)) {
             throw new IllegalArgumentException("Invalid Invocation name");
         }
@@ -28,7 +30,7 @@ public record InvocationBuild(InvocationCore core, boolean instant, boolean mast
     }
 
     public String name() {
-        return customName == null ? "Invocation of " + core : customName;
+        return customName == null ? "Invocation of " + core.label() : customName;
     }
 
     public InvocationBuild renamed(String value) {
@@ -79,13 +81,23 @@ public record InvocationBuild(InvocationCore core, boolean instant, boolean mast
     }
 
     String scriptCost(boolean fast) {
-        int generic = core.generic(fast);
+        String cost = core.cost(fast, mastered);
+        if (cost == null) throw new IllegalArgumentException("Unsupported speed for " + core);
+        int pos = 0;
+        while (pos < cost.length() && Character.isDigit(cost.charAt(pos))) pos++;
+        int generic = pos == 0 ? 0 : Integer.parseInt(cost.substring(0, pos));
         for (var modifier : modifiers.keySet()) generic += modifier.generic;
-        return (generic > 0 ? generic + " " : "") + core.color;
+        StringBuilder mana = new StringBuilder();
+        if (generic > 0) mana.append(generic);
+        for (; pos < cost.length(); pos++) {
+            if (mana.length() > 0) mana.append(' ');
+            mana.append(cost.charAt(pos));
+        }
+        return mana.toString();
     }
 
     public String cost(boolean fast) {
-        return "{" + scriptCost(fast).replace(" ", "}{") + "}";
+        return core.supports(fast) ? "{" + scriptCost(fast).replace(" ", "}{") + "}" : "";
     }
 
     public InvocationCard card() {
