@@ -43,6 +43,16 @@ public class AdventureSoulforgePreviewTest extends AITest {
     }
 
     @Test
+    public void previewCountsTheProposedPartOnceAndKeepsSlotCostOutOfIndividualEffects() {
+        var build = ChampionBuild.starter().with(named("Scholar"), true);
+        assertEquals(new SoulforgePreview(build, false).slotCostLabel(), "1 add-on  ·  Slot cost +{0}");
+        var preview = build.with(named("Fast"), true);
+        assertEquals(new SoulforgePreview(preview, true).slotCostLabel(), "Preview  ·  2 add-ons +{1}");
+        assertEquals(new SoulforgePreview(preview, false).slotCostLabel(), "2 add-ons  ·  Slot cost +{1}");
+        assertEquals(SoulforgePreview.effect(named("Fast"), true, build), "Haste");
+    }
+
+    @Test
     public void coloredDiscountsShowOnlyMatchesFromOtherSlotsAndRespectDiscovery() {
         var part = named("Flameheart");
         var old = ChampionBuild.starter().with(named("Ember"), false);

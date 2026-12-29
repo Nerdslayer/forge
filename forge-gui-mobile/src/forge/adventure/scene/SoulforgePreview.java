@@ -16,7 +16,7 @@ import static forge.adventure.scene.SoulforgeSkin.*;
 
 /** Derive the displayed card from the exact rules object passed to the game. */
 final class SoulforgePreview {
-    private final String body, name, type, stats, rules;
+    private final String body, name, type, stats, rules, slotCostLabel;
     private final String[] cost;
     private final boolean preview;
     private final int accent;
@@ -26,6 +26,9 @@ final class SoulforgePreview {
         this.preview = preview;
         name = build.name();
         body = part.key();
+        int count = build.addOnCount();
+        String slots = count + (count == 1 ? " add-on" : " add-ons");
+        slotCostLabel = (preview ? "Preview  ·  " + slots : slots + "  ·  Slot cost") + " +{" + build.slotCost() + "}";
         var face = build.card().getMainFace();
         accent = cardAccent(face.getColor());
         // Keep X and a following generic cost separate, including costs above nine.
@@ -34,6 +37,10 @@ final class SoulforgePreview {
         type = face.getType().toString();
         stats = face.getPower() + "/" + face.getToughness();
         rules = face.getOracleText().replace("\\n", "\n");
+    }
+
+    String slotCostLabel() {
+        return slotCostLabel;
     }
 
     // The body determines the portrait. Other slots can add a color or remove the last one.

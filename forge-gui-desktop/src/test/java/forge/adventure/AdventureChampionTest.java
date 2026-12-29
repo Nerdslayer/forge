@@ -476,11 +476,11 @@ public class AdventureChampionTest extends ChampionGameTestBase {
             Game game = initAndCreateGame();
             Player owner = game.getPlayers().get(1);
             addCardsToLibrary(owner, 4);
-            // Researcher adds a fixed cost. Plating lets a zero-counter Hydra survive.
+            // Researcher and the second slot each add one. Plating lets a zero-counter Hydra survive.
             var build = baseBuild("Hydra", "Researcher", "Plating").with(named("Hydra"), x > 0);
             Card card = Card.fromPaperCard(build.card(), owner);
-            assertEquals(card.getManaCost().toString(), "{X}{1}{G}");
-            assertEquals(card.getManaCost().getCMC(), 2);
+            assertEquals(card.getManaCost().toString(), "{X}{2}{G}");
+            assertEquals(card.getManaCost().getCMC(), 3);
             owner.getZone(ZoneType.Hand).add(card);
             var spell = card.getSpells().get(0);
             spell.setActivatingPlayer(owner);
@@ -677,13 +677,14 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         assertEquals(haste.getManaCost().toString(), "{R}{G}");
         assertTrue(haste.hasKeyword(Keyword.HASTE));
         assertEquals(haste.getBasePower(), 0);
-        assertEquals(Card.fromPaperCard(fast.with(named("Fast"), true).card(), owner).getManaCost().toString(), "{G}");
+        assertEquals(Card.fromPaperCard(fast.with(named("Fast"), true).card(), owner).getManaCost().toString(), "{1}{G}");
         Card bird = Card.fromPaperCard(elf.with(named("Bird"), false).card(), owner);
         assertEquals(bird.getManaCost().toString(), "{1}{U}");
         assertTrue(bird.hasKeyword(Keyword.FLYING));
         assertEquals(bird.getBaseToughness(), 1);
         Card changeling = Card.fromPaperCard(elf.with(named("Changeling"), false).card(), owner);
-        assertEquals(changeling.getManaCost().toString(), "{2}");
+        assertEquals(changeling.getManaCost().toString(), "{3}");
+        assertEquals(elf.with(named("Changeling"), true).card().getMainFace().getManaCost().toString(), "{2}");
         assertTrue(changeling.hasKeyword(Keyword.CHANGELING));
         assertTrue(changeling.getType().hasCreatureType("Shapeshifter"));
         Card avatar = Card.fromPaperCard(elf.with(named("Avatar"), false).card(), owner);
@@ -841,10 +842,10 @@ public class AdventureChampionTest extends ChampionGameTestBase {
             var wall = ChampionBuild.starter().with(named("Archive Wall"), false);
             addCardsToLibrary(p, 6);
             var card = play(p, wall.with(named("Researcher"), mastered));
-            assertEquals(card.getManaCost().toString(), mastered ? "{1}{W}" : "{2}{W}");
+            assertEquals(card.getManaCost().toString(), mastered ? "{2}{W}" : "{3}{W}");
             assertEquals(p.getCardsIn(ZoneType.Hand).size(), 2, "Archive Wall and Researcher both trigger once");
             var fixer = play(p, wall.with(named("Prism Crest"), mastered));
-            assertEquals(fixer.getManaCost().getCMC(), mastered ? 2 : 3);
+            assertEquals(fixer.getManaCost().getCMC(), mastered ? 3 : 4);
             assertEquals(fixer.getManaAbilities().size(), 1);
             var mana = fixer.getManaAbilities().get(0);
             assertTrue(mana.getPayCosts().hasTapCost());

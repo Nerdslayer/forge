@@ -174,29 +174,44 @@ public class AdventureChampionArmsTest extends ChampionGameTestBase {
     }
 
     @Test
-    public void attackingFlightAndBlockingBonusesLastOnlyDuringTheirOwnCombatRoles() {
+    public void finsCheckTheDefendersIslandsAtBothRanks() {
+        for (boolean mastered : List.of(false, true)) {
+            Game game = initAndCreateGame();
+            Player p = game.getPlayers().get(1), opponent = p.getSingleOpponent();
+            Card fish = play(p, baseBuild("Construct").with(named("Fins"), mastered));
+            Card blocker = addCard("Wind Drake", opponent);
+            addCard("Island", p);
+            game.getPhaseHandler().devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, p, false);
+            Combat combat = new Combat(p);
+            game.getPhaseHandler().setCombat(combat);
+            combat.addAttacker(fish, opponent);
+            resolveTriggers(game);
+            assertFalse(fish.hasKeyword(Keyword.FLYING));
+            assertTrue(CombatUtil.canBlock(fish, blocker));
+            addCard("Hallowed Fountain", opponent);
+            resolveTriggers(game);
+            assertFalse(CombatUtil.canBlock(fish, blocker));
+        }
+    }
+
+    @Test
+    public void grapplingVinesOnlyGiveTheirBonusWhileBlocking() {
         Game game = initAndCreateGame();
         Player p = game.getPlayers().get(1), opponent = p.getSingleOpponent();
-        Card fish = play(p, baseBuild("Construct", "Fins"));
         Card ground = addCard("Runeclaw Bear", p);
         Card vines = play(opponent, baseBuild("Construct", "Grappling Vines"));
-        assertFalse(fish.hasKeyword(Keyword.FLYING));
         assertEquals(vines.getNetPower(), 2);
         game.getPhaseHandler().devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, p, false);
         Combat combat = new Combat(p);
         game.getPhaseHandler().setCombat(combat);
-        combat.addAttacker(fish, opponent);
         combat.addAttacker(ground, opponent);
         resolveTriggers(game);
-        assertTrue(fish.hasKeyword(Keyword.FLYING));
-        assertFalse(CombatUtil.canBlock(fish, vines));
         combat.addBlocker(ground, vines);
         resolveTriggers(game);
         assertEquals(vines.getNetPower(), 4);
         assertEquals(vines.getNetToughness(), 4);
         game.getPhaseHandler().setCombat(null);
         resolveTriggers(game);
-        assertFalse(fish.hasKeyword(Keyword.FLYING));
         assertEquals(vines.getNetPower(), 2);
     }
 

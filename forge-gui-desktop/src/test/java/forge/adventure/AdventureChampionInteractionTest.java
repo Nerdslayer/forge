@@ -2,6 +2,7 @@ package forge.adventure;
 
 import forge.adventure.champion.ChampionBattle;
 import forge.adventure.champion.ChampionBuild;
+import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.Feat;
 import forge.game.card.Card;
 import forge.game.cost.CostAdjustment;
@@ -23,6 +24,40 @@ public class AdventureChampionInteractionTest extends ChampionGameTestBase {
         Card card = Card.fromPaperCard(build.card(), p);
         p.getZone(zone).add(card);
         return card;
+    }
+
+    @Test
+    public void slotCostDependsOnOccupiedSlotsAndIsIncludedBeforeGenericReductions() {
+        var body = baseBuild("Construct");
+        var parts = List.of("Claws", "Fast", "Courage", "Undying");
+        int[] expected = {2, 2, 3, 3, 4};
+        for (int mask = 0; mask < 16; mask++) {
+            var build = body;
+            for (int i = 0; i < parts.size(); i++) {
+                if ((mask & (1 << i)) != 0) build = build.with(named(parts.get(i)), true);
+            }
+            assertEquals(build.card().getMainFace().getManaCost().getCMC(), expected[Integer.bitCount(mask)]);
+        }
+        var two = baseBuild("Elf", "Plating", "Fast").with(named("Elf"), true);
+        assertEquals(two.card().getMainFace().getManaCost().toString(), "{R}{G}");
+        assertEquals(two.with(named("Claws"), false).slotCost(), 1);
+        assertEquals(two.without(Slot.Arms).slotCost(), 0);
+    }
+
+    @Test
+    public void fullBuildsIncludeBothSlotCostsAndOneHeartDiscount() {
+        var white = ChampionBuild.starter();
+        for (String part : List.of("Dawnlight", "Fervent", "Dawnblade", "Last Stand", "Dawnheart")) {
+            white = white.with(named(part), true);
+        }
+        assertEquals(white.card().getMainFace().getManaCost().toString(), "{3}{W}");
+        assertEquals(white.with(named("Saint"), true).card().getMainFace().getManaCost().toString(), "{3}");
+        var ramp = ChampionBuild.starter();
+        for (String part : List.of("Elf", "Pack Alpha", "Forge Hammer", "Pioneer", "Groveheart")) {
+            ramp = ramp.with(named(part), true);
+        }
+        assertEquals(ramp.card().getMainFace().getManaCost().toString(), "{3}{G}");
+        assertEquals(ramp.with(named("Explorer"), true).card().getMainFace().getManaCost().toString(), "{3}");
     }
 
     @Test

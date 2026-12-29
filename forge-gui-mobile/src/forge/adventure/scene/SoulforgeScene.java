@@ -203,7 +203,7 @@ public final class SoulforgeScene extends UIScene {
                 cardH - cardW * .15f, () -> modal(Mode.CARD));
         float x = portrait ? 190 : 13;
         float w = portrait ? width - 206 : left - 26;
-        float sy = portrait ? HEADER + 12 : cardY + cardH + 12;
+        float sy = portrait ? HEADER + 12 : cardY + cardH + 24;
         float step = portrait ? 39 : Math.min(58, (height - sy - 44) / 5);
         for (Slot key : Slot.values()) {
             control(key.name(), key.name(), key.name(), Kind.SLOT, x, sy, w, step - 5, () -> chooseSlot(key));
@@ -544,6 +544,7 @@ public final class SoulforgeScene extends UIScene {
             g.fill(left - 1, HEADER, 1, height - HEADER, BORDER);
         }
         preview.draw(g, cardX, cardY, cardW, cardH, true);
+        g.text(preview.slotCostLabel(), cardX, cardY + cardH, cardW, portrait ? 20 : 24, 12, PAPER, Align.center);
 
         float titleX = left + (selected == null ? 16 : 190);
         g.fill(left, top, width - left, TOOLS, PANEL);
@@ -726,7 +727,7 @@ public final class SoulforgeScene extends UIScene {
 
     private void guide(SoulforgeSkin g, float x, float y, float w) {
         guideRow(g, x, y + 66, w, "Body", "Build for this deck",
-                "Tap the art to compare builds. Equip applies to this deck. A cost of −{1} +{R} adds red and removes one generic mana if possible.");
+                "Tap the art to compare. Equip applies to this deck. The second and fourth add-ons each cost {1}. −{1} +{R} adds red and removes one generic mana if possible.");
         guideRow(g, x, y + 166, w, "deck", "Add one copy",
                 "Open the deck editor from the card panel and add your Champion from Collection. Select the card name to rename it.");
         guideRow(g, x, y + 266, w, "web", "Discover new branches",

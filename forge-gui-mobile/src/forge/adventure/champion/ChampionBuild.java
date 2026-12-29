@@ -56,6 +56,15 @@ public record ChampionBuild(String name, Map<Slot, Pick> picks) {
         return picks.get(slot);
     }
 
+    public int addOnCount() {
+        return picks.size() - 1; // Every build has exactly one Body.
+    }
+
+    /** The second and fourth add-ons each add one generic mana to the printed cost. */
+    public int slotCost() {
+        return addOnCount() / 2;
+    }
+
     public ChampionCard card() {
         return new ChampionCard(this);
     }

@@ -74,7 +74,8 @@ public final class ChampionCard extends PaperCard {
     }
 
     private static List<String> compile(ChampionBuild build) {
-        int generic = 0;
+        // Generic discounts and color swaps can spend the slot cost just like body mana.
+        int generic = build.slotCost();
         int power = 0;
         int toughness = 0;
         StringBuilder mana = new StringBuilder();

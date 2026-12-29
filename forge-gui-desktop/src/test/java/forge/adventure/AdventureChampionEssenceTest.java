@@ -107,13 +107,13 @@ public class AdventureChampionEssenceTest extends ChampionGameTestBase {
                 assertEquals(cost(free.without(Slot.Essence)), symbol);
             }
         }
-        assertEquals(cost(baseBuild("Colossus", "Groveheart")), "{G}{G}");
-        assertEquals(cost(baseBuild("Construct", "Prism Crest", "Groveheart")), "{2}");
-        assertEquals(cost(baseBuild("Elf", "Fast", "Flameheart")), "{G}");
-        assertEquals(cost(baseBuild("Elf", "Fast", "Groveheart")), "{R}");
+        assertEquals(cost(baseBuild("Colossus", "Groveheart")), "{1}{G}{G}");
+        assertEquals(cost(baseBuild("Construct", "Prism Crest", "Groveheart")), "{3}");
+        assertEquals(cost(baseBuild("Elf", "Fast", "Flameheart")), "{1}{G}");
+        assertEquals(cost(baseBuild("Elf", "Fast", "Groveheart")), "{1}{R}");
         assertEquals(cost(baseBuild("Elf", "Fast", "Groveheart", "No Arms")), "{R}");
-        assertEquals(cost(baseBuild("Goblin", "Fast", "Flameheart")), "{R}");
-        assertEquals(cost(baseBuild("Hydra", "Researcher", "Groveheart")), "{X}{1}");
+        assertEquals(cost(baseBuild("Goblin", "Fast", "Flameheart")), "{1}{R}");
+        assertEquals(cost(baseBuild("Hydra", "Researcher", "Groveheart")), "{X}{2}");
     }
 
     @Test
@@ -435,7 +435,7 @@ public class AdventureChampionEssenceTest extends ChampionGameTestBase {
         var game = initAndCreateGame();
         Player p = game.getPlayers().get(1), foe = p.getSingleOpponent();
         var soldiers = baseBuild("Soldier").with(named("Dawnheart"), true).with(named("Recruiter"), true);
-        assertEquals(cost(soldiers), "{W}");
+        assertEquals(cost(soldiers), "{1}{W}");
         play(p, soldiers);
         assertEquals(p.getCreaturesInPlay().stream().filter(Card::isToken).count(), 2L);
         int life = foe.getLife();

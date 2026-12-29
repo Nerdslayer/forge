@@ -363,8 +363,6 @@ enum ChampionPower {
             "SVar:SoulAttached:Count$Valid Equipment.Attached,Aura.Attached", "SVar:EnchantMe:Multiple", "SVar:EquipMe:Multiple"),
 
     // Flight, tap effects and artifacts
-    Glide("As long as this creature is attacking, it has flying.",
-            "S:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.attacking | AddKeyword$ Flying"),
     Freeze("tap up to one target creature an opponent controls and put a stun counter on it.",
             freezeTarget("SoulFreeze"), Timing.ENTER, "SVar:SoulFreeze:DB$ PutCounter | Defined$ Targeted | CounterType$ STUN | CounterNum$ 1"),
     Bind("{U}, {T}: Tap target creature.",
