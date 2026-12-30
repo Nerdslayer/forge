@@ -99,7 +99,7 @@ public class AdventureDeckGalleryTest extends AITest {
             int other = player.createDeck("Copy", 0);
             for (var part : InvocationModifier.STARTERS) {
                 assertFalse(player.equipInvocation(deck, base.with(part, true)));
-                progress.record(Map.of(part.objective(), part.goal() - 1));
+                ChampionGameTestBase.qualify(progress, part, part.goal() - 1);
             }
             player.load(player.save());
             deck = player.getDeck(0);
@@ -108,7 +108,7 @@ public class AdventureDeckGalleryTest extends AITest {
             for (var part : InvocationModifier.STARTERS) {
                 assertEquals(progress.count(part), part.goal() - 1);
                 assertFalse(progress.ready(part));
-                progress.record(Map.of(part.objective(), 1));
+                ChampionGameTestBase.qualify(progress, part, 1);
                 assertTrue(progress.ready(part));
                 assertFalse(progress.master(player, part));
                 player.setShards(InvocationPart.MASTERY_PRICE);
@@ -161,11 +161,11 @@ public class AdventureDeckGalleryTest extends AITest {
             assertTrue(player.setCardFavorite(base.card(), true));
             assertFalse(player.isCardFavorite(forge.build(deck).card()));
             player.setShards(InvocationPart.MASTERY_PRICE);
-            progress.record(Map.of(core.masteryFeat(), core.masteryTarget() - 1));
+            ChampionGameTestBase.qualify(progress, core, core.masteryTarget() - 1);
             assertFalse(progress.master(player, core));
             int other = player.createDeck("Copy", 0);
             assertEquals(forge.invocation(player.getDeck(other)), base);
-            progress.record(Map.of(core.masteryFeat(), 1));
+            ChampionGameTestBase.qualify(progress, core, 1);
             assertTrue(progress.master(player, core));
             assertEquals(player.getShards(), 0);
             assertTrue(player.equipInvocation(deck, master));
@@ -223,7 +223,7 @@ public class AdventureDeckGalleryTest extends AITest {
             assertTrue(player.isCardFavorite(bird.card()));
             assertEquals(deck.getMain().count(creature.card()), 1);
             player.reorderDecks(List.of(copy, 0));
-            forge.progress().record(Map.of(Feat.ELF, 3));
+            ChampionGameTestBase.wins(forge.progress(), 3, Map.of(Feat.ELF, 3));
             player.load(player.save());
             assertEquals(player.getSelectedDeckIndex(), 1);
             assertEquals(forge.build(player.getDeck(0)), bird);

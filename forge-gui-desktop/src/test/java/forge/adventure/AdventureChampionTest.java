@@ -61,24 +61,25 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         ChampionProgress progress = new ChampionProgress();
         battle.trackGame(game, player.getRegisteredPlayer());
         for (Player who : List.of(player, enemy)) {
-            castSpell(who, "Llanowar Elves");
-            assertEquals(who.getCreaturesInPlay().size(), 1);
+            for (int i = 0; i < 3; i++) castSpell(who, who == player ? "Llanowar Elves" : "Raging Goblin");
+            assertEquals(who.getCreaturesInPlay().size(), 3);
             game.fireEvent(new GameEventPlayerDamaged(who.getSingleOpponent().getView(),
                     who.getCreaturesInPlay().get(0).getView(), 3, true, false));
         }
         assertEquals(progress.count(named("Elf")), 0);
+        win(player);
         game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
         battle.settle(progress);
         battle.settle(progress);
         assertEquals(progress.count(named("Elf")), 1);
-        assertEquals(progress.count(named("Claws")), 3);
+        assertEquals(progress.count(named("Goblin")), 0, "Only the opponent cast Goblins");
     }
 
     private static ChampionProgress unlockLeadership(AdventurePlayer hero) {
         ChampionProgress progress = new ChampionProgress();
         hero.addShards(1000);
-        progress.record(Map.of(Feat.WHITE, named("Courage").target()));
-        progress.record(Map.of(Feat.PACK, named("Leadership").target()));
+        qualify(progress, named("Courage"), named("Courage").target());
+        qualify(progress, named("Leadership"), named("Leadership").target());
         assertTrue(progress.purchase(hero, named("Leadership"), false));
         return progress;
     }
@@ -98,7 +99,8 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         castSpell(p, "Llanowar Elves");
         p.drawCards(2);
         game.getAction().moveToHand(p.getCardsIn(ZoneType.Library).get(0), null);
-        addCards("Llanowar Elves", 2, p);
+        castSpell(p, "Llanowar Elves");
+        addCard("Llanowar Elves", p);
         var attackers = HashMultimap.<GameEntity, Card>create();
         for (Card c : p.getCreaturesInPlay()) {
             if (c.getType().hasCreatureType("Elf")) {
@@ -113,13 +115,13 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         game.copyLastState();
         for (Card c : p.getCreaturesInPlay()) c.setDamage(c.getNetToughness());
         resolveTriggers(game);
-        game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
+        win(p);
         battle.settle(progress);
         assertEquals(progress.count(named("High Commander")), 1);
-        assertEquals(progress.count(named("Warleader")), 2);
+        assertEquals(progress.count(named("Warleader")), 1);
         assertEquals(progress.count(named("Pack Alpha")), 1);
-        assertEquals(progress.count(named("Loremaster")), 2);
-        assertEquals(progress.count(named("Soul Harvester")), 6);
+        assertEquals(progress.count(named("Loremaster")), 1);
+        assertEquals(progress.count(named("Soul Harvester")), 1);
     }
 
     @Test
@@ -131,7 +133,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         for (String name : crown.parents()) {
             ChampionPart parent = named(name);
             assertFalse(progress.available(crown));
-            progress.record(Map.of(parent.feat(), parent.target(), Feat.KIN_WIN, 25));
+            qualify(progress, parent, parent.target());
             assertTrue(progress.purchase(hero, parent, false));
         }
         assertTrue(progress.available(crown));
@@ -151,7 +153,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
             battle.settle(progress);
             assertEquals(progress.count(crown), elves == 4 ? 1 : 0);
         }
-        progress.record(Map.of(Feat.KIN_WIN, crown.target() - 1));
+        wins(progress, crown.target() - 1, Map.of(Feat.KIN_BOARD, 5));
         int shards = hero.getShards();
         assertTrue(progress.purchase(hero, crown, false));
         assertEquals(hero.getShards(), shards - crown.price());
@@ -366,7 +368,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         ChampionProgress progress = new ChampionProgress();
         AdventurePlayer hero = new AdventurePlayer();
         hero.addShards(named("Verdant").price());
-        progress.record(Map.of(Feat.RAMP, named("Verdant").target()));
+        qualify(progress, named("Verdant"), named("Verdant").target());
         assertTrue(progress.purchase(hero, named("Verdant"), false));
         ChampionBattle battle = new ChampionBattle();
         battle.trackGame(game, p.getRegisteredPlayer());
@@ -380,11 +382,11 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         resolveTriggers(game);
         assertEquals(p.getCreaturesInPlay().size(), 3);
         assertEquals(p.getCardsIn(ZoneType.Hand).size(), 2);
-        game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
+        win(p);
         battle.settle(progress);
-        assertEquals(progress.count(named("Swarm")), 3);
-        assertEquals(progress.count(named("Scholar")), 2);
-        assertEquals(progress.count(named("Skeleton")), 1);
+        assertEquals(progress.count(named("Swarm")), 0, "Three tokens fall short of the per-game minimum");
+        assertEquals(progress.count(named("Scholar")), 1);
+        assertEquals(progress.count(named("Skeleton")), 0);
     }
 
     @Test
@@ -450,10 +452,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         champion.setDamage(champion.getNetToughness());
         resolveTriggers(game);
         assertEquals(opponent.getLife(), initial - 4);
-        ChampionProgress progress = new ChampionProgress();
-        game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
-        battle.settle(progress);
-        assertEquals(progress.count(named("Ember")), 4);
+        assertEquals(settle(game, battle).get(Feat.BURN), 4);
     }
 
     @Test
@@ -508,13 +507,13 @@ public class AdventureChampionTest extends ChampionGameTestBase {
     @Test
     public void specializedBodiesFollowTheirOwnBranches() {
         var progress = new ChampionProgress();
-        progress.record(Map.of(Feat.HUMAN, 8, Feat.KNIGHT, 12, Feat.ZERO, 8));
+        wins(progress, 5, Map.of(Feat.HUMAN, 8, Feat.KNIGHT, 12, Feat.ZERO, 8));
         assertTrue(progress.unlocked(named("Soldier")));
         assertTrue(progress.unlocked(named("Wall")));
         assertEquals(progress.count(named("Knight")), 0);
-        progress.record(Map.of(Feat.HUMAN, 12, Feat.KNIGHT, 11));
+        wins(progress, 9, Map.of(Feat.HUMAN, 12, Feat.KNIGHT, 11));
         assertFalse(progress.unlocked(named("Knight")));
-        progress.record(Map.of(Feat.KNIGHT, 1));
+        progress.record(Map.of(Feat.KNIGHT, 1), true);
         assertTrue(progress.unlocked(named("Knight")));
 
         assertEquals(named("Wall").parents(), List.of("Human"));
@@ -733,9 +732,8 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         Game game = initAndCreateGame();
         Player p = game.getPlayers().get(1);
         var progress = new ChampionProgress();
-        progress.record(Map.of(Feat.MIGHT, named("Beast").target(), Feat.BLUE, named("Siren").target(),
-                Feat.HUMAN, named("Soldier").target()));
-        progress.record(Map.of(Feat.BIG, named("Giant").target()));
+        wins(progress, 5, Map.of(Feat.MIGHT, 1, Feat.BLUE, 1, Feat.FLASH, 1, Feat.HUMAN, 1));
+        qualify(progress, named("Giant"), named("Giant").target());
         assertTrue(progress.available(named("Green Titan")));
         var battle = new ChampionBattle();
         battle.trackGame(game, p.getRegisteredPlayer());
@@ -749,16 +747,16 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         castSpell(p, "Llanowar Elves");
         castSpell(p.getSingleOpponent(), "Colossal Dreadmaw");
         castSpell(p, "Centaur Healer");
-        game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
+        win(p);
         battle.settle(progress);
         assertEquals(progress.count(named("Merfolk")), 1);
         assertEquals(progress.count(named("Illusion")), 1);
         assertEquals(progress.count(named("Knight")), 1, "Only the Knight counts, even though both are Humans");
-        assertEquals(progress.count(named("Beast")), 4);
-        assertEquals(progress.count(named("Giant")), 2);
+        assertEquals(progress.count(named("Beast")), 1);
+        assertEquals(progress.count(named("Giant")), 1);
         assertEquals(progress.count(named("Green Titan")), 1);
-        assertEquals(progress.count(named("Elf Scout")), 1);
-        assertEquals(progress.count(named("Cleric")), 3);
+        assertEquals(progress.count(named("Elf Scout")), 0, "One Elf falls short of two");
+        assertEquals(progress.count(named("Cleric")), 0, "Three life falls short of four");
     }
 
     @Test
@@ -802,7 +800,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         hero.addShards(1000);
         var progress = new ChampionProgress();
         var ember = named("Ember");
-        progress.record(Map.of(ember.feat(), ember.target()));
+        qualify(progress, ember, ember.target());
         assertTrue(progress.purchase(hero, ember, false));
         var battle = new ChampionBattle();
         battle.trackGame(game, p.getRegisteredPlayer());
@@ -815,7 +813,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         resolveTriggers(game);
         int expected = !opposingTurn && casts >= 3 ? 1 : 0;
         assertEquals(p.getCreaturesInPlay().size(), expected, "casts " + casts);
-        game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
+        win(p);
         battle.settle(progress);
         assertEquals(progress.count(named("Phoenix")), expected);
     }
@@ -829,7 +827,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
             hero.addShards(1000);
             var progress = new ChampionProgress();
             var umbral = named("Umbral");
-            progress.record(Map.of(umbral.feat(), umbral.target()));
+            qualify(progress, umbral, umbral.target());
             assertTrue(progress.purchase(hero, umbral, false));
             var battle = new ChampionBattle();
             battle.trackGame(game, p.getRegisteredPlayer());
@@ -892,7 +890,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         var soulforge = new Soulforge();
         soulforge.load(save, decks);
         assertSame(soulforge.progress().tracked(), named("Drake"));
-        assertEquals(soulforge.progress().count(named("Drake")), 12);
+        assertEquals(soulforge.progress().count(named("Drake")), 0, "Old events are not wins");
         for (int i = 0; i < decks.size(); i++) {
             var body = soulforge.build(decks.get(i)).get(Slot.Body);
             assertSame(body.part(), named(now[i]));
@@ -907,16 +905,16 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         ChampionPart changeling = named("Changeling");
         assertTrue(progress.visible(changeling));
         assertFalse(progress.available(changeling));
-        progress.record(Map.of(Feat.SHAPESHIFTER, 100, Feat.BLUE, 15, Feat.ZOMBIE, 15));
+        wins(progress, 5, Map.of(Feat.SHAPESHIFTER, 100, Feat.BLUE, 15, Feat.FLASH, 1, Feat.ZOMBIE, 15));
         assertTrue(progress.unlocked(named("Siren")));
         assertTrue(progress.unlocked(named("Zombie")));
         assertFalse(progress.unlocked(named("Merfolk")));
-        progress.record(Map.of(Feat.MERFOLK, named("Merfolk").target(), Feat.SHAPESHIFTER, 10));
+        wins(progress, 5, Map.of(Feat.MERFOLK, 1, Feat.SHAPESHIFTER, 10));
         assertTrue(progress.available(changeling));
         assertEquals(progress.count(changeling), 0);
-        progress.record(Map.of(Feat.SHAPESHIFTER, 9));
+        wins(progress, 9, Map.of(Feat.SHAPESHIFTER, 9));
         assertFalse(progress.unlocked(changeling));
-        progress.record(Map.of(Feat.SHAPESHIFTER, 1));
+        progress.record(Map.of(Feat.SHAPESHIFTER, 1), true);
         assertTrue(progress.unlocked(changeling));
     }
 
@@ -938,8 +936,8 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         for (Feat feat : Feat.values()) results.put(feat, 1000);
         // Hold one Elemental back while the other branches reach their final tiers.
         ChampionPart last = named(avatar.parents().get(0));
-        for (int i = 0; i < 15; i++) {
-            progress.record(results);
+        for (int i = 0; i < 160; i++) {
+            progress.record(results, true);
             for (ChampionPart part : ChampionPart.all()) {
                 if (part != last && progress.ready(part)) {
                     assertTrue(progress.purchase(player, part, progress.unlocked(part)), part.name());
@@ -950,8 +948,8 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         assertFalse(progress.unlocked(avatar));
         assertTrue(progress.purchase(player, last, false));
         assertTrue(progress.unlocked(avatar));
-        for (int i = 0; i < 5; i++) {
-            progress.record(results);
+        for (int i = 0; i < 120; i++) {
+            progress.record(results, true);
             for (ChampionPart part : ChampionPart.all()) {
                 if (progress.ready(part)) assertTrue(progress.purchase(player, part, progress.unlocked(part)));
             }
@@ -1009,7 +1007,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         Soulforge forge = new Soulforge();
         ChampionProgress progress = forge.progress();
         assertEquals(progress.newCount(false), 0);
-        progress.record(Map.of(Feat.FLYER, 20, Feat.HUMAN, 8));
+        wins(progress, 5, Map.of(Feat.FLYER, 20, Feat.HUMAN, 8));
         assertTrue(progress.isNew(named("Angel")));
         assertTrue(progress.isNew(named("Drake")));
         assertFalse(progress.isNew(named("Human")));
@@ -1033,14 +1031,14 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         assertNull(progress.tracked(), "Debug reveal must not enable hidden objectives");
         ChampionPart part = named("Drake");
         progress.track(part);
-        progress.record(Map.of(Feat.FLYER, 4));
+        wins(progress, 4, Map.of(Feat.FLYER, 4));
         assertEquals(progress.trackedProgress(), "4 / " + part.target());
         SaveFileData save = new SaveFileData();
         forge.save(save, List.of());
         Soulforge loaded = new Soulforge();
         loaded.load(save, List.of());
         assertSame(loaded.progress().tracked(), part);
-        loaded.progress().record(Map.of(Feat.FLYER, part.target() - 4));
+        wins(loaded.progress(), part.target() - 4, Map.of(Feat.FLYER, 1));
         assertTrue(loaded.progress().unlocked(part));
         assertNull(loaded.progress().tracked());
     }
@@ -1049,12 +1047,12 @@ public class AdventureChampionTest extends ChampionGameTestBase {
     public void masteryUsesItsOwnObjectiveAndStartsAfterUnlock() {
         ChampionProgress progress = new ChampionProgress();
         ChampionPart fast = named("Fast");
-        progress.record(Map.of(Feat.RED, fast.target(), Feat.HASTE, 100));
+        wins(progress, fast.target(), Map.of(Feat.RED, 1, Feat.HASTE_HIT, 100));
         assertTrue(progress.unlocked(fast));
         assertEquals(progress.count(fast), 0);
-        progress.record(Map.of(Feat.RED, 100));
+        progress.record(Map.of(Feat.RED, 100), true);
         assertFalse(progress.ready(fast));
-        progress.record(Map.of(Feat.HASTE, fast.masteryTarget()));
+        wins(progress, fast.masteryTarget(), Map.of(Feat.HASTE_HIT, 2));
         assertTrue(progress.ready(fast));
     }
 
@@ -1068,7 +1066,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
         Deck a = new Deck("Elves");
         Deck b = new Deck("Elves");
         assertFalse(forge.equip(a, master));
-        forge.progress().record(Map.of(Feat.ELF, elf.masteryTarget()));
+        qualify(forge.progress(), elf, elf.masteryTarget());
         assertFalse(forge.progress().purchase(player, elf, true));
         player.addShards(elf.masteryPrice() + 5);
         assertTrue(forge.progress().purchase(player, elf, true));

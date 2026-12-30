@@ -37,7 +37,7 @@ public class AdventureChampionEssenceTest extends ChampionGameTestBase {
         var part = named(name);
         if (progress.unlocked(part)) return;
         for (String parent : part.parents()) earn(progress, owner, parent);
-        progress.record(Map.of(part.feat(), part.target()));
+        qualify(progress, part, part.target());
         if (!progress.unlocked(part)) assertTrue(progress.purchase(owner, part, false), name);
     }
 
@@ -53,13 +53,16 @@ public class AdventureChampionEssenceTest extends ChampionGameTestBase {
             earn(progress, owner, heart.parents().get(0));
             assertTrue(progress.visible(heart));
             assertFalse(progress.available(heart));
-            progress.record(Map.of(heart.feat(), 15));
+            var devotion = Map.of(heart.feat(), 5, heart.masteryFeat(), 3);
+            progress.record(devotion, true);
             assertEquals(progress.count(heart), 0);
             earn(progress, owner, heart.parents().get(1));
             assertTrue(progress.available(heart));
-            progress.record(Map.of(heart.feat(), 14, heart.masteryFeat(), 100));
+            progress.record(Map.of(heart.feat(), 4), true);
+            assertEquals(progress.count(heart), 0);
+            wins(progress, heart.target() - 1, devotion);
             assertFalse(progress.ready(heart));
-            progress.record(Map.of(heart.feat(), 1, heart.masteryFeat(), 100));
+            progress.record(devotion, true);
             assertTrue(progress.ready(heart));
             owner.setShards(99);
             assertFalse(progress.purchase(owner, heart, false));
@@ -69,9 +72,9 @@ public class AdventureChampionEssenceTest extends ChampionGameTestBase {
             assertEquals(progress.count(heart), 0);
             assertTrue(progress.canEquip(baseBuild("Human", name)));
             assertFalse(progress.canEquip(baseBuild("Human").with(heart, true)));
-            progress.record(Map.of(heart.masteryFeat(), 99, heart.feat(), 15));
+            wins(progress, heart.masteryTarget() - 1, devotion);
             assertFalse(progress.ready(heart));
-            progress.record(Map.of(heart.masteryFeat(), 1));
+            progress.record(Map.of(heart.masteryFeat(), 3), true);
             assertTrue(progress.ready(heart));
             assertFalse(progress.purchase(owner, heart, true));
             owner.addShards(1);
@@ -191,14 +194,14 @@ public class AdventureChampionEssenceTest extends ChampionGameTestBase {
             var scores = settle(game, battle);
             for (String color : List.of("WHITE", "BLUE", "BLACK", "RED", "GREEN")) {
                 assertEquals(scores.get(Feat.valueOf("DOUBLE_" + color)), 2, color);
-                assertEquals(scores.getOrDefault(Feat.valueOf("DEVOTION_" + color), 0), win ? 1 : 0, color);
+                assertTrue(scores.get(Feat.valueOf("DEVOTION_" + color)) >= 5, color);
             }
             assertEquals(scores.get(Feat.ENCHANTMENT_CREATURE), 1);
         }
     }
 
     @Test
-    public void victoryGoalsCheckTheFinalPositionAndIgnoreOpposingPermanents() {
+    public void positionGoalsIgnoreOpposingPermanentsAndHandSize() {
         for (int hand : List.of(0, 4, 5)) {
             var game = initAndCreateGame();
             Player p = game.getPlayers().get(1), foe = p.getSingleOpponent();
@@ -216,11 +219,12 @@ public class AdventureChampionEssenceTest extends ChampionGameTestBase {
             foe.concede();
             game.getAction().checkStateEffects(true);
             var scores = settle(game, battle);
-            for (Feat goal : List.of(Feat.LIFE_WIN, Feat.METAL_WIN, Feat.ENCHANTMENT_WIN, Feat.LAND_WIN, Feat.GRAVE_WIN)) {
-                assertEquals(scores.getOrDefault(goal, 0), extra, goal.name());
-            }
-            assertEquals(scores.containsKey(Feat.EMPTY_WIN), hand == 0);
-            assertEquals(scores.containsKey(Feat.HAND_WIN), hand == 5);
+            // Three Consecrated trigger groups grant 2, 4 and 6 life before the final adjustment.
+            assertEquals(scores.get(Feat.LIFE_ABOVE_START), reached ? 12 : 9);
+            assertEquals(scores.get(Feat.ARTIFACTS), 2 + extra);
+            assertEquals(scores.get(Feat.ENCHANTMENTS), 2 + extra);
+            assertEquals(scores.get(Feat.LANDS), 7 + extra);
+            assertEquals(scores.get(Feat.GRAVE_SIZE), 6 + extra);
         }
     }
 
@@ -245,7 +249,7 @@ public class AdventureChampionEssenceTest extends ChampionGameTestBase {
                 }
                 p.getSingleOpponent().concede();
                 game.getAction().checkStateEffects(true);
-                assertEquals(settle(game, battle).containsKey(Feat.LIFE_WIN), keepBonus);
+                assertEquals(settle(game, battle).get(Feat.LIFE_ABOVE_START), 12);
             }
         }
     }

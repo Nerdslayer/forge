@@ -499,25 +499,28 @@ final class SoulforgeMap {
                 effect += "\n" + proposal.cost(proposal.instant()) + "  ·  " + proposal.magnitudeCalculation();
             } else effect += "\nChoose another spell to use this part.";
         }
+        String status;
+        if (mastered) status = rank ? "Mastered" : "Base equipped  ·  Mastered available";
+        else if (!progress.available(part)) status = "Requires other parts";
+        else if (progress.ready(part)) status = (progress.unlocked(part) ? "Mastery ready" : "Unlock ready")
+                + "  ·  " + progress.price(part) + " shards";
+        else status = progress.count(part) + " / " + progress.goal(part) + "  ·  " + progress.objectiveText(part);
         float w = 300, textWidth = w - 28;
+        float statusH = g.paragraphHeight(status, textWidth, 11);
         float effectH = g.paragraphHeight(effect, textWidth, 12);
-        float h = 83 + effectH;
+        float h = 73 + effectH + statusH;
         float left = MathUtils.clamp(hover.x - w / 2, x + 3, x + width - w - 3);
         float top = hover.y - hover.radius - h - 13;
         if (top < y + 4) top = hover.y + hover.radius + 13;
+        top = Math.max(y + 4, Math.min(top, y + height - h - 4));
         int color = tint(part.color());
         g.box(left, top, w, h, INK, color);
         String name = part instanceof InvocationPart spell ? part.label() + "  ·  " + spell.stage() : part.label();
         g.heading(name, left + 14, top + 5, textWidth - 20, 30, 17, color, Align.left);
         if (rank) g.icon("master", left + w - 21, top + 20, 20, GOLD, 1);
         g.paragraph(effect, left + 14, top + 40, textWidth, effectH + 1, 12, CREAM, false);
-        g.fill(left + 14, top + h - 32, textWidth, 1, color, .42f);
-        String status;
-        if (mastered) status = rank ? "Mastered" : "Base equipped  ·  Mastered available";
-        else if (!progress.available(part)) status = "Requires other parts";
-        else if (progress.ready(part)) status = (progress.unlocked(part) ? "Mastery ready" : "Unlock ready")
-                + "  ·  " + progress.price(part) + " shards";
-        else status = progress.count(part) + " / " + progress.goal(part) + "  ·  " + progress.objective(part).description;
-        g.text(status, left + 14, top + h - 30, textWidth, 26, 11, progress.ready(part) ? ICE : PAPER, Align.left);
+        g.fill(left + 14, top + h - statusH - 21, textWidth, 1, color, .42f);
+        g.paragraph(status, left + 14, top + h - statusH - 10, textWidth, statusH + 1, 11,
+                progress.ready(part) ? ICE : PAPER, false);
     }
 }

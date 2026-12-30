@@ -2,9 +2,7 @@ package forge.adventure;
 
 import com.google.common.collect.HashMultimap;
 import forge.adventure.champion.ChampionBattle;
-import forge.adventure.champion.ChampionProgress;
 import forge.adventure.champion.Feat;
-import forge.adventure.player.AdventurePlayer;
 import forge.game.Game;
 import forge.game.GameEntity;
 import forge.game.GameEntityCounterTable;
@@ -14,7 +12,6 @@ import forge.game.card.CardDamageTable;
 import forge.game.combat.CombatUtil;
 import forge.game.event.GameEventAttackersDeclared;
 import forge.game.event.GameEventBlockersDeclared;
-import forge.game.event.GameEventGameOutcome;
 import forge.game.event.GameEventPlayerDamaged;
 import forge.game.keyword.Keyword;
 import forge.game.phase.PhaseType;
@@ -25,7 +22,6 @@ import org.testng.annotations.Test;
 import java.util.List;
 import java.util.Map;
 
-import static forge.adventure.champion.ChampionPart.named;
 import static org.testng.Assert.*;
 
 public class AdventureChampionLegsTest extends ChampionGameTestBase {
@@ -169,6 +165,45 @@ public class AdventureChampionLegsTest extends ChampionGameTestBase {
     }
 
     @Test
+    public void preventionCountsOnlyThePreventingPlayersActualShareAcrossHits() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var opponent = p.getSingleOpponent();
+        var battle = new ChampionBattle();
+        battle.trackGame(game, p.getRegisteredPlayer());
+        var dawn = play(p, baseBuild("Dawnlight"));
+        var enemy = play(opponent, baseBuild("Human", "Stone Stance"));
+        hit(dawn, enemy, 5, true);
+        hit(enemy, dawn, 2, true);
+        assertEquals(enemy.getDamage(), 0);
+        assertEquals(dawn.getDamage(), 0);
+        var angel = addCard("Guardian Seraph", p);
+        int life = p.getLife();
+        hit(enemy, p, 4, false);
+        assertEquals(p.getLife(), life - 3);
+        // A Fog also protects the opponent, but the caster still controls the prevention effect.
+        castSpell(p, "Fog");
+        int otherLife = opponent.getLife();
+        hit(angel, opponent, 4, true);
+        assertEquals(opponent.getLife(), otherLife);
+        assertEquals(settle(game, battle).get(Feat.PREVENT), 2 + 1 + 4);
+    }
+
+    @Test
+    public void preventionDoesNotCountUnusedShieldsOrUnpreventableDamage() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var battle = new ChampionBattle();
+        battle.trackGame(game, p.getRegisteredPlayer());
+        var beast = addCard("Questing Beast", p.getSingleOpponent());
+        castSpell(p, "Fog");
+        int life = p.getLife();
+        hit(beast, p, 4, true);
+        assertEquals(p.getLife(), life - 4);
+        assertFalse(settle(game, battle).containsKey(Feat.PREVENT));
+    }
+
+    @Test
     public void contactRewardsNeedTheCorrectDamageSourceAndRecipient() {
         Game game = initAndCreateGame();
         Player p = game.getPlayers().get(1), opponent = p.getSingleOpponent();
@@ -193,16 +228,8 @@ public class AdventureChampionLegsTest extends ChampionGameTestBase {
     public void onlyCorrespondingGameEventsAdvanceMovementGoals() {
         Game game = initAndCreateGame();
         Player p = game.getPlayers().get(1), opponent = p.getSingleOpponent();
-        var progress = new ChampionProgress();
         var battle = new ChampionBattle();
         battle.trackGame(game, p.getRegisteredPlayer());
-        progress.record(Map.of(Feat.ATTACK, 16, Feat.BLOCK, 6, Feat.LAND, 15));
-        progress.record(Map.of(Feat.DEFENDER, 20, Feat.BLOCK, 22, Feat.LAND, 42));
-        var hero = new AdventurePlayer();
-        hero.addShards(1000);
-        assertTrue(progress.purchase(hero, named("Explorer"), false));
-        progress.record(Map.of(Feat.RAMP, 48));
-        assertTrue(progress.purchase(hero, named("Pioneer"), false));
         Card p1 = addCard("Runeclaw Bear", p);
         Card p2 = addCard("Giant Spider", p);
         Card big = addCard("Craw Wurm", opponent);
@@ -223,10 +250,13 @@ public class AdventureChampionLegsTest extends ChampionGameTestBase {
             for (String name : List.of("Forest", "Forest", "Evolving Wilds"))
                 game.getAction().moveToPlay(addCardToZone(name, who, ZoneType.Hand), null, AbilityKey.newMap());
         }
-        game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
-        battle.settle(progress);
-        for (String name : List.of("Vanguard", "Brace", "Last Stand", "Blackmail", "Pathfinder", "Wayfarer"))
-            assertEquals(progress.count(named(name)), 1, name);
+        var counts = settle(game, battle);
+        assertEquals(counts.get(Feat.ALONE), 1);
+        assertEquals(counts.get(Feat.BLOCK), 1);
+        assertEquals(counts.get(Feat.TOUGH_BLOCK), 1);
+        assertEquals(counts.get(Feat.SMALL_HIT), 1);
+        assertEquals(counts.get(Feat.NONBASIC), 1);
+        assertEquals(counts.get(Feat.SECOND_LAND), 1);
     }
 
     @Test
@@ -264,6 +294,8 @@ public class AdventureChampionLegsTest extends ChampionGameTestBase {
         Player p = game.getPlayers().get(1), opponent = p.getSingleOpponent();
         addCardToZone("Colossal Dreadmaw", p, ZoneType.Graveyard);
         addCardToZone("Runeclaw Bear", opponent, ZoneType.Graveyard);
+        var battle = new ChampionBattle();
+        battle.trackGame(game, p.getRegisteredPlayer());
         Card thief = play(p, baseBuild("Body Snatcher"));
         hit(thief, opponent, 2, true);
         assertTrue(p.getCreaturesInPlay().anyMatch(c -> c.getName().equals("Runeclaw Bear")));
@@ -276,6 +308,10 @@ public class AdventureChampionLegsTest extends ChampionGameTestBase {
         hit(returning, opponent, 1, true);
         assertEquals(opponent.getCreaturesInPlay().size(), 0);
         assertEquals(opponent.getCardsIn(ZoneType.Hand).getFirst().getName(), "Craw Wurm");
+        var feats = settle(game, battle);
+        assertEquals(feats.get(Feat.REANIMATE), 1);
+        assertFalse(feats.containsKey(Feat.REVIVE));
+        assertEquals(feats.get(Feat.RECOVER), 1);
     }
 
     @Test
@@ -325,16 +361,6 @@ public class AdventureChampionLegsTest extends ChampionGameTestBase {
     public void replayAndBlinkActionsCountOnlyTheirOwnZoneTransitions() {
         Game game = initAndCreateGame();
         Player p = game.getPlayers().get(1), opponent = p.getSingleOpponent();
-        var progress = new ChampionProgress();
-        var hero = new AdventurePlayer();
-        hero.addShards(1000);
-        progress.record(Map.of(Feat.FLASH, 8));
-        progress.record(Map.of(Feat.FLASH, 30));
-        assertTrue(progress.purchase(hero, named("Quickstep"), false));
-        progress.record(Map.of(Feat.FLASH, 30));
-        assertTrue(progress.purchase(hero, named("Sidestep"), false));
-        progress.record(Map.of(Feat.RECALL, 18));
-        assertTrue(progress.purchase(hero, named("Skipstep"), false));
         ChampionBattle battle = new ChampionBattle();
         battle.trackGame(game, p.getRegisteredPlayer());
         for (Player who : List.of(p, opponent)) {
@@ -345,9 +371,9 @@ public class AdventureChampionLegsTest extends ChampionGameTestBase {
             game.getAction().moveToHand(game.getAction().moveToPlay(land, null, AbilityKey.newMap()), null);
             game.getAction().moveToHand(addCardToZone("Giant Spider", who, ZoneType.Library), null);
         }
-        game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
-        battle.settle(progress);
-        assertEquals(progress.count(named("Vanishing")), 1);
-        assertEquals(progress.count(named("Skipstep")), 1);
+        var counts = settle(game, battle);
+        assertEquals(counts.get(Feat.FROM_EXILE), 1);
+        assertEquals(counts.get(Feat.RECALL), 1);
+        assertEquals(counts.get(Feat.BOUNCE), 2);
     }
 }

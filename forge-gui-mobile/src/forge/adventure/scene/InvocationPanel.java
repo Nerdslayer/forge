@@ -139,12 +139,12 @@ final class InvocationPanel {
             g.text("Mastered  ·  Both ranks available in every deck", x + 60, sy, w - 284, 44, 15, GOLD, Align.left);
         } else if (!progress.available(selected)) {
             g.text(requirement, x + 22, sy, w - 246, 23, 15, GOLD, Align.left);
-            g.paragraph(progress.goal(selected) + "  ·  " + progress.objective(selected).description,
+            g.paragraph(progress.objectiveText(selected),
                     x + 22, sy + 24, w - 246, 33, 14, PAPER, false);
         } else {
             int have = progress.count(selected), goal = progress.goal(selected);
             String stage = progress.unlocked(selected) ? "Mastery" : "Unlock";
-            String task = stage + "  ·  " + progress.objective(selected).description;
+            String task = stage + "  ·  " + progress.objectiveText(selected);
             if (g.measure(task, 13, false) > w - 314) {
                 g.paragraph(task, x + 22, sy - 5, w - 314, 35, 13, PAPER, false);
             } else {

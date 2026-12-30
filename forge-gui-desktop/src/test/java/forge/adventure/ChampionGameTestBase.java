@@ -4,6 +4,7 @@ import forge.adventure.champion.ChampionBattle;
 import forge.adventure.champion.ChampionBuild;
 import forge.adventure.champion.ChampionProgress;
 import forge.adventure.champion.Feat;
+import forge.adventure.champion.SoulforgePart;
 import forge.ai.AITest;
 import forge.game.Game;
 import forge.game.ability.AbilityKey;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 import static forge.adventure.champion.ChampionPart.named;
+import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.testng.Assert.fail;
@@ -71,12 +73,30 @@ abstract class ChampionGameTestBase extends AITest {
         return cost.getConvertedManaCost();
     }
 
+    protected static void wins(ChampionProgress progress, int games, Map<Feat, Integer> feats) {
+        for (int i = 0; i < games; i++) progress.record(feats, true);
+    }
+
+    protected static void qualify(ChampionProgress progress, SoulforgePart part, int games) {
+        var goal = progress.objective(part);
+        var results = new java.util.EnumMap<Feat, Integer>(Feat.class);
+        results.put(goal.first().feat(), goal.first().minimum());
+        if (goal.second() != null) results.put(goal.second().feat(), goal.second().minimum());
+        wins(progress, games, results);
+    }
+
+    protected static void win(Player player) {
+        player.getSingleOpponent().concede();
+        player.getGame().getAction().checkStateEffects(true);
+        org.testng.Assert.assertTrue(player.getGame().isGameOver());
+    }
+
     protected static Map<Feat, Integer> settle(Game game, ChampionBattle battle) {
         game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
         ChampionProgress progress = mock(ChampionProgress.class);
         battle.settle(progress);
         ArgumentCaptor<Map<Feat, Integer>> counts = ArgumentCaptor.captor();
-        verify(progress).record(counts.capture());
+        verify(progress).record(counts.capture(), anyBoolean());
         return counts.getValue();
     }
 

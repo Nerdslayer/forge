@@ -35,6 +35,7 @@ import forge.game.GameEntity;
 import forge.game.GameEntityCounterTable;
 import forge.game.GameLogEntryType;
 import forge.game.IHasSVars;
+import forge.game.event.DamagePrevented;
 import forge.game.event.GameEventAddLog;
 import forge.game.ability.AbilityFactory;
 import forge.game.ability.AbilityKey;
@@ -42,6 +43,7 @@ import forge.game.ability.AbilityUtils;
 import forge.game.ability.ApiType;
 import forge.game.player.Player;
 import forge.game.player.PlayerCollection;
+import forge.game.player.PlayerView;
 import forge.game.spellability.AbilitySub;
 import forge.game.spellability.Spell;
 import forge.game.spellability.SpellAbility;
@@ -511,6 +513,8 @@ public class ReplacementHandler {
         int damage = (int) runParams.get(AbilityKey.DamageAmount);
         Map<String, String> mapParams = re.getMapParams();
 
+        // A one-shot shield can leave play during resolution. The affected player may not own the shield.
+        Player preventer = re.getHostCard().getController();
         ReplacementResult res = executeReplacement(runParams, re, decider);
         GameEntity newTarget = (GameEntity) runParams.get(AbilityKey.Affected);
         int newDamage = (int) runParams.get(AbilityKey.DamageAmount);
@@ -576,6 +580,7 @@ public class ReplacementHandler {
         resultMap.put(re, res);
 
         // Update damage map and prevent map
+        Integer prevented = null;
         switch (res) {
             case NotReplaced:
                 break;
@@ -593,9 +598,7 @@ public class ReplacementHandler {
                     damageMap.put(source, newTarget, newDamage);
                 }
                 if (apiType == ApiType.ReplaceDamage) {
-                    preventMap.put(source, target, damage - newDamage);
-                    // Record prevented amount
-                    runParams.put(AbilityKey.PreventedAmount, damage - newDamage);
+                    prevented = damage - newDamage;
                 }
                 break;
             default:
@@ -603,13 +606,19 @@ public class ReplacementHandler {
                 if (apiType == ApiType.ReplaceDamage ||
                         (mapParams.containsKey("Prevent") && mapParams.get("Prevent").equals("True")) ||
                         mapParams.containsKey("PreventionEffect")) {
-                    preventMap.put(source, target, damage);
-                    // Record prevented amount
-                    runParams.put(AbilityKey.PreventedAmount, damage);
+                    prevented = damage;
                 }
                 if (apiType == ApiType.ReplaceSplitDamage) {
                     damageMap.put(source, newTarget, newDamage);
                 }
+        }
+
+        if (prevented != null) {
+            preventMap.put(source, target, prevented);
+            runParams.put(AbilityKey.PreventedAmount, prevented);
+            if (prevented > 0) {
+                game.fireEvent(new DamagePrevented(PlayerView.get(preventer), prevented));
+            }
         }
 
         // Put run params into executed param list so this replacement effect won't handle them again

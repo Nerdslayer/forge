@@ -9,12 +9,16 @@ public sealed interface SoulforgePart permits ChampionPart, InvocationPart {
     String key();
     char color();
     String icon();
-    Feat feat();
-    int target();
-    int price();
-    Feat masteryFeat();
-    int masteryTarget();
-    int masteryPrice();
+    WinGoal unlockGoal();
+    WinGoal masteryGoal();
+
+    default int target() { return unlockGoal() == null ? 0 : unlockGoal().wins(); }
+    default int price() { return unlockGoal() == null ? 0 : unlockGoal().shards(); }
+    default int masteryTarget() { return masteryGoal().wins(); }
+    default int masteryPrice() { return masteryGoal().shards(); }
+
+    default Feat feat() { return (unlockGoal() == null ? masteryGoal() : unlockGoal()).first().feat(); }
+    default Feat masteryFeat() { return masteryGoal().first().feat(); }
 
     default String label() { return name(); }
     default List<String> parents() { return List.of(); }

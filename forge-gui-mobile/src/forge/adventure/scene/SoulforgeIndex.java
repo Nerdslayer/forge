@@ -104,13 +104,13 @@ final class SoulforgeIndex {
                     : progress.available(part) ? progress.count(part) + " / " + progress.goal(part) : "Locked";
             if (!text.isEmpty()) {
                 String searchable = part.label() + " " + group(part) + " " + effect + " " + status + " "
-                        + effect(part, !rank) + " " + progress.objective(part).description;
+                        + effect(part, !rank) + " " + progress.objectiveText(part);
                 // Preserve shorthand such as -1R and 1GW when the display shows separate signs or sorted pips.
                 if (part instanceof ChampionPart champion) {
                     searchable += " " + shorthand(champion.base()) + " " + shorthand(champion.mastered());
                 } else {
                     searchable += " " + ((InvocationPart) part).stage();
-                    searchable += " " + part.feat().description + " " + part.masteryFeat().description;
+                    searchable += " " + (part.unlockGoal() == null ? "" : part.unlockGoal().description()) + " " + part.masteryGoal().description();
                     if (progress.tracked() == part) searchable += " tracked";
                     if (part instanceof InvocationModifier mod) {
                         // Common keyword searches also find the object or action in the reminder text.

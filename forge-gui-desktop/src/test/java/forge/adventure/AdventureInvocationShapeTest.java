@@ -33,7 +33,7 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
         assertEquals(line.cost(false), "");
         assertTrue(line.withSpeed(false).instant());
         assertFalse(forge.equipInvocation(first, line));
-        progress.record(Map.of(Feat.BLOCK, 10, Feat.COMBAT_TARGET, 50, Feat.FLYER, 20));
+        wins(progress, BattleLine.target(), Map.of(Feat.BLOCK, 10, Feat.COMBAT_TARGET, 50, Feat.FLYER, 20));
         assertTrue(progress.unlocked(BattleLine));
         assertEquals(progress.count(BattleLine), 0);
         assertEquals(progress.count(HighGround), 0);
@@ -49,13 +49,13 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
         assertFalse(two.has(BattleLine));
         assertTrue(forge.equipInvocation(second, two));
         assertFalse(forge.equipInvocation(first, line.with(BattleLine, true)));
-        progress.record(Map.of(Feat.COMBAT_TARGET, BattleLine.goal() - 1));
+        qualify(progress, BattleLine, BattleLine.goal() - 1);
         var file = new SaveFileData();
         forge.save(file, List.of(first, second));
         forge.load(file, List.of(first, second));
         assertSame(progress.tracked(), BattleLine);
         assertEquals(progress.count(BattleLine), BattleLine.goal() - 1);
-        progress.record(Map.of(Feat.COMBAT_TARGET, 1));
+        qualify(progress, BattleLine, 1);
         assertTrue(progress.master(buyer, BattleLine));
         verify(buyer).takeShards(BattleLine.masteryPrice());
         assertNull(progress.tracked());
@@ -124,8 +124,8 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
         }
         var events = new EnumMap<Feat, Integer>(Feat.class);
         for (var feat : Feat.values()) events.put(feat, 1000);
-        for (int i = 0; i < 8; i++) {
-            progress.record(events);
+        for (int i = 0; i < 180; i++) {
+            progress.record(events, true);
             for (var part : parts) {
                 if (progress.ready(part)) {
                     boolean rank = progress.unlocked(part);
@@ -143,8 +143,8 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
         var buyer = mock(AdventurePlayer.class);
         when(buyer.getShards()).thenReturn(100);
         var progress = forge.progress();
-        progress.record(Map.of(Feat.FOE_DEATH, Blight.target()));
-        progress.record(Map.of(Feat.LIFELINK, Thirst.target()));
+        qualify(progress, Blight, Blight.target());
+        qualify(progress, Thirst, Thirst.target());
         assertTrue(progress.purchase(buyer, Thirst, false));
         var deck = new Deck("Drain");
         var thirst = new InvocationBuild(Thirst, true, false, null);

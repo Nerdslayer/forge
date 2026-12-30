@@ -88,9 +88,9 @@ public class AdventureInvocationProgressTest extends ChampionGameTestBase {
             forge.load(file, List.of(deck));
             var progress = forge.progress();
             assertSame(progress.tracked(), ChampionPart.named("Soldier"));
-            assertEquals(progress.count(progress.tracked()), 5);
-            assertEquals(progress.count(Growth), 11);
-            assertEquals(progress.count(InvocationModifier.Split), 6);
+            assertEquals(progress.count(progress.tracked()), 0);
+            assertEquals(progress.count(Growth), 0);
+            assertEquals(progress.count(InvocationModifier.Split), 0);
             assertTrue(progress.canEquip(expected));
             assertTrue(forge.isInvocationFavorite());
             assertEquals(forge.invocation(deck), expected);
@@ -111,26 +111,26 @@ public class AdventureInvocationProgressTest extends ChampionGameTestBase {
         var spell = new InvocationBuild(ArcaneBolt, true, false, "Lightning Lesson").with(InvocationModifier.Split, false);
         assertFalse(progress.visible(ArcaneBolt));
         assertFalse(forge.equipInvocation(one, spell));
-        progress.record(Map.of(Feat.SECOND_DRAW, 8, Feat.PAIR_UR, 4));
+        wins(progress, Study.target(), Map.of(Feat.SECOND_DRAW, 1, Feat.PAIR_UR, 1));
         assertTrue(progress.visible(ArcaneBolt));
         assertTrue(progress.isNew(Study));
         assertFalse(progress.available(ArcaneBolt));
         progress.track(ArcaneBolt);
-        progress.record(Map.of(Feat.BURN, 12, Feat.PAIR_UR, 4));
+        wins(progress, Spark.target(), Map.of(Feat.BURN, 12, Feat.PAIR_UR, 1));
         assertTrue(progress.available(ArcaneBolt));
         assertEquals(progress.count(ArcaneBolt), 0);
         assertTrue(forge.equipInvocation(two, spell.withCore(Spark, false)));
-        progress.record(Map.of(Feat.PAIR_UR, 2));
+        wins(progress, 2, Map.of(Feat.PAIR_UR, 1));
         var save = new SaveFileData();
         forge.save(save, List.of(one, two));
         forge.load(save, List.of(one, two));
         assertSame(progress.tracked(), ArcaneBolt);
         assertEquals(progress.count(ArcaneBolt), 2);
-        assertTrue(progress.isNew(Study) && progress.isNew(Spark) && progress.isNew(InvocationModifier.Flow));
+        assertTrue(progress.isNew(Study) && progress.isNew(Spark) && progress.isNew(InvocationModifier.Cinders));
         assertEquals(progress.newCount(true), 3);
         progress.markAllSeen(false);
         assertTrue(progress.isNew(Study));
-        progress.record(Map.of(Feat.PAIR_UR, 1, Feat.SPELL_PAIR, 90));
+        wins(progress, ArcaneBolt.target() - 2, Map.of(Feat.PAIR_UR, 1, Feat.SPELL_PAIR, 90));
         assertTrue(progress.ready(ArcaneBolt));
         assertFalse(forge.equipInvocation(one, spell));
         assertFalse(progress.master(buyer, ArcaneBolt));
@@ -146,7 +146,7 @@ public class AdventureInvocationProgressTest extends ChampionGameTestBase {
         one.getMain().add(spell.card());
         var mastered = spell.withCore(ArcaneBolt, true);
         assertFalse(forge.equipInvocation(one, mastered));
-        progress.record(Map.of(Feat.SPELL_PAIR, 16));
+        qualify(progress, ArcaneBolt, ArcaneBolt.masteryTarget());
         assertTrue(progress.master(buyer, ArcaneBolt));
         verify(buyer).takeShards(10);
         assertTrue(forge.equipInvocation(one, mastered));
@@ -193,8 +193,8 @@ public class AdventureInvocationProgressTest extends ChampionGameTestBase {
             }
             assertTrue(neighbors.isEmpty(), core.name());
         }
-        for (int round = 0; round < 10; round++) {
-            progress.record(events);
+        for (int round = 0; round < 180; round++) {
+            progress.record(events, true);
             for (var core : values()) {
                 if (progress.ready(core)) assertTrue(progress.purchase(buyer, core, progress.unlocked(core)));
             }

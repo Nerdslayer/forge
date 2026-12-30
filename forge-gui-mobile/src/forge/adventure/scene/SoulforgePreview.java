@@ -177,9 +177,8 @@ final class SoulforgePreview {
             if (!progress.unlocked(ChampionPart.named(key))) missing.add(key);
         }
         String parents = "Requires " + String.join(", ", missing);
-        String hint = part.target() > 0 ? "Next goal  ·  " + part.feat().description + "  ·  " + part.target()
+        String hint = part.target() > 0 ? "Next goal  ·  " + part.unlockGoal().description()
                 : "Unlocks automatically when all requirements are met";
-        if (part.name().equals("Changeling")) hint = "Then cast " + part.target() + " Shapeshifter creatures";
         if (part.name().equals("Avatar")) hint = "Unlock an Elemental body of each color";
         return new Requirements(parents, hint, Math.max(22, g.paragraphHeight(parents, width - 230, 13) + 1),
                 Math.max(21, g.paragraphHeight(hint, width - 230, 12) + 1));
@@ -207,7 +206,7 @@ final class SoulforgePreview {
             g.icon("master", left + 12, row + 23, 24, GOLD, 1);
             g.text("Mastered for all decks", left + 32, row + 5, available - 32, 36, 14, GOLD, Align.left);
         } else {
-            String task = (owned ? "Mastery" : "Unlock") + "  ·  " + progress.objective(part).description;
+            String task = (owned ? "Mastery" : "Unlock") + "  ·  " + progress.objectiveText(part);
             if (progress.ready(part)) {
                 task = owned ? "Mastery ready" : "Unlock ready";
                 task += "  ·  " + progress.price(part) + " shards";

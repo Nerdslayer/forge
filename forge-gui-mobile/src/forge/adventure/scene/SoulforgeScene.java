@@ -283,7 +283,7 @@ public final class SoulforgeScene extends UIScene {
             if (tracked instanceof ChampionPart) {
                 String message = tracked.name() + "  ·  " + progress.trackedProgress();
                 if (progress.available(tracked) && !progress.ready(tracked)) {
-                    message += "  ·  " + progress.objective(tracked).description;
+                    message += "  ·  " + progress.objectiveText(tracked);
                 }
                 control("goal", message, "star", Kind.NORMAL, left + 13, height - 41,
                         right - left - 13, 36, () -> openResult(tracked));
@@ -1082,7 +1082,7 @@ public final class SoulforgeScene extends UIScene {
     private void guide(SoulforgeSkin g, float x, float y, float w) {
         if (invocation != null) {
             guideRow(g, x, y + 66, w, "spark", "Choose a Core",
-                    "Tap a Core to see its connections. Drag or zoom on the full web. Unlock every required Core before earning progress in duels.");
+                    "Tap a Core to see its connections. Drag or zoom on the full web. Own all prerequisites first. Each qualifying win earns one point per goal.");
             guideRow(g, x, y + 166, w, "web", "Shape, Catalyst and Flourish",
                     "Shapes change the Core. Catalysts change power, payment or reuse. A Flourish adds one effect per cast or copy. Green rings show matches.");
             guideRow(g, x, y + 266, w, "deck", "Add your Invocation",
@@ -1100,7 +1100,7 @@ public final class SoulforgeScene extends UIScene {
         guideRow(g, x, y + 266, w, "web", "Discover new branches",
                 "Start near the center. Arrows lead to upgrades. Select a part to see every connection. The white circle holds colorless and five-color parts.");
         guideRow(g, x, y + 366, w, "star", "Earn parts in battle",
-                "Unlock every prerequisite to start a goal. Track it to see progress after battle. Changing decks keeps your progress.");
+                "Unlock all prerequisites first. Each qualifying win advances every matching goal once, across decks.");
         guideRow(g, x, y + 466, w, "master", "Master an ability",
                 "Toggle Mastered to compare effects. Spend shards once to use either version in any deck.");
     }

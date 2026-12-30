@@ -11,8 +11,8 @@ import java.util.Map;
 
 /** A character-wide unlock. The key persists across display renames and also identifies body art. */
 public record ChampionPart(Slot slot, String name, char color, String icon, List<String> parents, String types,
-                           Form base, Form mastered, Feat feat, int target, int price,
-                           Feat masteryFeat, int masteryTarget, int masteryPrice, String key, Position position) implements SoulforgePart {
+                           Form base, Form mastered, WinGoal unlockGoal, WinGoal masteryGoal,
+                           String key, Position position) implements SoulforgePart {
     public enum Slot { Body, Head, Arms, Legs, Essence }
 
     public static final String COLORS = "WUBRG";
@@ -62,17 +62,18 @@ public record ChampionPart(Slot slot, String name, char color, String icon, List
                     continue;
                 }
                 String[] f = line.split("\\|");
-                if (slot == null || f.length < 12 || f.length > 14) {
+                if (slot == null || f.length < 13 || f.length > 14) {
                     throw new IllegalArgumentException("Bad Champion part definition: " + line);
                 }
                 List<String> parents = f[3].isEmpty() ? List.of() : List.of(f[3].split(","));
                 String[] sector = f[1].split(" ");
                 Position position = sector.length == 1 ? null
                         : new Position(Integer.parseInt(sector[1]), Integer.parseInt(sector[2]));
+                int wins = Integer.parseInt(f[8]);
+                WinGoal unlock = wins == 0 ? null : WinGoal.goal(f[7], wins, Integer.parseInt(f[9]));
+                WinGoal mastery = WinGoal.goal(f[12], Integer.parseInt(f[10]), Integer.parseInt(f[11]));
                 ChampionPart part = new ChampionPart(slot, f[0], sector[0].charAt(0), f[2], parents, f[4],
-                        Form.parse(f[5]), Form.parse(f[6]), Feat.valueOf(f[7]), Integer.parseInt(f[8]),
-                        Integer.parseInt(f[9]), Feat.valueOf(f.length >= 13 && !f[12].isEmpty() ? f[12] : f[7]),
-                        Integer.parseInt(f[10]), Integer.parseInt(f[11]), f.length == 14 ? f[13] : f[0], position);
+                        Form.parse(f[5]), Form.parse(f[6]), unlock, mastery, f.length == 14 ? f[13] : f[0], position);
                 if (parts.put(part.name, part) != null) {
                     throw new IllegalArgumentException("Duplicate Champion part " + part.name);
                 }

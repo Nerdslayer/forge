@@ -71,12 +71,12 @@ public class AdventureInvocationFlourishTest extends ChampionGameTestBase {
         var clues = original.with(Evidence, false);
         var life = original.with(Grace, false);
         assertFalse(forge.equipInvocation(first, clues));
-        progress.record(Map.of(Feat.NONCREATURE, Evidence.target(), Feat.LIFE, Grace.target()));
+        wins(progress, Evidence.target(), Map.of(Feat.ARTIFACT, 1, Feat.LIFE, 4));
         assertTrue(forge.equipInvocation(first, clues));
         assertTrue(forge.equipInvocation(second, life));
         assertFalse(forge.equipInvocation(first, clues.with(Evidence, true)));
         progress.track(Evidence);
-        progress.record(Map.of(Feat.ARTIFACT_TOKEN, Evidence.goal()));
+        qualify(progress, Evidence, Evidence.goal());
         var data = new SaveFileData();
         forge.save(data, List.of(first, second));
         forge.load(data, List.of(first, second));

@@ -97,8 +97,13 @@ public final class ChampionProgress {
         return unlocked(part) ? part.masteryTarget() : part.target();
     }
 
-    public Feat objective(SoulforgePart part) {
-        return unlocked(part) ? part.masteryFeat() : part.feat();
+    public WinGoal objective(SoulforgePart part) {
+        return unlocked(part) ? part.masteryGoal() : part.unlockGoal();
+    }
+
+    public String objectiveText(SoulforgePart part) {
+        WinGoal rank = objective(part);
+        return rank == null ? "Unlock all prerequisites" : rank.description();
     }
 
     public int price(SoulforgePart part) {
@@ -141,15 +146,14 @@ public final class ChampionProgress {
     }
 
     /** Settle a game as a batch. Newly opened branches cannot consume events from before the unlock. */
-    public List<String> record(Map<Feat, Integer> results) {
+    public List<String> record(Map<Feat, Integer> results, boolean won) {
+        if (!won) return List.of();
         List<String> notices = new ArrayList<>();
         String before = trackedProgress();
         for (SoulforgePart part : SoulforgePart.all()) {
-            int earned = results.getOrDefault(objective(part), 0);
-            if (earned <= 0 || !available(part) || mastered(part) || ready(part)) {
-                continue;
-            }
-            counts.put(part.key(), count(part) + Math.min(goal(part) - count(part), earned));
+            WinGoal rank = objective(part);
+            if (rank == null || mastered(part) || !rank.met(results) || !available(part) || ready(part)) continue;
+            counts.put(part.key(), count(part) + 1);
             if (ready(part) && (unlocked(part) || part.price() > 0)) {
                 notices.add(part.label() + (unlocked(part) ? " mastery ready" : " ready"));
             }
@@ -189,6 +193,7 @@ public final class ChampionProgress {
         int cost = price(part);
         if (mastery) {
             mastered.add(part.key());
+            counts.remove(part.key());
             markSeen(part);
             if (tracked == part) tracked = null;
         } else {
@@ -199,10 +204,9 @@ public final class ChampionProgress {
         return true;
     }
 
-    // Preserve all original Champion, starter Core and modifier keys.
+    // Legacy counts measured events, including losses. Start win counters fresh while retaining ownership.
     private static String progressKey(SoulforgePart part) {
-        if (part instanceof ChampionPart) return "count:" + part.key();
-        return (part instanceof InvocationCore ? "casts:" : "modifierCount:") + part.name();
+        return "wins:" + part.key();
     }
 
     private static String masteryKey(SoulforgePart part) {
@@ -239,7 +243,10 @@ public final class ChampionProgress {
             }
             if (unlocked(part) && data.readBool(masteryKey(part))) mastered.add(id);
             int amount = data.readInt(progressKey(part));
-            if (amount > 0) counts.put(id, Math.min(goal(part), amount));
+            WinGoal rank = objective(part);
+            if (amount > 0 && rank != null && !mastered(part)) {
+                counts.put(id, Math.min(rank.wins(), amount));
+            }
             if (id.equals(tracking) && !mastered(part)) tracked = part;
         }
         unlockFree(new ArrayList<>());

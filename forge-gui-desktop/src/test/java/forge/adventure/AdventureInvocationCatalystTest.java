@@ -60,8 +60,8 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
         when(buyer.getShards()).thenReturn(1000);
         var events = new EnumMap<Feat, Integer>(Feat.class);
         for (var feat : Feat.values()) events.put(feat, 1000);
-        for (int round = 0; round < 10; round++) {
-            progress.record(events);
+        for (int round = 0; round < 180; round++) {
+            progress.record(events, true);
             if (progress.ready(Growth)) assertTrue(progress.master(buyer, Growth));
             for (var part : InvocationModifier.values()) {
                 if (progress.ready(part)) assertTrue(progress.purchase(buyer, part, progress.unlocked(part)));
@@ -89,7 +89,7 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
     @Test
     public void staleMasteryRecoversAPlayableSpellWithoutDroppingTheNameOrRemainingParts() {
         var forge = new Soulforge();
-        forge.progress().record(java.util.Map.of(Condense.feat(), Condense.target()));
+        qualify(forge.progress(), Condense, Condense.target());
         var buyer = mock(AdventurePlayer.class);
         when(buyer.getShards()).thenReturn(1000);
         assertTrue(forge.progress().purchase(buyer, Condense, false));
@@ -309,8 +309,8 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
     }
 
     @Test
-    public void theTenthCastCountsOncePerTurnAcrossSpellTypesAndExcludesOpponentsAndCopies() {
-        for (int casts : List.of(9, 10, 20)) {
+    public void stormcallUsesTheBusiestTurnAndExcludesOpponentsAndCopies() {
+        for (int casts : List.of(6, 7, 14)) {
             var game = initAndCreateGame();
             var p = game.getPlayers().get(1);
             var other = p.getSingleOpponent();
@@ -321,9 +321,10 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
             for (int i = 1; i < casts; i++) castSpell(p, "Memnite");
             putOnStack(spell(p, build(Warren).with(Stormcall, false)));
             game.getPhaseHandler().devModeSet(PhaseType.MAIN1, other, 2);
-            for (int i = 0; i < 10; i++) castSpell(p, "Angel's Mercy");
+            for (int i = 0; i < 6; i++) castSpell(p, "Angel's Mercy");
             var feats = settle(game, battle);
-            assertEquals(feats.get(Feat.TENTH_SPELL).intValue(), casts < 10 ? 1 : 2);
+            assertEquals(feats.get(Feat.SPELLS_IN_TURN).intValue(), casts);
+            assertEquals(Stormcall.unlockGoal().met(feats), casts >= 7);
         }
     }
 
