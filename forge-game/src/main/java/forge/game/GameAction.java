@@ -1339,7 +1339,21 @@ public class GameAction {
             affectedPT.addAll(affectedPerLayer.get(StaticAbilityLayer.SWITCHPT));
         }
         //*/
-        affectedPT.forEach(Card::updatePTforView);
+        // A preview can temporarily strip bonuses from live cards, including other creatures.
+        // Only publish projected P/T to the cards supplied for the preview.
+        if (!preList.isEmpty()) {
+            for (final Card projected : preList) {
+                if (affectedPT.contains(projected)) {
+                    projected.updatePTforView();
+                }
+            }
+        } else {
+            for (final Card card : affectedPT) {
+                // Clearing a preview can leave its same-ID LKI copy first in the affected set.
+                final Card current = card.isLKI() ? game.getCardState(card) : card;
+                current.updatePTforView();
+            }
+        }
         affectedKeywords.forEach(Card::updateKeywords);
 
         if (affectedPerLayer.containsKey(StaticAbilityLayer.RULES)) {
