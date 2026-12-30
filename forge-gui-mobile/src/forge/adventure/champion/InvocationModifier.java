@@ -24,7 +24,7 @@ public enum InvocationModifier implements InvocationPart {
 
     // White
     BattleLine('W', at(192, 0), "swords", change(0, 1), change(0, 2),
-            "Instant only. Target an attacking or blocking creature.",
+            "Instant only. Each creature targeted by the Core must be attacking or blocking.",
             goal(Feat.BLOCK, 10, 0), goal(Feat.COMBAT_TARGET, 12, 7), Split),
     HighGround('W', at(325, -2), "Bird", change(0, -1), change(0, 0),
             "Spare all creatures with flying.",
@@ -38,7 +38,7 @@ public enum InvocationModifier implements InvocationPart {
 
     // Blue
     Curation('U', at(192, 0), "Researcher", change(1, 0), change(1, 0),
-            "Choose the cards instead of drawing. Look at %d extra.",
+            "Replace the Core's draw. Look at that many cards plus %d, take the original number and put the rest on the bottom in any order.",
             goal(Feat.SECOND_DRAW, 9, 0), goal(Feat.SCRY, 24, 7), Split),
     Rebuttal('U', at(337, -18), "anchor", change(0, 1), change(0, 2),
             "Counter only noncreature spells.",
@@ -77,7 +77,7 @@ public enum InvocationModifier implements InvocationPart {
 
     // Green and green-white
     Masquerade('G', at(212, -21), "butterfly", change(1, 0), change(0, 0),
-            "Create 1/1 colorless Shapeshifters with changeling.",
+            "The Core creates colorless Shapeshifters with changeling. Keep their size, counters and abilities.",
             goal(Feat.TOKEN, 12, 0), goal(Feat.KIN_CAST, 26, 7), Split),
     Wayfinding('G', at(303, 27), "Explorer", change(0, -1), change(-1, "G", 0),
             "Also find nonbasic lands with a basic land type.",
@@ -92,12 +92,41 @@ public enum InvocationModifier implements InvocationPart {
             "Affect all your creatures without targeting.",
             goal(Feat.PACK, 24, 6), goal(Feat.TEAM_HIT, 14, 15), Bloodline, BattleLine),
 
+    Runeweave('W', at(501, -14), "diamond", change(1, "W", 0), change(-1, "W", 0),
+            "Also allow enchantments when the Core finds cards for your hand. Keep all other limits.",
+            goal(Feat.ENCHANTMENT, 18, 2), goal(Feat.ENCHANTMENT_WIN, 5, 10), Wayfinding),
+    Levy('W', at(320, -29), "trumpet", change(-1, 0), change(-1, 1),
+            "Apply the Core's team bonuses only to creature tokens you control.",
+            goal(Feat.TOKEN_ATTACK, 24, 2), goal(Feat.KIN_ATTACK, 8, 10), Masquerade),
+    Casework('U', at(316, -2), "search", change(1, "U", 0), change(-1, "U", 0),
+            "Instead of gaining life from the Core, investigate once per three life, rounded down.",
+            goal(Feat.ARTIFACT_TOKEN, 15, 2), goal(Feat.HEAL, 30, 10), Curation),
+    TwinTide('U', at(427, 8), "wave", change(0, -1), change(0, 0),
+            "Each player mills the Core's stated amount. Other instructions stay with the original player.",
+            goal(Feat.SELF_MILL, 36, 2), goal(Feat.MILL, 60, 10), Curation),
+    Resonator('U', at(494, -28), "bolt", change(1, 0), change(0, 0),
+            "Also target activated or triggered abilities. Apply any mana value limit to the source.",
+            goal(Feat.STACK_TARGET, 24, 5), goal(Feat.TAP_ABILITY, 28, 14), Rebuttal),
+    Deepwater('U', at(474, 30), "fin", change(1, "U", 0), change(0, "U", 0),
+            "Put creatures on the bottom of their owners' libraries in a random order instead of returning them to hand.",
+            goal(Feat.COMBAT_TARGET, 20, 5), goal(Feat.LARGE_BLOCK, 30, 14), Silt),
+    Ransom('R', at(448, -25), "shard", change(1, "R", -1), change(0, "R", 0),
+            "You may exile one card discarded or sacrificed this way from an opponent's graveyard. "
+                    + "You may play it while it remains exiled, spending mana as though it were any color.",
+            goal(Feat.FOE_HAND_LOSS, 30, 5), goal(Feat.EXILE_CAST, 30, 14), Precision, FreeAim),
+    Lattice('C', at(89, -141), "anvil", change(1, 0), change(0, 0),
+            "The Core's creature tokens are also artifacts.",
+            goal(Feat.ARTIFACT, 22, 2), goal(Feat.SCRAP, 20, 10), Masquerade),
+
     // Catalysts. The printed cost and Magnitude are fixed when assembling the spell.
     // InvocationCatalyst compiles the additional payments, casting discounts and reuse rules.
     Condense(Slot.Catalyst, 'C', at(76, -54), "diamond", change(-2, -3), change(-2, -2),
             goal(Feat.LARGE_SPELL, 20, 1), goal(Feat.GREAT_SPELL, 18, 9), Amplify),
     Streamline(Slot.Catalyst, 'C', at(99, 41), "Essence", change(-1, -1), change(-1, 0),
             goal(Feat.SPELL_PAIR, 24, 5), goal(Feat.SPELL_CHAIN, 18, 14), Condense),
+
+    Contingency(Slot.Catalyst, 'C', at(86, 96), "anchor", change(0, 0), change(0, 0),
+            goal(Feat.HAND_LOSS, 15, 2), goal(Feat.SECOND_DRAW, 20, 9), Amplify),
 
     Blessing(Slot.Catalyst, 'W', at(202, 0), "cross", change(0, 0), change(0, 0),
             goal(Feat.HEAL, 10, 0), goal(Feat.LIFE_WIN, 7, 6), Amplify),
@@ -142,6 +171,8 @@ public enum InvocationModifier implements InvocationPart {
             goal(Feat.SPELL_PAIR, 20, 5), goal(Feat.SPELL_CHAIN, 16, 14), Overcharge),
     FlamePrism(Slot.Catalyst, 'R', at(620, 0), "diamond", change(0, -1), change(0, 0),
             goal(Feat.DEVOTION_RED, 12, 9), goal(Feat.DOUBLE_RED, 45, 18), Kindling, ChainReaction),
+    Stormcall(Slot.Catalyst, 'R', at(620, 20), "spark", change(2, "R", -1), change(1, "R", -1),
+            goal(Feat.TENTH_SPELL, 30, 9), goal(Feat.STORM, 30, 18), ChainReaction),
 
     Instinct(Slot.Catalyst, 'G', at(202, 0), "wolf", change(0, 0), change(0, 0),
             goal(Feat.MIGHT, 12, 0), goal(Feat.LARGE_ATTACK, 24, 7), Amplify),
@@ -182,6 +213,8 @@ public enum InvocationModifier implements InvocationPart {
             goal(Feat.SELF_MILL, 12, 0), goal(Feat.GRAVE_CAST, 10, 7), Glimpse),
     Sift(Slot.Flourish, 'U', at(477, 26), "fin", change(0, "U", 0), change(-1, "U", 0),
             goal(Feat.SCRY, 16, 1), goal(Feat.SURVEIL, 16, 9), Riptide, GraveDust),
+    Gravewind(Slot.Flourish, 'B', at(390, -29), "Ghostwalk", change(1, "B", 0), change(0, "B", 0),
+            goal(Feat.MILL, 40, 2), goal(Feat.FOE_EXILE, 16, 9), GraveDust),
     BloodPrice(Slot.Flourish, 'B', at(349, -11), "bat", change(0, "B", -1), change(0, "B", -1),
             goal(Feat.OWN_LIFE_LOSS, 18, 1), goal(Feat.EXTRA_DRAW, 32, 9), GraveDust),
     Toll(Slot.Flourish, 'B', at(477, -13), "Ghostwalk", change(2, "B", -1), change(1, "B", 0),
@@ -210,6 +243,8 @@ public enum InvocationModifier implements InvocationPart {
             goal(Feat.MIGHT, 14, 0), goal(Feat.TRAMPLE, 55, 7), Provisions),
     Propagation(Slot.Flourish, 'G', at(470, -26), "hydra", change(1, "G", 0), change(0, "G", 0),
             goal(Feat.COUNTERS, 36, 4), goal(Feat.MODIFIED, 48, 12), Scouting),
+    SiegeDrill(Slot.Flourish, 'G', at(325, -23), "Guardian", change(0, "G", -1), change(-1, "G", 0),
+            goal(Feat.TOUGH_BLOCK, 14, 2), goal(Feat.DEFENDER, 20, 9), Provisions),
     EchoingLife(Slot.Flourish, 'G', at(477, 26), "butterfly", change(2, "G", 0), change(1, "G", 0),
             goal(Feat.TOKEN, 36, 5), goal(Feat.TOKEN_ATTACK, 60, 13), Pathbreaker, Escort);
 
@@ -303,7 +338,7 @@ public enum InvocationModifier implements InvocationPart {
             // The free second cast is during our upkeep. Attacker-only effects have no recipients then.
             case Afterglow -> core != BorrowedTime && core != Onslaught && core != EchoBlast && core != Deluge
                     && core != WarCry && !COUNTERS.contains(core);
-            case MnemonicEcho, DeepRoots -> core != BorrowedTime;
+            case MnemonicEcho, DeepRoots, Stormcall -> core != BorrowedTime;
             // Grand Scale lets both mana producers pay their entire cost including buyback.
             case Refrain -> core != BorrowedTime && core != Kindle && core != Brood;
             case Split -> core.splittable;
@@ -319,6 +354,22 @@ public enum InvocationModifier implements InvocationPart {
             case FreeAim, Volley -> DAMAGE.contains(core);
             case Tempest -> HOSTILE.contains(core);
             case Masquerade -> TOKENS.contains(core);
+            case Lattice -> TOKENS.contains(core) || core == Reflection;
+            case Runeweave -> switch (core) {
+                case Armory, Menagerie, Forage, Compost, Exhumation, Reclamation -> true;
+                default -> false;
+            };
+            case Casework -> switch (core) {
+                case Healing, Relief, Vanguard, Judgment, Seraphim, Thirst, Trailblaze, Mist, Truce, Covenant,
+                        Tithe, Sunfire, Compass, Interlude -> true;
+                default -> false;
+            };
+            case Ransom -> DISCARD.contains(core) || core == Interrogate || core == MindSnare
+                    || core == Tribute || core == Dominion;
+            case Levy -> core == Rally || core == Overwhelm || core == WarCry || core == Onslaught;
+            case TwinTide -> core == Erosion || core == Undercurrent || core == Espionage;
+            case Deepwater -> core == Deluge || core == Undertow || core == Rebound;
+            case Resonator -> COUNTERS.contains(core) || core == EchoBlast;
             case Wayfinding -> LANDS.contains(core);
             case Lasting -> STATS.contains(core);
             case Bloodline, Chorus -> FRIENDLY.contains(core);
@@ -327,10 +378,11 @@ public enum InvocationModifier implements InvocationPart {
     }
 
     private static final Set<InvocationCore> COMBAT = EnumSet.of(Dampen, Growth, Blight, Veil, Sanctuary, Skirmish,
-            Thornhide, Stampede, Rampage, Spark, ArcaneBolt, Thirst, Sunfire);
+            Thornhide, Stampede, Rampage, Spark, ArcaneBolt, Thirst, Sunfire, Hunt);
     private static final Set<InvocationCore> SWEEPS = EnumSet.of(Judgment, Plague, Wildfire, Inferno);
     private static final Set<InvocationCore> DESTRUCTION = EnumSet.of(Dissolve, Shatter, Rewild, Rupture, Squall, Execution, Judgment, Demolition);
-    private static final Set<InvocationCore> DRAW = EnumSet.of(Study, Archives, Rummage, Expedition, Espionage, BloodBargain, ProfaneStudy);
+    private static final Set<InvocationCore> DRAW = EnumSet.of(Study, Archives, Rummage, Expedition, Espionage, BloodBargain,
+            ProfaneStudy, Relief, Rebound, Foresight, Lens, Undercurrent, Resonance, ArcaneBolt, Stillwater, Adaptation);
     private static final Set<InvocationCore> COUNTERS = EnumSet.of(Leak, Resonance, Denial, Truce);
     private static final Set<InvocationCore> LIBRARY = EnumSet.of(Foresight, Lens, BorrowedTime, Forage, Survey, Menagerie);
     private static final Set<InvocationCore> DISCARD = EnumSet.of(Dread, Extort, Scorn);
@@ -338,7 +390,7 @@ public enum InvocationModifier implements InvocationPart {
     private static final Set<InvocationCore> REVIVAL = EnumSet.of(Rescue, Homecoming, Rekindle);
     private static final Set<InvocationCore> DAMAGE = EnumSet.of(Ember, Spark, ArcaneBolt, Thirst, Sunfire);
     private static final Set<InvocationCore> HOSTILE = EnumSet.of(Dampen, Blight, Spark, ArcaneBolt, Thirst, Sunfire, Undertow, Rebound, Rebuke, Icebind);
-    private static final Set<InvocationCore> TOKENS = EnumSet.of(Muster, Warren, Sprout);
+    private static final Set<InvocationCore> TOKENS = EnumSet.of(Muster, Warren, Sprout, Skywatch, Seraphim, GraveMarch, Covenant, Brood);
     private static final Set<InvocationCore> LANDS = EnumSet.of(Compass, Trailblaze, Timberline, Expedition);
     private static final Set<InvocationCore> STATS = EnumSet.of(Growth, Blight, Thornhide, Stampede);
     private static final Set<InvocationCore> FRIENDLY = EnumSet.of(Growth, Rush, Veil, Sanctuary, Skirmish, Thornhide,
@@ -360,11 +412,13 @@ public enum InvocationModifier implements InvocationPart {
             case GrandScale, HighGround, Banish, Rebuttal, Silt, Precision, Salvage, Volley, Wayfinding, Lasting,
                     Bloodline, Escort, Reveille, Exchange, Riptide, BloodPrice, Pallbearer, Spoils, WarDrums, Scouting,
                     Pathbreaker, Condense, Choir, VotiveRite, Ingenuity, MnemonicEcho, BuriedFuel, BloodInk, Kindling,
-                    Overcharge, Uproot, Canopy -> "Mid";
+                    Overcharge, Uproot, Canopy, Contingency, Runeweave, Casework, Levy, TwinTide, Lattice,
+                    Gravewind, SiegeDrill -> "Mid";
             case Selective, Sealed, GraveClaim, Crescendo, SpiritBell, Insight, Sift, Toll, Virulence, Crossfire,
-                    Flashpoint, Propagation, Streamline, Afterglow, Refrain, Offering, ChainReaction, DeepRoots ->
+                    Flashpoint, Propagation, Streamline, Afterglow, Refrain, Offering, ChainReaction, DeepRoots,
+                    Resonator, Deepwater, Ransom ->
                     "Late";
-            case Tempest, Chorus, Standard, EchoingLife, DawnPrism, TidePrism, DuskPrism, FlamePrism, GrovePrism ->
+            case Tempest, Chorus, Standard, EchoingLife, DawnPrism, TidePrism, DuskPrism, FlamePrism, GrovePrism, Stormcall ->
                     "Apex";
         };
     }

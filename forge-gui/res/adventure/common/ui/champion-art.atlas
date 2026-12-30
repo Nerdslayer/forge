@@ -1787,3 +1787,23 @@ Invocation-Oblivion
   orig: 330, 210
   offset: 0, 0
   index: -1
+
+invocation-cores-3.png
+size: 668, 214
+format: RGB888
+filter: Linear,Linear
+repeat: none
+Invocation-Interlude
+  rotate: false
+  xy: 2, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1
+Invocation-Wildwake
+  rotate: false
+  xy: 336, 2
+  size: 330, 210
+  orig: 330, 210
+  offset: 0, 0
+  index: -1

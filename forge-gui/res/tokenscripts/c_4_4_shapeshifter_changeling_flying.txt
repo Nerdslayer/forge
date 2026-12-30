@@ -1,0 +1,7 @@
+Name:Shapeshifter Token
+ManaCost:no cost
+Types:Creature Shapeshifter
+PT:4/4
+K:Changeling
+K:Flying
+Oracle:Changeling (This token is every creature type.)\nFlying

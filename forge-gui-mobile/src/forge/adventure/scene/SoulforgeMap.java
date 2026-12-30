@@ -245,13 +245,19 @@ final class SoulforgeMap {
             if (place(spot, left, top, w, size + 8)) return;
         }
         // Long modifier names at the hub or screen edges sometimes need a closer caption.
-        if (spot.part instanceof InvocationModifier) {
+        if (spot.part instanceof InvocationModifier || spot.part == camera.located) {
             float compact = size * (.64f * spot.part.label().length() + 1);
             for (int i = 0; i <= 4; i++) {
                 float offset = ((i + 1) / 2) * (i % 2 == 0 ? -.23f : .23f);
                 float left = spot.x + compact * (offset - .5f);
                 if (place(spot, left, spot.y + gap - 2, compact, size + 8)
                         || place(spot, left, spot.y - gap - size - 6, compact, size + 8)) return;
+            }
+            // A fourth hub node can leave room beside the icon only at the compact width.
+            for (int offset : STARTER_OFFSETS) {
+                float top = spot.y - size / 2 - 4 + offset;
+                if (place(spot, spot.x + gap - 2, top, compact, size + 8)
+                        || place(spot, spot.x - gap + 2 - compact, top, compact, size + 8)) return;
             }
         }
         // Starters can be boxed in between the center and their own children. Try a narrower

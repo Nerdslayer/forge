@@ -68,6 +68,8 @@ final class InvocationPanel {
         } else if (modifier == InvocationModifier.Refrain
                 && (view.core() == InvocationCore.Kindle || view.core() == InvocationCore.Brood)) {
             effect = "This Core can pay for its own buyback. Use flashback or rebound for a second cast.";
+        } else if (modifier == InvocationModifier.Stormcall && view.core() == InvocationCore.BorrowedTime) {
+            effect = "Storm would multiply extra turns. Choose a different Core.";
         } else if (modifier.removesColor()) {
             effect = "Use a Core, Shape or Flourish that adds {" + modifier.color() + "} to this spell.";
         } else if (matches.isEmpty()) {

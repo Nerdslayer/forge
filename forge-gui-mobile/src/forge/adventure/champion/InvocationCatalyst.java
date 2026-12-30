@@ -21,6 +21,7 @@ record InvocationCatalyst(String rules, String additionalCost, List<String> scri
             case Choir -> "Convoke. Tap creatures to help pay for this spell.";
             case Ingenuity -> "Improvise. Tap artifacts to pay generic mana.";
             case BuriedFuel -> "Delve. Exile cards from your graveyard to pay generic mana.";
+            case Stormcall -> "Storm. Copy this spell for each spell cast before it this turn by any player. You may choose new targets.";
             case Afterglow -> "Rebound. Cast from hand to cast it again for free next upkeep.";
             case Refrain -> "Buyback {" + (mastered ? 3 : 5) + "}. Pay extra to return it to your hand as it resolves.";
             case MnemonicEcho, ChainReaction -> (part == InvocationModifier.MnemonicEcho
@@ -54,6 +55,8 @@ record InvocationCatalyst(String rules, String additionalCost, List<String> scri
             case Choir -> keyword("Convoke");
             case Ingenuity -> keyword("Improvise");
             case BuriedFuel -> keyword("Delve");
+            case Stormcall -> keyword("Storm");
+            case Contingency -> keyword("Cycling", mastered ? "1" : "2");
             case Afterglow -> keyword("Rebound");
             case Refrain -> keyword("Buyback", mastered ? "3" : "5");
             case DeepRoots -> keyword("Retrace");

@@ -1,0 +1,7 @@
+Name:Shapeshifter Token
+ManaCost:no cost
+Types:Creature Shapeshifter
+PT:0/1
+K:Changeling
+A:AB$ Mana | Cost$ Sac<1/CARDNAME> | Produced$ C | Amount$ 1 | SpellDescription$ Add {C}.
+Oracle:Changeling (This token is every creature type.)\nSacrifice this creature: Add {C}.

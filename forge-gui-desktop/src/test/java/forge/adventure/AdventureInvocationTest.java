@@ -264,7 +264,8 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                 }
             }
         }
-        assertEquals(starters, 324);
+        // Healing, Dampen and Growth can take Split at either rank.
+        assertEquals(starters, 396);
     }
 
     @Test

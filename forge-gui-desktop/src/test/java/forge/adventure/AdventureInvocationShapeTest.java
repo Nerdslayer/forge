@@ -74,7 +74,7 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
         var forge = new Soulforge();
         for (var shape : List.of(GrandScale, Split)) {
             var raw = new SaveFileData();
-            raw.store("core", "Healing");
+            raw.store("core", "Dread");
             raw.store("Shape", shape.name());
             raw.store("mastered:Shape", true);
             raw.store("Catalyst", "Amplify");
@@ -85,7 +85,7 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
             file.store("soulforge", saved);
             var deck = new Deck("Preserve");
             forge.load(file, List.of(deck));
-            var expected = InvocationBuild.starter().with(Amplify, false);
+            var expected = new InvocationBuild(Dread, false, false, null).with(Amplify, false);
             assertEquals(forge.invocation(deck), expected);
             assertEquals(deck.get(DeckSection.Sideboard).count(expected.card()), 1);
         }
@@ -113,7 +113,9 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
                 var a = web.node(part);
                 var b = web.node(other);
                 assertTrue(Math.hypot(a.x() - b.x(), a.y() - b.y()) > 68, part + " / " + other);
-                if (part.parents().contains(other.name())) assertTrue(a.distance() > b.distance(), part.label());
+                if (part.parents().contains(other.name()) && (!part.central() || other.central())) {
+                    assertTrue(a.distance() > b.distance(), part.label());
+                }
             }
             for (var link : ChampionWeb.focus(part).links()) {
                 assertTrue(neighbors.remove((link.from().part() == part ? link.to() : link.from()).part().name()));

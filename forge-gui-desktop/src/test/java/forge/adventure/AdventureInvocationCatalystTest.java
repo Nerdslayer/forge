@@ -133,9 +133,10 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
     }
 
     @Test
-    public void eachApexRemovesExactlyOneMatchingPipAndCanLeaveARealZeroCost() {
+    public void eachPrismRemovesExactlyOneMatchingPipAndCanLeaveARealZeroCost() {
         var prisms = List.of(DawnPrism, TidePrism, DuskPrism, FlamePrism, GrovePrism);
-        assertEquals(CATALYSTS.stream().filter(p -> p.stage().equals("Apex")).toList(), prisms);
+        assertEquals(CATALYSTS.stream().filter(InvocationModifier::removesColor).toList(), prisms);
+        assertTrue(prisms.stream().allMatch(p -> p.stage().equals("Apex")));
         var cores = List.of(Armory, Foresight, Burial, Impulse, Forage);
         for (int i = 0; i < cores.size(); i++) {
             var p = initAndCreateGame().getPlayers().get(1);
@@ -276,6 +277,54 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
         putOnStack(repeat);
         assertEquals(p.getCreaturesInPlay().size(), 12);
         assertEquals(p.getCardsIn(ZoneType.Graveyard).size(), 1);
+    }
+
+    @Test
+    public void stormCopiesTheEntireSpellForBothPlayersCastsButOnlyTheOriginalCountsTowardProgress() {
+        assertFalse(build(BorrowedTime).fits(Stormcall));
+        assertEquals(Stormcall.stage(), "Apex");
+        for (boolean rank : List.of(false, true)) {
+            var game = initAndCreateGame();
+            var p = game.getPlayers().get(1);
+            var opponent = p.getSingleOpponent();
+            var battle = new ChampionBattle();
+            battle.trackGame(game, p.getRegisteredPlayer());
+            var invocation = build(Warren).with(Stormcall, rank).with(Cinders, true);
+            assertNull(invocation.withCore(BorrowedTime, true).part(Slot.Catalyst));
+            assertEquals(invocation.cost(false), (rank ? "{2}" : "{3}") + "{R}{R}{R}{R}");
+            assertEquals(invocation.magnitudeCalculation(), "M = 3 - 1 + 0 (2)");
+            var cast = spell(p, invocation);
+            assertTrue(cast.getHostCard().hasKeyword(Keyword.STORM));
+            castSpell(p, "Memnite");
+            castSpell(opponent, "Ornithopter");
+            castSpell(p, "Memnite");
+            int life = opponent.getLife();
+            putOnStack(cast);
+            assertEquals(p.getCreaturesInPlay().stream().filter(c -> c.isToken() && c.hasKeyword(Keyword.HASTE)).count(), 8L);
+            assertEquals(life - opponent.getLife(), 8);
+            var feats = settle(game, battle);
+            assertEquals(feats.get(Feat.STORM).intValue(), 1);
+            assertEquals(feats.get(Feat.SPELL).intValue(), 1);
+        }
+    }
+
+    @Test
+    public void theTenthCastCountsOncePerTurnAcrossSpellTypesAndExcludesOpponentsAndCopies() {
+        for (int casts : List.of(9, 10, 20)) {
+            var game = initAndCreateGame();
+            var p = game.getPlayers().get(1);
+            var other = p.getSingleOpponent();
+            var battle = new ChampionBattle();
+            battle.trackGame(game, p.getRegisteredPlayer());
+            game.getPhaseHandler().devModeSet(PhaseType.MAIN1, p, 1);
+            castSpell(other, "Ornithopter");
+            for (int i = 1; i < casts; i++) castSpell(p, "Memnite");
+            putOnStack(spell(p, build(Warren).with(Stormcall, false)));
+            game.getPhaseHandler().devModeSet(PhaseType.MAIN1, other, 2);
+            for (int i = 0; i < 10; i++) castSpell(p, "Angel's Mercy");
+            var feats = settle(game, battle);
+            assertEquals(feats.get(Feat.TENTH_SPELL).intValue(), casts < 10 ? 1 : 2);
+        }
     }
 
     @Test
