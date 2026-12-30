@@ -210,22 +210,25 @@ public class AdventureSoulforgePreviewTest extends AITest {
         assertEquals(results(reverse, "blue red"), Set.of(InvocationCore.ArcaneBolt));
         var compatible = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, InvocationCore.ArcaneBolt, InvocationModifier.Slot.Shape);
         assertTrue(results(compatible, "divide").contains(InvocationModifier.Volley));
-        assertFalse(results(compatible, "").contains(InvocationModifier.Curation));
+        assertTrue(results(compatible, "").contains(InvocationModifier.Curation));
+        assertFalse(results(compatible, "").contains(InvocationModifier.Masquerade));
     }
 
     @Test
-    public void catalystSearchUsesTheWholeSpellAndHidesUndiscoveredDiscounts() {
+    public void catalystSearchUsesTheWholeSpellAndHidesUndiscoveredApexParts() {
         var progress = new ChampionProgress();
         var web = InvocationModifier.Slot.Catalyst;
         var spell = new InvocationBuild(InvocationCore.Growth, true, true, null).with(InvocationModifier.Insight, true);
         var search = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, spell.core(), web, spell);
         assertEquals(search.groupLabel(), "Fits spell");
-        assertEquals(results(search, "apex"), Set.of(InvocationModifier.TidePrism, InvocationModifier.GrovePrism));
+        assertEquals(results(search, "apex"), Set.of(InvocationModifier.TidePrism, InvocationModifier.GrovePrism,
+                InvocationModifier.Stormcall));
         assertEquals(results(search, "apex blue"), Set.of(InvocationModifier.TidePrism));
         assertTrue(search.page(0).get(0).effect().startsWith("M = 4 - 1 + 0 (3)"));
         var plain = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, spell.core(), web,
                 spell.without(InvocationModifier.Insight));
-        assertEquals(results(plain, "apex"), Set.of(InvocationModifier.GrovePrism));
+        assertEquals(results(plain, "apex"), Set.of(InvocationModifier.GrovePrism, InvocationModifier.Stormcall));
+        assertEquals(results(plain, "storm"), Set.of(InvocationModifier.Stormcall));
         var limited = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.ALL, spell.core(), web, spell);
         assertTrue(results(limited, "apex").isEmpty());
         assertTrue(results(limited, "early").contains(InvocationModifier.Amplify));

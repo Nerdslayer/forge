@@ -13,7 +13,7 @@ import java.util.List;
  */
 public enum InvocationCore implements InvocationPart {
     // Starters
-    Healing('W', at(183, 0), "cross", false, both("W", "1W", 2), both("W", "1W", 3),
+    Healing('W', at(183, 0), "cross", true, both("W", "1W", 2), both("W", "1W", 3),
             null, goal(Feat.WHITE_MAGIC, 15, 5)),
     Dampen('U', at(183, 0), "wave", true, both("U", "1U", 3), both("U", "1U", 5),
             null, goal(Feat.BLUE_MAGIC, 15, 5)),
@@ -236,6 +236,11 @@ public enum InvocationCore implements InvocationPart {
     Adaptation('U', at(655, 2), "hydra", true, both("1GU", "2GU", 1), both("GU", "1GU", 2),
             goal(Feat.PAIR_GU, 6, 4), goal(Feat.COUNTERS, 55, 12), Seedling, Survey),
 
+    Interlude('W', at(387, 19), "Ghostwalk", true, instant("W", 2), instant("W", 4),
+            goal(Feat.HEROIC, 12, 2), goal(Feat.FROM_EXILE, 12, 10), Rebuke, Veil),
+    Wildwake('G', at(775, 1), "leaf", true, sorcery("2G", 3), sorcery("2G", 5),
+            goal(Feat.SECOND_LAND, 16, 5), goal(Feat.COUNTERS, 60, 14), Seedling, Trailblaze),
+
     // Colorless
     Compass('C', at(0, 0), "Explorer", false, sorcery("2", 2), sorcery("2", 4),
             goal(Feat.COLORLESS, 15, 0), goal(Feat.NONBASIC, 18, 8)),
@@ -316,10 +321,10 @@ public enum InvocationCore implements InvocationPart {
                     Undercurrent, Rebound, Exhumation, Tribute, Interrogate, Thirst, GraveMarch, ProfaneStudy,
                     Shatter, Skirmish, Warren, Panic, Wildfire, Hijack, Impulse, Kindle, Demolition, Trailblaze,
                     Renewal, Thornhide, Squall, Stampede, Sprout, Rewild, Mist, Stillwater, Espionage, Scorn,
-                    Rampage, Covenant, Tithe, ArcaneBolt, Compost, Sunfire, Expedition, Lens, Graft -> "Mid";
+                    Rampage, Covenant, Tithe, ArcaneBolt, Compost, Sunfire, Expedition, Lens, Graft, Interlude -> "Mid";
             case Sanctuary, Skywatch, Absolution, Vanguard, Homecoming, Denial, Reflection, Commandeer, Deluge,
                     Execution, Burial, Rekindle, Plague, Dominion, Frenzy, EchoBlast, Timberline, Menagerie,
-                    Colossus, Truce, MindSnare, Rupture, Ambush, Orchard, Reclamation, WarCry, Adaptation, Brood ->
+                    Colossus, Truce, MindSnare, Rupture, Ambush, Orchard, Reclamation, WarCry, Adaptation, Brood, Wildwake ->
                     "Late";
             case Judgment, Seraphim, Archives, BorrowedTime, DarkPetition, Necromancy, Onslaught, Inferno, WildCall,
                     Overwhelm, Pardon, Resonance, Oblivion -> "Apex";
