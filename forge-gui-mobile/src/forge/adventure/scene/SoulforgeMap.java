@@ -370,10 +370,21 @@ final class SoulforgeMap {
             if (from != null && to != null) edge(g, from, to, hover);
         }
         for (Spot spot : spots.values()) {
-            if (spot.x + 100 < x || spot.x - 100 > x + width || spot.y + 95 < y || spot.y - 65 > y + height) continue;
-            node(g, spot, spot == hover);
+            if (inView(spot)) node(g, spot, spot == hover);
+        }
+        // At low zoom adjacent nodes overlap. Keep their status badges above the whole web.
+        for (Spot spot : spots.values()) {
+            if (!spot.known || !inView(spot)) continue;
+            float r = spot.radius, bx = spot.x + r * .72f, by = spot.y + r * .69f;
+            if (spot.part == equipped) badge(g, "check", bx, by, r, MINT);
+            else if (progress.ready(spot.part)) badge(g, "ready", bx, by, r, ICE);
+            else if (!progress.unlocked(spot.part)) badge(g, "locked", bx, by, r, FAINT);
         }
         if (hover != null && selected == null) tooltip(g, hover);
+    }
+
+    private boolean inView(Spot spot) {
+        return spot.x + 100 >= x && spot.x - 100 <= x + width && spot.y + 95 >= y && spot.y - 65 <= y + height;
     }
 
     private void edge(SoulforgeSkin g, Spot from, Spot to, Spot hover) {
@@ -439,9 +450,6 @@ final class SoulforgeMap {
         if (owned || hover) g.icon("halo", cx, cy, r * 1.95f, color, .29f);
         g.icon(spot.known ? part.icon() : "mystery", cx, cy, 1.32f * r, color, opacity);
         if (r >= 10 && spot.known) {
-            if (used) badge(g, "check", cx + r * .72f, cy + r * .69f, r, MINT);
-            else if (ready) badge(g, "ready", cx + r * .72f, cy + r * .69f, r, ICE);
-            else if (!owned && r >= 18) badge(g, "locked", cx + r * .72f, cy + r * .69f, r, FAINT);
             if (progress.tracked() == part) badge(g, "star", cx - r * .75f, cy - r * .65f, r, GOLD);
             else if (progress.isNew(part)) badge(g, "spark", cx - r * .75f, cy - r * .65f, r, MINT);
             if (crowns && progress.mastered(part)) {

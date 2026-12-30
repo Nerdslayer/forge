@@ -160,6 +160,13 @@ final class SoulforgeSkin implements Disposable {
     }
 
     void icon(String key, float x, float y, float size, int rgb, float opacity) {
+        // A filled padlock keeps its silhouette when the atlas outline is less than a pixel wide.
+        if (size < 16 && "locked".equals(key)) {
+            icon("disc", x, y - .18f * size, .60f * size, rgb, opacity);
+            icon("disc", x, y - .18f * size, .32f * size, INK, opacity);
+            fill(x - .38f * size, y - .06f * size, .76f * size, .55f * size, rgb, opacity);
+            return;
+        }
         sprite(key, x - size / 2, y - size / 2, size, size, rgb, opacity);
     }
 

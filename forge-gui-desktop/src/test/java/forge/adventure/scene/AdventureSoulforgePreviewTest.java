@@ -10,13 +10,16 @@ import forge.adventure.champion.InvocationCore;
 import forge.adventure.champion.InvocationModifier;
 import forge.adventure.champion.SoulforgePart;
 import forge.ai.AITest;
+import org.mockito.ArgumentCaptor;
 import org.testng.annotations.Test;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 import static forge.adventure.champion.ChampionPart.named;
+import static org.mockito.Mockito.*;
 import static org.testng.Assert.*;
 
 /** The part list and the selected part should describe the same card without a running GL context. */
@@ -106,6 +109,33 @@ public class AdventureSoulforgePreviewTest extends AITest {
         assertTrue(results(debug, "tap any color").contains(named("Prism Crest")));
         assertFalse(progress.visible(named("Phoenix")));
         assertFalse(progress.unlocked(named("Phoenix")));
+    }
+
+    @Test
+    public void lockedPartsKeepTheirBadgesWhenReturningToAZoomedOutWeb() {
+        var progress = new ChampionProgress();
+        var map = new SoulforgeMap();
+        var equipped = ChampionBuild.starter().get(Slot.Body);
+        map.update(0, 0, 1079, 632, Slot.Body, null, progress, equipped, false);
+        map.zoom(.5f, map.width / 2, map.height / 2);
+        var part = named("Soldier");
+        progress.markSeen(part);
+        map.update(0, 0, 1079, 490, Slot.Body, part, progress, equipped, false);
+        map.update(0, 0, 1079, 632, Slot.Body, null, progress, equipped, false);
+
+        assertEquals(map.zoomPercent(), 50);
+        int locked = 0;
+        for (var body : ChampionPart.in(Slot.Body)) {
+            if (progress.visible(body) && !progress.unlocked(body) && !progress.ready(body)) locked++;
+        }
+        assertTrue(locked > 0);
+        var skin = mock(SoulforgeSkin.class);
+        map.draw(skin, null);
+        var icons = ArgumentCaptor.forClass(String.class);
+        verify(skin, atLeastOnce()).icon(icons.capture(), anyFloat(), anyFloat(), anyFloat(), anyInt(), anyFloat());
+        List<String> drawn = icons.getAllValues();
+        assertEquals(Collections.frequency(drawn, "locked"), locked);
+        assertTrue(drawn.indexOf("locked") > drawn.lastIndexOf("node"), "A neighboring node could cover a lock");
     }
 
     @Test
