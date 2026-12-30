@@ -55,7 +55,8 @@ public class AdventureSoulforgePreviewTest extends AITest {
         assertEquals(new SoulforgePreview(preview, false).slotCostLabel(), "2 add-ons  ·  Slot cost +{1}");
         assertEquals(SoulforgePreview.effect(named("Fast"), true, build), "Haste");
         var spell = InvocationBuild.starter().with(InvocationModifier.Amplify, false).with(InvocationModifier.Glimpse, false);
-        assertEquals(spell.cost(false), "{2}{W}");
+        assertEquals(spell.cost(false), "{1}{W}");
+        assertEquals(spell.magnitudeCalculation(), "M = 2 + 1 - 1 (2)");
         assertEquals(new SoulforgePreview(spell.card(), true).slotCostLabel(), "");
     }
 
@@ -127,11 +128,12 @@ public class AdventureSoulforgePreviewTest extends AITest {
         var debug = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.ALL);
         assertTrue(results(normal, "blue red").isEmpty());
         assertTrue(results(normal, "red damage").contains(InvocationCore.Spark));
-        assertEquals(results(normal, "red split damage"), Set.of(InvocationCore.Spark));
+        assertEquals(results(normal, "red split damage"), Set.of(InvocationCore.Spark, InvocationCore.Sunfire));
         progress.track(InvocationCore.Spark);
         assertEquals(results(normal, "tracked"), Set.of(InvocationCore.Spark));
         assertEquals(results(debug, "blue red"), Set.of(InvocationCore.ArcaneBolt, InvocationCore.Resonance));
-        assertEquals(results(debug, "{1}{U}{R} red draw"), Set.of(InvocationCore.ArcaneBolt));
+        assertEquals(results(debug, "{1}{U}{R} red draw"), Set.of(InvocationCore.ArcaneBolt, InvocationCore.Resonance));
+        assertEquals(results(debug, "apex red draw"), Set.of(InvocationCore.Resonance));
         assertEquals(results(debug, "Study 2U"), Set.of(InvocationCore.Study));
         assertEquals(results(debug, "Study 3U"), Set.of(InvocationCore.Study));
         assertFalse(progress.visible(InvocationCore.ArcaneBolt));
@@ -142,7 +144,7 @@ public class AdventureSoulforgePreviewTest extends AITest {
     }
 
     @Test
-    public void fullCoreWebKeepsAllIconsAndStarterNamesClickableAtFit() {
+    public void fullCoreWebKeepsIconsAndStarterNamesClickableAtFitAndAllNamesWhenLocated() {
         for (int[] size : new int[][]{{660, 520}, {660, 653}, {731, 474}, {1079, 475}, {1079, 448}}) {
             var map = new SoulforgeMap();
             map.updateCores(0, 0, size[0], size[1], null, new ChampionProgress(), InvocationBuild.starter(), true);
@@ -153,38 +155,92 @@ public class AdventureSoulforgePreviewTest extends AITest {
                 assertTrue(spot.labelWidth > 0, core + " at " + size[0]);
                 assertSame(map.hit(spot.labelX + spot.labelWidth / 2, spot.labelY + 8), spot, core.label());
             }
+            for (var core : InvocationCore.values()) {
+                map.locate(core);
+                var spot = map.spot(core);
+                assertTrue(spot.labelWidth > 0, core + " at " + size[0]);
+                assertSame(map.hit(spot.labelX + spot.labelWidth / 2, spot.labelY + 8), spot, core.label());
+            }
         }
     }
 
     @Test
     public void shapeSearchWorksBothWaysWithoutRevealingUndiscoveredBranches() {
         var progress = new ChampionProgress();
-        var normal = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.SLOT, InvocationCore.Growth);
+        var normal = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.SLOT, InvocationCore.Growth, InvocationModifier.Slot.Shape);
         assertEquals(results(normal, ""), Set.of(InvocationModifier.Split, InvocationModifier.GrandScale, InvocationModifier.BattleLine));
         normal.filter = SoulforgeIndex.Filter.ALL;
         assertTrue(results(normal, "any target").contains(InvocationModifier.FreeAim));
         assertFalse(results(normal, "Volley").contains(InvocationModifier.Volley));
         var cores = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.ALL);
         assertTrue(results(cores, "volley").isEmpty());
-        var reverse = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, InvocationModifier.Volley);
+        var reverse = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, InvocationModifier.Volley, null);
         assertEquals(results(reverse, ""), Set.of(InvocationCore.Ember, InvocationCore.Spark, InvocationCore.ArcaneBolt,
                 InvocationCore.Thirst, InvocationCore.Sunfire));
         assertEquals(results(reverse, "blue red"), Set.of(InvocationCore.ArcaneBolt));
-        var compatible = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, InvocationCore.ArcaneBolt);
+        var compatible = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, InvocationCore.ArcaneBolt, InvocationModifier.Slot.Shape);
         assertTrue(results(compatible, "divide").contains(InvocationModifier.Volley));
         assertFalse(results(compatible, "").contains(InvocationModifier.Curation));
     }
 
     @Test
-    public void fullShapeWebStaysClickableIncludingIncompatibleAndUnownedParts() {
-        for (int[] size : new int[][]{{660, 520}, {660, 653}, {731, 474}, {1079, 475}, {1079, 448}}) {
+    public void catalystSearchUsesTheWholeSpellAndHidesUndiscoveredDiscounts() {
+        var progress = new ChampionProgress();
+        var web = InvocationModifier.Slot.Catalyst;
+        var spell = new InvocationBuild(InvocationCore.Growth, true, true, null).with(InvocationModifier.Insight, true);
+        var search = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, spell.core(), web, spell);
+        assertEquals(search.groupLabel(), "Fits spell");
+        assertEquals(results(search, "apex"), Set.of(InvocationModifier.TidePrism, InvocationModifier.GrovePrism));
+        assertEquals(results(search, "apex blue"), Set.of(InvocationModifier.TidePrism));
+        assertTrue(search.page(0).get(0).effect().startsWith("M = 4 - 1 + 0 (3)"));
+        var plain = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, spell.core(), web,
+                spell.without(InvocationModifier.Insight));
+        assertEquals(results(plain, "apex"), Set.of(InvocationModifier.GrovePrism));
+        var limited = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.ALL, spell.core(), web, spell);
+        assertTrue(results(limited, "apex").isEmpty());
+        assertTrue(results(limited, "early").contains(InvocationModifier.Amplify));
+    }
+
+    @Test
+    public void flourishSearchFiltersByAddedManaWithoutHidingLegalSplashes() {
+        var progress = new ChampionProgress();
+        var web = InvocationModifier.Slot.Flourish;
+        var fresh = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.ALL, InvocationCore.Growth, web);
+        assertTrue(results(fresh, "investigate").contains(InvocationModifier.Evidence));
+        assertEquals(results(fresh, "clue token"), Set.of(InvocationModifier.Evidence));
+        assertTrue(results(fresh, "Insight").isEmpty());
+        var search = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, InvocationCore.ArcaneBolt, web);
+        var matches = results(search, "");
+        assertTrue(matches.containsAll(Set.of(InvocationModifier.Provisions, InvocationModifier.Insight,
+                InvocationModifier.Cinders, InvocationModifier.Glimpse)));
+        assertFalse(matches.contains(InvocationModifier.SpiritBell));
+        search.filter = SoulforgeIndex.Filter.ALL;
+        assertEquals(results(search, ""), new HashSet<>(InvocationModifier.FLOURISHES));
+        var reverse = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, InvocationModifier.Escort, null);
+        assertTrue(results(reverse, "").contains(InvocationCore.Covenant));
+        assertFalse(results(reverse, "").contains(InvocationCore.Growth));
+        reverse.filter = SoulforgeIndex.Filter.ALL;
+        assertTrue(results(reverse, "").contains(InvocationCore.Growth));
+        assertSame(reverse.previewPart(), InvocationModifier.Escort);
+        reverse.filter = SoulforgeIndex.Filter.NEW;
+        assertNull(reverse.previewPart());
+    }
+
+    @Test
+    public void fullModifierWebsStayClickableIncludingIncompatibleAndUnownedParts() {
+        for (int[] size : new int[][]{{660, 445}, {660, 520}, {660, 653}, {731, 474}, {1079, 475}, {1079, 448}}) {
             var map = new SoulforgeMap();
-            map.updateShapes(0, 0, size[0], size[1], null, new ChampionProgress(), InvocationBuild.starter(),
-                    InvocationCore.ArcaneBolt, true);
-            for (var part : InvocationModifier.SHAPES) {
-                var spot = map.spot(part);
-                assertSame(map.hit(spot.x, spot.y), spot, part.label());
-                if (spot.labelWidth > 0) assertSame(map.hit(spot.labelX + spot.labelWidth / 2, spot.labelY + 8), spot, part.label());
+            for (var slot : InvocationModifier.Slot.values()) {
+                map.updateModifiers(0, 0, size[0], size[1], slot, null, new ChampionProgress(),
+                        InvocationBuild.starter(), new InvocationBuild(InvocationCore.ArcaneBolt, false, false, null), true);
+                for (var part : InvocationModifier.parts(slot)) {
+                    var spot = map.spot(part);
+                    assertSame(map.hit(spot.x, spot.y), spot, part.label());
+                    if (slot == InvocationModifier.Slot.Catalyst) {
+                        assertTrue(spot.labelWidth > 0, part.label() + " at " + size[0] + "×" + size[1]);
+                    }
+                    if (spot.labelWidth > 0) assertSame(map.hit(spot.labelX + spot.labelWidth / 2, spot.labelY + 8), spot, part.label());
+                }
             }
         }
     }

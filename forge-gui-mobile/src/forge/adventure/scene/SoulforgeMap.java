@@ -11,6 +11,7 @@ import forge.adventure.champion.ChampionWeb.Node;
 import forge.adventure.champion.InvocationBuild;
 import forge.adventure.champion.InvocationCore;
 import forge.adventure.champion.InvocationModifier;
+import forge.adventure.champion.InvocationPart;
 import forge.adventure.champion.SoulforgePart;
 
 import java.util.EnumMap;
@@ -45,9 +46,10 @@ final class SoulforgeMap {
     private SoulforgePart equipped;
     private boolean equippedRank;
     private ChampionWeb cores;
-    private Camera coreCamera, shapeCamera;
-    private ChampionWeb shapes;
-    private InvocationCore matchingCore;
+    private Camera coreCamera;
+    private final Map<InvocationModifier.Slot, Camera> modifierCameras = new EnumMap<>(InvocationModifier.Slot.class);
+    private final Map<InvocationModifier.Slot, ChampionWeb> modifierWebs = new EnumMap<>(InvocationModifier.Slot.class);
+    private InvocationBuild matchingSpell;
     private ChampionWeb web;
     private Camera camera;
     private boolean reveal;
@@ -58,12 +60,13 @@ final class SoulforgeMap {
 
     void reset() {
         views.clear();
-        coreCamera = shapeCamera = null;
+        modifierCameras.clear();
+        coreCamera = null;
     }
 
     void update(float left, float top, float w, float h, Slot slot, ChampionPart focus, ChampionProgress unlocks,
                 ChampionBuild.Pick picked, boolean debug) {
-        matchingCore = null;
+        matchingSpell = null;
         web = focus == null ? webs.computeIfAbsent(slot, ChampionWeb::overview) : ChampionWeb.focus(focus);
         camera = views.computeIfAbsent(slot, key -> new Camera());
         equipped = picked == null ? null : picked.part();
@@ -73,7 +76,7 @@ final class SoulforgeMap {
 
     void updateCores(float left, float top, float w, float h, InvocationCore focus,
                      ChampionProgress unlocks, InvocationBuild build, boolean debug) {
-        matchingCore = null;
+        matchingSpell = null;
         if (cores == null) cores = ChampionWeb.cores();
         if (coreCamera == null) coreCamera = new Camera();
         web = focus == null ? cores : ChampionWeb.focus(focus);
@@ -83,20 +86,18 @@ final class SoulforgeMap {
         layout(left, top, w, h, focus, unlocks, debug);
     }
 
-    void updateShapes(float left, float top, float w, float h, InvocationModifier focus,
-                      ChampionProgress unlocks, InvocationBuild build, InvocationCore current, boolean debug) {
-        if (shapes == null) shapes = ChampionWeb.shapes();
-        if (shapeCamera == null) shapeCamera = new Camera();
-        web = focus == null ? shapes : ChampionWeb.focus(focus);
-        matchingCore = current;
-        camera = shapeCamera;
-        equipped = build.part(InvocationModifier.Slot.Shape);
+    void updateModifiers(float left, float top, float w, float h, InvocationModifier.Slot slot, InvocationModifier focus,
+                         ChampionProgress unlocks, InvocationBuild build, InvocationBuild current, boolean debug) {
+        web = focus == null ? modifierWebs.computeIfAbsent(slot, ChampionWeb::modifiers) : ChampionWeb.focus(focus);
+        matchingSpell = current;
+        camera = modifierCameras.computeIfAbsent(slot, key -> new Camera());
+        equipped = build.part(slot);
         equippedRank = equipped instanceof InvocationModifier mod && build.usesMastery(mod);
         layout(left, top, w, h, focus, unlocks, debug);
     }
 
     private boolean fits(SoulforgePart part) {
-        return matchingCore == null || !(part instanceof InvocationModifier mod) || mod.supports(matchingCore);
+        return matchingSpell == null || !(part instanceof InvocationModifier mod) || matchingSpell.fits(mod);
     }
 
     private void layout(float left, float top, float w, float h, SoulforgePart focus,
@@ -105,8 +106,8 @@ final class SoulforgeMap {
         y = top;
         width = w;
         height = h;
-        // A short Shape branch can use the width of a landscape panel without crowding its hub.
-        spread = focus != null ? 1 : matchingCore != null ? MathUtils.clamp(w / h * 1.12f, 1, 2.8f)
+        // A short modifier branch can use the width of a landscape panel without crowding its hub.
+        spread = focus != null ? 1 : matchingSpell != null ? MathUtils.clamp(w / h * 1.12f, 1, 2.8f)
                 : MathUtils.clamp(w / h, 1, 1.45f);
         progress = unlocks;
         reveal = debug;
@@ -143,7 +144,8 @@ final class SoulforgeMap {
     void locate(SoulforgePart part) {
         Spot found = spot(part);
         if (selected != null || found == null || !found.known) return;
-        camera.scale = Math.max(1.03f, camera.fit);
+        // The tightly spaced colorless hub needs more room for the located Core's caption.
+        camera.scale = Math.max(part instanceof InvocationCore && part.central() ? 1.6f : 1.03f, camera.fit);
         camera.located = part;
         position();
         pan(x + width / 2 - found.x, y + height / 2 - found.y);
@@ -193,7 +195,7 @@ final class SoulforgeMap {
                 spot.x = originX() + (solo ? 0 : node.x() * camera.scale * (spot.part.central() ? 1 : spread));
                 spot.y = originY() + (solo ? 0 : node.y() * camera.scale);
                 float radius = spot.part.central() ? 29 : spot.part.parents().isEmpty() ? 37 : camera.scale < .65f ? 36 : 31;
-                if (matchingCore != null) radius = spot.part.central() ? 34 : 39;
+                if (matchingSpell != null) radius = spot.part.central() ? 34 : 39;
                 spot.radius = MathUtils.clamp(radius * camera.scale, 8, 53);
             } else {
                 spot.x = originX() + node.x() * (width / 2 - 75);
@@ -225,7 +227,7 @@ final class SoulforgeMap {
     }
 
     private float labelSize() {
-        return MathUtils.clamp(camera.scale * 14, matchingCore != null ? 11 : 10, 14);
+        return MathUtils.clamp(camera.scale * 14, matchingSpell != null ? 11 : 10, 14);
     }
 
     private void placeLabel(Spot spot) {
@@ -241,6 +243,16 @@ final class SoulforgeMap {
             }
             if (option >= 4) left += w * (option % 2 == 0 ? .34f : -.34f);
             if (place(spot, left, top, w, size + 8)) return;
+        }
+        // Long modifier names at the hub or screen edges sometimes need a closer caption.
+        if (spot.part instanceof InvocationModifier) {
+            float compact = size * (.64f * spot.part.label().length() + 1);
+            for (int i = 0; i <= 4; i++) {
+                float offset = ((i + 1) / 2) * (i % 2 == 0 ? -.23f : .23f);
+                float left = spot.x + compact * (offset - .5f);
+                if (place(spot, left, spot.y + gap - 2, compact, size + 8)
+                        || place(spot, left, spot.y - gap - size - 6, compact, size + 8)) return;
+            }
         }
         // Starters can be boxed in between the center and their own children. Try a narrower
         // caption just under the icon before dropping the label like an ordinary branch.
@@ -405,8 +417,10 @@ final class SoulforgeMap {
             g.icon("fit", cx, cy, r * 3.2f, GOLD, 1);
         }
         float opacity = owned || ready || hover || part == selected || r < 17 ? 1 : .78f;
-        if (compatible && matchingCore != null && spot.known && selected == null) {
-            g.icon("ring", cx, cy, 2 * r + 7, MINT, .95f);
+        if (matchingSpell != null && spot.known && selected == null
+                && part instanceof InvocationModifier mod && matchingSpell.highlights(mod)) {
+            // The thin ring in the atlas vanishes after downsampling on a fully unlocked web.
+            g.icon(r < 24 ? "disc" : "ring", cx, cy, 2 * r + 10, MINT, .95f);
         }
         if (used || ready || hover || part == selected || progress.tracked() == part) {
             g.icon("halo", cx, cy, 4.6f * r, ready ? ICE : color, .78f);
@@ -465,8 +479,11 @@ final class SoulforgeMap {
         boolean mastered = progress.mastered(part);
         boolean rank = equipped == part ? equippedRank : mastered;
         String effect = SoulforgeIndex.effect(part, rank);
-        if (matchingCore != null) {
-            effect += "\n" + (fits(part) ? "Fits " + matchingCore.label() + "." : "Choose another Core to use this Shape.");
+        if (matchingSpell != null && part instanceof InvocationModifier mod) {
+            if (matchingSpell.fits(mod)) {
+                var proposal = matchingSpell.with(mod, rank);
+                effect += "\n" + proposal.cost(proposal.instant()) + "  ·  " + proposal.magnitudeCalculation();
+            } else effect += "\nChoose another spell to use this part.";
         }
         float w = 300, textWidth = w - 28;
         float effectH = g.paragraphHeight(effect, textWidth, 12);
@@ -476,7 +493,8 @@ final class SoulforgeMap {
         if (top < y + 4) top = hover.y + hover.radius + 13;
         int color = tint(part.color());
         g.box(left, top, w, h, INK, color);
-        g.heading(part.label(), left + 14, top + 5, textWidth - 20, 30, 17, color, Align.left);
+        String name = part instanceof InvocationPart spell ? part.label() + "  ·  " + spell.stage() : part.label();
+        g.heading(name, left + 14, top + 5, textWidth - 20, 30, 17, color, Align.left);
         if (rank) g.icon("master", left + w - 21, top + 20, 20, GOLD, 1);
         g.paragraph(effect, left + 14, top + 40, textWidth, effectH + 1, 12, CREAM, false);
         g.fill(left + 14, top + h - 32, textWidth, 1, color, .42f);

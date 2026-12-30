@@ -6,6 +6,10 @@ public sealed interface InvocationPart extends SoulforgePart permits InvocationC
 
     Feat objective();
     int goal();
+    int depth();
+
+    /** Expected Adventure progression, accounting for prerequisites and the objective itself. */
+    String stage();
 
     @Override default String key() { return (this instanceof InvocationCore ? "core:" : "modifier:") + name(); }
     @Override default Feat feat() { return objective(); }

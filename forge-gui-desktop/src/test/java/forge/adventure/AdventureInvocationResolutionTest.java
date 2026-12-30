@@ -67,8 +67,9 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         battle.trackGame(game, p.getRegisteredPlayer());
         var arc = build(ArcaneBolt).with(Split, true).with(Glimpse, true);
         var spell = card(p, arc);
-        assertEquals(arc.cost(false), "{2}{U}{R}");
-        assertEquals(arc.cost(true), "{3}{U}{R}");
+        assertTrue(arc.instant());
+        assertEquals(arc.cost(false), "");
+        assertEquals(arc.cost(true), "{2}{U}{R}");
         int hand = p.getCardsIn(ZoneType.Hand).size();
         castSpell(p, spell, a, b);
         assertEquals(foe.getCardsIn(ZoneType.Graveyard).size(), 2);
@@ -147,6 +148,81 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
     }
 
     @Test
+    public void splitRemovalRetainsRestrictionsAndCountsDistinctPermanents() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var foe = p.getSingleOpponent();
+        var battle = new ChampionBattle();
+        battle.trackGame(game, p.getRegisteredPlayer());
+        var land = addCard("Forest", foe);
+        var angel = addCard("Serra Angel", foe);
+        var bear = addCard("Runeclaw Bear", foe);
+        var gear = addCard("Bonesplitter", foe);
+        var aura = addCard("Glorious Anthem", foe);
+
+        var limit = card(p, build(Absolution).with(Split, true)).getSpells().get(0);
+        limit.setActivatingPlayer(p);
+        assertFalse(limit.canTarget(land));
+        assertFalse(limit.canTarget(angel));
+        assertTrue(limit.canTarget(gear));
+        var pardon = card(p, build(Pardon).with(Split, true));
+        var exile = pardon.getSpells().get(0);
+        exile.setActivatingPlayer(p);
+        assertFalse(exile.canTarget(land));
+        assertTrue(exile.canTarget(gear) && exile.canTarget(aura));
+        castSpell(p, pardon, gear, aura);
+        assertEquals(p.getLife(), 16);
+        assertEquals(foe.getCardsIn(ZoneType.Exile).size(), 2);
+
+        var kills = build(Execution).with(Split, true);
+        assertEquals(kills.cost(false), "{3}{B}");
+        assertEquals(kills.cost(true), "{4}{B}");
+        castSpell(p, card(p, kills), bear, angel);
+        assertEquals(p.getLife(), 13);
+        assertEquals(foe.getCardsIn(ZoneType.Graveyard).size(), 2);
+        assertTrue(land.isInPlay());
+        var earned = settle(game, battle);
+        assertEquals(earned.get(Feat.MULTI_PERMANENT).intValue(), 2);
+        assertEquals(earned.get(Feat.MULTI_TARGET).intValue(), 1);
+        assertEquals(earned.get(Feat.OPP_TARGET).intValue(), 1);
+    }
+
+    @Test
+    public void splitCountersAndKeywordsReachBothCreaturesButLifeAndCardsOnlyOnce() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var foe = p.getSingleOpponent();
+        var first = addCard("Runeclaw Bear", p);
+        var second = addCard("Runeclaw Bear", p);
+        var left = addCard("Craw Wurm", foe);
+        var right = addCard("Craw Wurm", foe);
+        addCardsToLibrary(p, 4);
+        castSpell(p, card(p, build(Thirst).with(Split, true)), left, right);
+        assertEquals(p.getLife(), 22);
+        assertEquals(left.getDamage(), 2);
+        assertEquals(right.getDamage(), 2);
+        int hand = p.getCardsIn(ZoneType.Hand).size();
+        castSpell(p, card(p, build(Rebound).with(Split, true)), first, second);
+        assertEquals(p.getCardsIn(ZoneType.Hand).size(), hand + 3);
+        var a = addCard("Runeclaw Bear", p);
+        var b = addCard("Runeclaw Bear", p);
+        var boon = card(p, build(Benediction).with(Split, true));
+        var ability = boon.getSpells().get(0);
+        ability.setActivatingPlayer(p);
+        assertFalse(ability.canTarget(left));
+        castSpell(p, boon, a, b);
+        castSpell(p, card(p, build(Adaptation).with(Split, true)), a, b);
+        assertEquals(p.getCardsIn(ZoneType.Hand).size(), hand + 4);
+        for (var creature : List.of(a, b)) {
+            assertTrue(creature.hasKeyword(Keyword.LIFELINK));
+            assertEquals(creature.getCounters(CounterEnumType.P1P1), 2);
+        }
+        game.getEndOfTurn().executeUntil();
+        assertFalse(a.hasKeyword(Keyword.LIFELINK));
+        assertEquals(a.getCounters(CounterEnumType.P1P1), 2);
+    }
+
+    @Test
     public void counterCopyAndZeroTaxUseActualStackTargets() {
         var game = initAndCreateGame();
         var p = game.getPlayers().get(1);
@@ -192,7 +268,7 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         castSpell(p, card(p, build(Icebind).with(Split, true)), a, b);
         for (var frozen : List.of(a, b)) {
             assertTrue(frozen.isTapped());
-            assertEquals(frozen.getCounters(CounterEnumType.STUN), 2);
+            assertEquals(frozen.getCounters(CounterEnumType.STUN), 1);
         }
         var veil = new InvocationBuild(Veil, true, false, null).with(Split, false).with(Glimpse, false);
         assertEquals(veil.magnitude(), -1);
@@ -252,7 +328,7 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         assertTrue(sa.canTarget(attacker));
         stack(p, growth, blocker);
         resolveTriggers(game);
-        assertEquals(blocker.getNetPower(), 7);
+        assertEquals(blocker.getNetPower(), 8);
 
         var veil = card(p, build(Veil).with(BattleLine, false));
         var own = veil.getSpells().get(0);
@@ -295,7 +371,7 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         assertEquals(p.getCardsIn(ZoneType.Hand).size(), 2);
 
         // A removed target takes its allocation with it. If none remain legal, the draw is lost too.
-        var second = card(p, build(ArcaneBolt).with(Volley, false)).getSpells().get(0);
+        var second = card(p, build(ArcaneBolt).with(Volley, false).with(Escort, true)).getSpells().get(0);
         second.setActivatingPlayer(p);
         second.getTargets().add(foe);
         second.addDividedAllocation(foe, 1);
@@ -307,11 +383,13 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         resolveTriggers(game);
         assertEquals(foe.getLife(), 14);
         assertEquals(p.getCardsIn(ZoneType.Hand).size(), 3);
+        assertEquals(p.getCreaturesInPlay().size(), 1);
         var only = addCard("Runeclaw Bear", foe);
-        stack(p, card(p, build(ArcaneBolt).with(Sealed, true)), only);
+        stack(p, card(p, build(ArcaneBolt).with(Sealed, true).with(Escort, true)), only);
         game.getAction().moveToGraveyard(only, null);
         resolveTriggers(game);
         assertEquals(p.getCardsIn(ZoneType.Hand).size(), 3);
+        assertEquals(p.getCreaturesInPlay().size(), 1, "No legal targets means no Flourish, even with Sealed.");
     }
 
     @Test
@@ -358,8 +436,8 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         tapped.setTapped(true);
         castSpell(p, card(p, build(Bulwark).with(Bloodline, true)));
         assertFalse(friendly.isTapped());
-        assertEquals(friendly.getNetToughness(), 6);
-        assertEquals(ally.getNetToughness(), 6);
+        assertEquals(friendly.getNetToughness(), 4);
+        assertEquals(ally.getNetToughness(), 4);
         assertTrue(otherType.isTapped());
         assertEquals(otherType.getNetToughness(), 1);
         assertTrue(tapped.isTapped());
@@ -419,7 +497,7 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         assertEquals(foe.getCreaturesInPlay().size(), 1);
         assertTrue(foe.getCardsIn(ZoneType.Hand).isEmpty());
         for (var build : List.of(build(Healing), build(Healing).with(Sealed, true))) {
-            var spell = stack(p, card(p, build));
+            var spell = stack(p, card(p, build), p);
             stack(foe, addCardToZone("Counterspell", foe, ZoneType.Hand), spell);
             resolveTriggers(game);
             assertEquals(p.getLife(), 20 + (build.has(Sealed) ? 2 * build.magnitude() : 0));
@@ -458,14 +536,58 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         addCardToZone("Forest", foe, ZoneType.Hand);
         stack(p, card(p, build(Extort).with(Precision, true)), foe);
         resolveTriggers(game);
-        assertEquals(foe.getLife(), 19);
+        assertEquals(foe.getLife(), 18);
         assertEquals(foe.getCardsIn(ZoneType.Hand).size(), 2);
         assertEquals(foe.getCardsIn(ZoneType.Graveyard).getFirst().getName(), "Opt");
         var chaos = new InvocationBuild(Dread, false, false, null).with(Chaos, false);
         stack(p, card(p, chaos), foe);
         resolveTriggers(game);
-        assertEquals(foe.getLife(), 20);
+        assertEquals(foe.getLife(), 19);
         assertEquals(foe.getCardsIn(ZoneType.Hand).size(), 1);
+    }
+
+    @Test
+    public void searchesScaleTheCountAfterAllModifiersWithoutCappingManaValue() {
+        var p = initAndCreateGame().getPlayers().get(1);
+        addCardToZone("Ornithopter", p, ZoneType.Library);
+        addCardToZone("Argentum Armor", p, ZoneType.Library);
+        addCardToZone("Eldrazi Conscription", p, ZoneType.Library);
+        var armory = build(Armory).with(Amplify, true);
+        assertTrue(armory.card().coreDescription().contains("up to M/3 (2) Aura or Equipment cards"));
+        castSpell(p, card(p, armory));
+        assertEquals(p.getCardsIn(ZoneType.Hand).size(), 2);
+        assertEquals(p.getCardsIn(ZoneType.Library).getFirst().getName(), "Ornithopter");
+
+        addCardToZone("Darksteel Forge", p, ZoneType.Library);
+        var petition = build(DarkPetition).with(Amplify, false);
+        assertTrue(petition.card().coreDescription().contains("up to M/3 (2) cards"));
+        castSpell(p, card(p, petition));
+        assertEquals(p.getCardsIn(ZoneType.Hand).size(), 4);
+        assertTrue(p.getCardsIn(ZoneType.Library).isEmpty());
+
+        addCardToZone("Evolving Wilds", p, ZoneType.Library);
+        addCardToZone("Prairie Stream", p, ZoneType.Library);
+        addCardToZone("Forest", p, ZoneType.Library);
+        var lands = build(Compass).with(Wayfinding, true);
+        assertTrue(lands.card().coreDescription().contains("up to M/2 (2) land cards"));
+        castSpell(p, card(p, lands));
+        assertEquals(p.getCardsIn(ZoneType.Hand).size(), 6);
+        assertEquals(p.getCardsIn(ZoneType.Library).getFirst().getName(), "Evolving Wilds");
+        assertEquals(p.getLife(), 24);
+    }
+
+    @Test
+    public void squadSizeUsesTheCoreMultiplierAndAnIndependentFlourish() {
+        for (var core : List.of(Brood, GraveMarch)) {
+            var p = initAndCreateGame().getPlayers().get(1);
+            var build = build(core).with(GrandScale, true).with(Escort, true);
+            int expected = core == Brood ? 12 : 5;
+            assertTrue(build.card().coreDescription().contains(core == Brood ? "2M (12)" : "M (5)"));
+            castSpell(p, card(p, build));
+            assertEquals(p.getCreaturesInPlay().size(), expected + 1);
+            assertEquals(p.getCreaturesInPlay().stream()
+                    .filter(token -> token.getType().hasCreatureType(core == Brood ? "Spawn" : "Zombie")).count(), expected);
+        }
     }
 
     @Test
@@ -497,6 +619,103 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
     }
 
     @Test
+    public void tokenScalingKeepsKeywordsAndCountersWhenReplacingCreatureTypes() {
+        for (var core : List.of(Muster, Warren, Sprout, Seraphim)) {
+            for (boolean masked : List.of(false, true)) {
+                if (masked && !Masquerade.supports(core)) continue;
+                var p = initAndCreateGame().getPlayers().get(1);
+                var spell = build(core).with(Amplify, true);
+                if (masked) spell = spell.with(Masquerade, true);
+                int life = p.getLife();
+                castSpell(p, card(p, spell));
+                int m = spell.magnitude();
+                int count = core == Sprout ? 1 : core == Warren ? m : m / 2;
+                assertEquals(p.getCreaturesInPlay().size(), count, core.name());
+                assertEquals(p.getLife(), life + (core == Seraphim ? m : 0));
+                for (var token : p.getCreaturesInPlay()) {
+                    assertEquals(token.getType().hasCreatureType("Shapeshifter"), masked);
+                    assertEquals(token.hasKeyword(Keyword.LIFELINK), core == Muster);
+                    assertEquals(token.hasKeyword(Keyword.HASTE), core == Warren);
+                    assertEquals(token.hasKeyword(Keyword.FLYING), core == Seraphim);
+                    assertEquals(token.getCounters(CounterEnumType.P1P1), core == Sprout ? m : 0);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void selfMillDrawsTheNextCardAndRecoveryCanReplayAMilledLand() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        addCardsToLibrary(p, 6);
+        castSpell(p, card(p, build(Undercurrent)));
+        assertTrue(p.getCardsIn(ZoneType.Library).isEmpty());
+        assertEquals(p.getCardsIn(ZoneType.Hand).size(), 1);
+        var land = p.getCardsIn(ZoneType.Graveyard).stream().filter(Card::isLand).findFirst().orElseThrow();
+        stack(p, card(p, build(Renewal)), land);
+        resolveTriggers(game);
+        assertEquals(p.getCardsIn(ZoneType.Hand).size(), 1);
+        assertTrue(p.getLandsInPlay().getFirst().isTapped());
+    }
+
+    @Test
+    public void equalReanimationLimitsLeaveDifferentBattlefieldStates() {
+        for (var spell : List.of(build(Rescue).with(GrandScale, true), build(Homecoming))) {
+            var game = initAndCreateGame();
+            var p = game.getPlayers().get(1);
+            var wurm = addCardToZone("Craw Wurm", p, ZoneType.Graveyard);
+            assertEquals(spell.cost(false), "{2}{W}");
+            assertEquals(spell.magnitude(), 6);
+            stack(p, card(p, spell), wurm);
+            resolveTriggers(game);
+            assertEquals(p.getCreaturesInPlay().getFirst().isTapped(), spell.core() == Rescue);
+        }
+    }
+
+    @Test
+    public void copyingAnOpposingSpellWorksWithFreeAndReplicatedCasts() {
+        for (var catalyst : List.of(FlamePrism, ChainReaction)) {
+            var game = initAndCreateGame();
+            var p = game.getPlayers().get(1);
+            var foe = p.getSingleOpponent();
+            addCardsToLibrary(p, 8);
+            addCardsToLibrary(foe, 4);
+            var original = stack(foe, addCardToZone("Opt", foe, ZoneType.Hand));
+            var echo = build(EchoBlast).with(Sealed, true).with(catalyst, true).with(Glimpse, true);
+            var spell = card(p, echo);
+            boolean replicate = catalyst == ChainReaction;
+            assertEquals(echo.cost(true), replicate ? "{R}" : "{0}");
+            if (replicate) {
+                var keyword = spell.getKeywords(Keyword.REPLICATE).iterator().next();
+                assertEquals(keyword.getOriginal(), "Replicate:R");
+                spell.getSpells().get(0).setOptionalKeywordAmount(keyword, 1);
+            }
+            stack(p, spell, original);
+            resolveTriggers(game);
+            assertEquals(p.getCardsIn(ZoneType.Hand).size(), replicate ? 2 : 1);
+            assertEquals(foe.getCardsIn(ZoneType.Hand).size(), 1);
+        }
+    }
+
+    @Test
+    public void attackingPowerLimitLeavesReservesAndLargerAttackersInPlay() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var foe = p.getSingleOpponent();
+        var wurm = addCard("Craw Wurm", foe);
+        var baloth = addCard("Enormous Baloth", foe);
+        var reserve = addCard("Runeclaw Bear", foe);
+        phase(foe, PhaseType.COMBAT_DECLARE_BLOCKERS);
+        var combat = new Combat(foe);
+        combat.addAttacker(wurm, p);
+        combat.addAttacker(baloth, p);
+        game.getPhaseHandler().setCombat(combat);
+        castSpell(p, card(p, build(Deluge).with(Sealed, true)));
+        assertEquals(foe.getCardsIn(ZoneType.Hand).getFirst().getName(), "Craw Wurm");
+        assertTrue(baloth.isInPlay() && reserve.isInPlay());
+    }
+
+    @Test
     public void changingTypesAndCounterDurationPreservesControllerAndKeywords() {
         var game = initAndCreateGame();
         var p = game.getPlayers().get(1);
@@ -523,12 +742,12 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         resolveTriggers(game);
         stack(p, card(p, build(Blight).with(Lasting, true)), wurm);
         resolveTriggers(game);
-        assertEquals(bear.getCounters(CounterEnumType.P1P1), 2);
-        assertEquals(wurm.getCounters(CounterEnumType.M1M1), 3);
+        assertEquals(bear.getCounters(CounterEnumType.P1P1), 1);
+        assertEquals(wurm.getCounters(CounterEnumType.M1M1), 2);
         assertTrue(bear.hasKeyword(Keyword.HEXPROOF));
         game.getEndOfTurn().executeUntil();
         assertFalse(bear.hasKeyword(Keyword.HEXPROOF));
-        assertEquals(bear.getNetPower(), 4);
-        assertEquals(wurm.getNetPower(), 3);
+        assertEquals(bear.getNetPower(), 3);
+        assertEquals(wurm.getNetPower(), 4);
     }
 }

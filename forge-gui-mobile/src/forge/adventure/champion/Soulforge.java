@@ -236,10 +236,21 @@ public final class Soulforge {
         String name = slot.readString("name");
         InvocationBuild build = new InvocationBuild(core, slot.readBool("instant"),
                 slot.readBool("mastered") && progress.mastered(core), ChampionBuild.validName(name) ? name : null);
-        for (var part : InvocationModifier.values()) {
-            if (progress.unlocked(part) && part.supports(core) && part.name().equals(slot.readString(part.slot.name()))) {
-                build = build.with(part, slot.readBool("mastered:" + part.slot) && progress.mastered(part));
+        // Restore mana providers before a Catalyst that could rely on their colored symbols.
+        for (var type : List.of(InvocationModifier.Slot.Shape, InvocationModifier.Slot.Flourish, InvocationModifier.Slot.Catalyst)) {
+            String key = slot.readString(type.name());
+            for (var part : InvocationModifier.parts(type)) {
+                if (part.name().equals(key) && progress.unlocked(part) && build.fits(part)) {
+                    build = build.with(part, slot.readBool("mastered:" + type) && progress.mastered(part));
+                    break;
+                }
             }
+        }
+        // An unavailable mastery or Flourish can turn a legal old spell into an empty preview.
+        for (var type : List.of(InvocationModifier.Slot.Catalyst, InvocationModifier.Slot.Shape)) {
+            if (build.hasEffect()) break;
+            var part = build.part(type);
+            if (part != null && part.adjustment(build.usesMastery(part)) < 0) build = build.without(part);
         }
         if (build.name().equalsIgnoreCase(build(deck).name())) build = build.renamed(invocation(deck).name());
         invocations.put(deck, build);

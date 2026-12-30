@@ -92,16 +92,22 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
     }
 
     @Test
-    public void theWebHasOneFreeEntryAndEveryShapeHasBothReachableRanks() {
+    public void eachModifierWebHasOneFreeEntryAndBothRanksAreReachable() {
+        for (var entry : InvocationModifier.STARTERS) verifyWeb(entry);
+    }
+
+    private static void verifyWeb(InvocationModifier entry) {
+        var parts = InvocationModifier.parts(entry.slot);
         var progress = new ChampionProgress();
-        var web = ChampionWeb.shapes();
+        var web = ChampionWeb.modifiers(entry.slot);
         var buyer = mock(AdventurePlayer.class);
         when(buyer.getShards()).thenReturn(100);
-        for (var part : SHAPES) {
-            assertEquals(progress.unlocked(part), part == Split);
-            assertEquals(progress.visible(part), part == Split || part.parents().contains(Split.name()));
+        for (var part : parts) {
+            assertEquals(progress.unlocked(part), part == entry);
+            assertNotEquals(part.description(false), part.description(true), part.name());
+            assertEquals(progress.visible(part), part == entry || part.parents().contains(entry.name()));
             var neighbors = new HashSet<>(part.parents());
-            for (var other : SHAPES) {
+            for (var other : parts) {
                 if (part == other) continue;
                 if (other.parents().contains(part.name())) neighbors.add(other.name());
                 var a = web.node(part);
@@ -118,15 +124,56 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
         for (var feat : Feat.values()) events.put(feat, 1000);
         for (int i = 0; i < 8; i++) {
             progress.record(events);
-            for (var shape : SHAPES) {
-                if (progress.ready(shape)) {
-                    boolean rank = progress.unlocked(shape);
-                    assertTrue(progress.purchase(buyer, shape, rank));
-                    assertFalse(progress.purchase(buyer, shape, rank));
+            for (var part : parts) {
+                if (progress.ready(part)) {
+                    boolean rank = progress.unlocked(part);
+                    assertTrue(progress.purchase(buyer, part, rank));
+                    assertFalse(progress.purchase(buyer, part, rank));
                 }
             }
         }
-        for (var part : SHAPES) assertTrue(progress.mastered(part), part.name());
+        for (var part : parts) assertTrue(progress.mastered(part), part.name());
+    }
+
+    @Test
+    public void emptyPreviewsCanBeRepairedAndCannotReplaceTheEquippedSpell() {
+        var forge = new Soulforge();
+        var buyer = mock(AdventurePlayer.class);
+        when(buyer.getShards()).thenReturn(100);
+        var progress = forge.progress();
+        progress.record(Map.of(Feat.FOE_DEATH, Blight.target()));
+        progress.record(Map.of(Feat.LIFELINK, Thirst.target()));
+        assertTrue(progress.purchase(buyer, Thirst, false));
+        var deck = new Deck("Drain");
+        var thirst = new InvocationBuild(Thirst, true, false, null);
+        assertTrue(forge.equipInvocation(deck, thirst));
+        var empty = thirst.with(Split, false);
+        assertTrue(empty.card().getMainFace().getOracleText().contains("No effect"));
+        assertFalse(forge.equipInvocation(deck, empty));
+        assertEquals(forge.invocation(deck), thirst);
+        assertTrue(forge.equipInvocation(deck, empty.with(Amplify, false)));
+        var scry = empty.with(Glimpse, false);
+        assertEquals(scry.card().getMainFace().getOracleText(), "Scry 1.");
+        assertTrue(forge.equipInvocation(deck, scry));
+    }
+
+    @Test
+    public void masteryChangesPipsAndMagnitudeBeforeRoundingAndKeepsBothRanksUseful() {
+        var rescue = new InvocationBuild(Rescue, false, true, null);
+        var steal = rescue.with(GraveClaim, true);
+        assertEquals(rescue.with(GraveClaim, false).cost(false), "{1}{W}");
+        assertEquals(steal.cost(false), "{W}{B}");
+        assertEquals(steal.with(Crossfire, true).cost(false), "{R}{W}{B}");
+        assertEquals(steal.with(Amplify, false).cost(false), "{W}{B}");
+        assertEquals(steal.withCore(Rekindle, true).cost(false), "{B}{B}");
+        assertTrue(GraveClaim.description(true).contains("Replace {1} with {B}"));
+        var lands = new InvocationBuild(Timberline, false, true, null).with(Wayfinding, true);
+        assertEquals(lands.cost(false), "{2}{G}{G}");
+        assertEquals(lands.magnitude(), 5);
+        assertTrue(lands.card().coreDescription().contains("up to M/2 (2)"));
+        var bolt = new InvocationBuild(Spark, false, true, null).with(FreeAim, true);
+        assertEquals(bolt.cost(false), "{R}");
+        assertEquals(bolt.with(Volley, true).cost(false), "{1}{R}");
     }
 
     @Test
@@ -145,15 +192,22 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
                     for (boolean fast : List.of(false, true)) {
                         if (!core.supports(fast) || !shape.supportsSpeed(fast)) continue;
                         var original = new InvocationBuild(core, fast, rank, null);
-                        int mana = original.card().getMainFace().getManaCost().getCMC();
+                        var mana = original.card().getMainFace().getManaCost();
                         for (boolean enhanced : List.of(false, true)) {
                             var build = original.with(shape, enhanced);
                             assertSame(build.part(Slot.Shape), shape);
                             for (var spell : List.of(build, build.with(Glimpse, false), build.with(Amplify, true).with(Glimpse, true))) {
                                 assertEquals(spell.instant(), fast);
+                                if (!spell.hasEffect()) {
+                                    assertEquals(core, Thirst);
+                                    assertTrue(spell.has(Split) && spell.magnitude() == 0 && spell.modifiers().size() == 1);
+                                    continue;
+                                }
                                 var card = Card.fromPaperCard(spell.card(), player);
                                 assertEquals(card.getSpells().size(), 1, spell.toString());
-                                assertEquals(card.getCMC(), mana + shape.generic(enhanced) + (spell.has(Amplify) ? 1 : 0));
+                                int adjustment = shape.generic(enhanced) + (spell.has(Amplify) ? 1 : 0);
+                                assertEquals(card.getCMC(), mana.getCMC() + shape.colored(enhanced).length()
+                                        + Math.max(-mana.getGenericCost(), adjustment));
                                 assertEquals(card.getManaCost().toString(), spell.cost(fast));
                                 String oracle = spell.card().getMainFace().getOracleText();
                                 assertFalse(oracle.isBlank() || oracle.contains("M (") || oracle.contains("CARDNAME"), spell.toString());

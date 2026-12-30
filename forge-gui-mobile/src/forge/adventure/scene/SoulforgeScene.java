@@ -72,8 +72,9 @@ public final class SoulforgeScene extends UIScene {
     private ChampionBuild equipped;
     private InvocationBuild spellView;
     private InvocationPart spellFocus;
-    private boolean shapeWeb, alternateRank;
-    private InvocationBuild beforeLockedShape;
+    private InvocationModifier.Slot modifierWeb;
+    private boolean alternateRank;
+    private InvocationBuild beforeLockedModifier;
     private InvocationModifier modifier;
     private InvocationPanel invocation;
     private SoulforgePreview preview, comparison;
@@ -99,8 +100,8 @@ public final class SoulforgeScene extends UIScene {
         instance.spellView = null;
         instance.modifier = null;
         instance.spellFocus = null;
-        instance.shapeWeb = false;
-        instance.beforeLockedShape = null;
+        instance.modifierWeb = null;
+        instance.beforeLockedModifier = null;
         instance.slot = Slot.Body;
         instance.debug = false;
         instance.map.reset();
@@ -171,18 +172,18 @@ public final class SoulforgeScene extends UIScene {
         DeckSection section = Soulforge.placement(deck(), spellView == null ? ChampionCard.class : InvocationCard.class);
         placement = section == null ? "Add from Collection" : section == DeckSection.Main ? "In main deck" : "In sideboard";
         if (spellView != null) {
-            invocation = new InvocationPanel(forge.invocation(deck()), spellView, progress, modifier, shapeWeb, debug);
-            detail = (portrait ? 217 : 202) + (invocation.showShape ? 45 : modifier == null ? 0 : 27);
+            invocation = new InvocationPanel(forge.invocation(deck()), spellView, progress, modifier, modifierWeb, debug);
+            detail = (portrait ? 217 : 202) + (invocation.showModifier ? 45 : modifier == null ? 0 : 27);
             float mapHeight = height - top - TOOLS - detail;
-            if (shapeWeb) {
-                map.updateShapes(left, top + TOOLS, width - left, mapHeight, (InvocationModifier) spellFocus,
-                        progress, invocation.equipped, spellView.core(), debug);
+            if (modifierWeb != null) {
+                map.updateModifiers(left, top + TOOLS, width - left, mapHeight, modifierWeb, (InvocationModifier) spellFocus,
+                        progress, invocation.equipped, spellView, debug);
             } else {
                 map.updateCores(left, top + TOOLS, width - left, mapHeight, (InvocationCore) spellFocus,
                         progress, invocation.equipped, debug);
             }
             readyCount = invocation.ready;
-            int size = shapeWeb ? InvocationModifier.SHAPES.size() : InvocationCore.values().length;
+            int size = modifierWeb != null ? InvocationModifier.parts(modifierWeb).size() : InvocationCore.values().length;
             countLabel = invocation.owned + " / " + size + " unlocked";
             mastery = invocation.compatible ? spellView.usesMastery(invocation.selected) : alternateRank;
             preview = invocation.preview;
@@ -343,11 +344,11 @@ public final class SoulforgeScene extends UIScene {
         action("instant", fast ? "Instant   " + spellView.cost(true) : "Instant  —", x + speed + 5, y, speed, button,
                 spellView.instant(), fast ? () -> timing(true) : null);
         y += step;
-        control("Core", "Core", "spark", Kind.MODIFIER, x, y, w, button, () -> openWeb(false));
+        control("Core", "Core", "spark", Kind.MODIFIER, x, y, w, button, () -> openWeb(null));
         for (var slot : InvocationModifier.Slot.values()) {
             y += step;
             var part = spellView.part(slot);
-            Runnable open = () -> openModifierSlot(slot);
+            Runnable open = () -> openWeb(slot);
             control(slot.name(), slot.name(), null, Kind.MODIFIER, x, y, w - button - 4, button, open);
             icon("toggle" + slot, part == null ? "plus" : "minus", x + w - button, y, button,
                     part == null ? open : () -> removeModifier(part));
@@ -383,8 +384,9 @@ public final class SoulforgeScene extends UIScene {
             control("web", "Back to web", "back", Kind.NORMAL, left + 13, top + 8, 153, 40, this::unfocus);
             control("locate", "Locate", "fit", Kind.NORMAL, width - 233, top + 8, 118, 40, this::locate);
         }
-        if (invocation.chooseShape) {
-            control("fits", "Fits Core", "search", Kind.NORMAL, width - 184, height - detail + 10,
+        if (invocation.chooseModifier) {
+            String filter = modifierWeb == InvocationModifier.Slot.Flourish ? "In color" : "Fits spell";
+            control("fits", filter, "search", Kind.NORMAL, width - 184, height - detail + 10,
                     164, 40, () -> openIndex(Filter.SLOT));
         } else {
             if (progress.visible(invocation.selected) && !progress.mastered(invocation.selected)) {
@@ -396,7 +398,7 @@ public final class SoulforgeScene extends UIScene {
         }
         boolean owned = progress.unlocked(invocation.selected);
         boolean locked = !owned || mastery && !progress.mastered(invocation.selected);
-        if (invocation.showShape && invocation.hasMatches && (invocation.compatible || locked)) {
+        if (invocation.showModifier && invocation.hasMatches && (invocation.compatible || locked)) {
             control("matches", "Find Cores", "search", Kind.NORMAL, width - 164, height - detail + 54,
                     144, 35, () -> openMatches(modifier));
         }
@@ -412,7 +414,11 @@ public final class SoulforgeScene extends UIScene {
             action("other", invocation.hasMatches ? "Find Cores" : "No matching Core", ax, ay, 179, 46, false,
                     invocation.hasMatches ? () -> openMatches(modifier) : null);
         } else if (!progress.canEquip(spellView)) {
-            action("core", "View Core", ax, ay, 179, 46, false, () -> chooseCore(spellView.core()));
+            if (spellView.hasEffect()) {
+                action("core", "View Core", ax, ay, 179, 46, false, () -> chooseCore(spellView.core()));
+            } else {
+                action("empty", "Needs an effect", ax, ay, 179, 46, false, null);
+            }
         } else if (spellView.equals(invocation.equipped)) {
             action("equipped", "Equipped", ax, ay, 179, 46, false, null);
         } else if (equipped.name().equalsIgnoreCase(spellView.name())) {
@@ -426,11 +432,11 @@ public final class SoulforgeScene extends UIScene {
 
     private void loadSpell(boolean spell) {
         spellFocus = null;
-        beforeLockedShape = null;
+        beforeLockedModifier = null;
         // Keep the web when changing decks, but always load the new deck's equipped parts.
-        shapeWeb = spell && shapeWeb;
+        if (!spell) modifierWeb = null;
         spellView = spell ? player().getSoulforge().invocation(deck()) : null;
-        modifier = shapeWeb ? spellView.part(InvocationModifier.Slot.Shape) : null;
+        modifier = modifierWeb != null ? spellView.part(modifierWeb) : null;
     }
 
     private void switchCard(boolean spell) {
@@ -441,27 +447,19 @@ public final class SoulforgeScene extends UIScene {
         rebuild();
     }
 
-    private void openModifierSlot(InvocationModifier.Slot key) {
-        switch (key) {
-            case Shape -> openWeb(true);
-            case Catalyst -> selectModifier(InvocationModifier.Amplify, false);
-            case Flourish -> selectModifier(InvocationModifier.Glimpse, false);
-        }
-    }
-
-    private void openWeb(boolean shapes) {
+    private void openWeb(InvocationModifier.Slot web) {
         leaveSpellPart();
         spellFocus = null;
-        shapeWeb = shapes;
-        if (shapes) modifier = spellView.part(InvocationModifier.Slot.Shape);
+        modifierWeb = web;
+        if (web != null) modifier = spellView.part(web);
         rebuild();
     }
 
-    // Locked previews must not remove a working Shape or silently switch its speed.
+    // Locked previews must not remove an equipped modifier or silently switch its speed.
     private void leaveSpellPart() {
-        if (beforeLockedShape != null) {
-            spellView = beforeLockedShape;
-            beforeLockedShape = null;
+        if (beforeLockedModifier != null) {
+            spellView = beforeLockedModifier;
+            beforeLockedModifier = null;
         } else if (mastery && invocation.compatible && !progress.mastered(invocation.selected)) {
             spellView = modifier == null ? spellView.withCore(spellView.core(), false) : spellView.with(modifier, false);
         }
@@ -476,7 +474,7 @@ public final class SoulforgeScene extends UIScene {
         if (!debug && !progress.visible(core)) return;
         leaveSpellPart();
         progress.markSeen(core);
-        shapeWeb = false;
+        modifierWeb = null;
         spellFocus = core;
         if (core != spellView.core()) {
             boolean rank = core == invocation.equipped.core() ? invocation.equipped.mastered() : progress.mastered(core);
@@ -497,15 +495,11 @@ public final class SoulforgeScene extends UIScene {
         leaveSpellPart();
         progress.markSeen(part);
         modifier = part;
-        if (part.slot == InvocationModifier.Slot.Shape) {
-            shapeWeb = true;
-            spellFocus = part;
-        } else {
-            spellFocus = null;
-        }
+        modifierWeb = part.slot;
+        spellFocus = part;
         alternateRank = rank;
-        if (part.supports(spellView.core())) {
-            if (!progress.unlocked(part)) beforeLockedShape = spellView;
+        if (spellView.fits(part)) {
+            if (!progress.unlocked(part)) beforeLockedModifier = spellView;
             spellView = spellView.with(part, rank);
         }
         modal(Mode.BROWSE);
@@ -515,6 +509,8 @@ public final class SoulforgeScene extends UIScene {
         leaveSpellPart();
         spellFocus = null;
         spellView = spellView.without(part);
+        // The minus button is available on every slot, including slots outside the open web.
+        if (modifierWeb != null) modifier = spellView.part(modifierWeb);
         rebuild();
     }
 
@@ -525,7 +521,7 @@ public final class SoulforgeScene extends UIScene {
     }
 
     private void toggleSpellMastery() {
-        if (invocation.chooseShape) return;
+        if (invocation.chooseModifier) return;
         if (!invocation.compatible) alternateRank = !alternateRank;
         else spellView = modifier == null ? spellView.withCore(spellView.core(), !mastery) : spellView.with(modifier, !mastery);
         rebuild();
@@ -557,7 +553,7 @@ public final class SoulforgeScene extends UIScene {
 
     private void focus(SoulforgePart part) {
         if (part instanceof InvocationCore core) chooseCore(core);
-        else if (part instanceof InvocationModifier shape) selectModifier(shape, false);
+        else if (part instanceof InvocationModifier mod) selectModifier(mod, false);
         else if (part != selected) select((ChampionPart) part, false);
     }
 
@@ -567,7 +563,7 @@ public final class SoulforgeScene extends UIScene {
         if (spellView != null) {
             leaveSpellPart();
             if (!debug && !progress.visible(spellView.core())) spellView = invocation.equipped;
-            if (shapeWeb) modifier = spellView.part(InvocationModifier.Slot.Shape);
+            if (modifierWeb != null) modifier = spellView.part(modifierWeb);
         }
         rebuild();
     }
@@ -583,7 +579,7 @@ public final class SoulforgeScene extends UIScene {
     }
 
     private void toggleTrack() {
-        if (invocation != null && invocation.chooseShape) {
+        if (invocation != null && invocation.chooseModifier) {
             if (progress.tracked() instanceof InvocationPart tracked) openResult(tracked);
             return;
         }
@@ -611,14 +607,15 @@ public final class SoulforgeScene extends UIScene {
     }
 
     private void openIndex(Filter filter) {
-        index = new SoulforgeIndex(progress, spellView == null ? slot : null, debug, filter, shapeWeb ? spellView.core() : null);
+        index = new SoulforgeIndex(progress, spellView == null ? slot : null, debug, filter,
+                modifierWeb != null ? spellView.core() : null, modifierWeb, spellView);
         index.search("");
         page = 0;
         modal(Mode.FIND);
     }
 
-    private void openMatches(InvocationModifier shape) {
-        index = new SoulforgeIndex(progress, null, debug, Filter.SLOT, shape);
+    private void openMatches(InvocationModifier part) {
+        index = new SoulforgeIndex(progress, null, debug, Filter.SLOT, part, null);
         index.search("");
         page = 0;
         modal(Mode.FIND);
@@ -637,8 +634,7 @@ public final class SoulforgeScene extends UIScene {
     private void openResult(SoulforgePart part) {
         boolean upgrade = progress.unlocked(part) && progress.ready(part);
         if (part instanceof InvocationCore core) {
-            InvocationModifier match = index != null && index.filter == Filter.SLOT
-                    && index.match instanceof InvocationModifier mod ? mod : null;
+            InvocationModifier match = mode == Mode.FIND ? index.previewPart() : null;
             boolean rank = mastery;
             chooseCore(core, match == null && upgrade);
             if (match != null) previewModifier(match, rank);
@@ -686,9 +682,8 @@ public final class SoulforgeScene extends UIScene {
         float tabWidth = (w - 36) / Filter.values().length;
         for (Filter filter : Filter.values()) {
             String label = switch (filter) {
-                case SLOT -> invocation == null ? slot.name() : index.shapes ? "Fits Core"
-                        : index.match != null ? "Fits Shape" : "Two colors";
-                case ALL -> invocation == null ? "All slots" : index.shapes ? "All Shapes" : "All Cores";
+                case SLOT -> index.groupLabel();
+                case ALL -> invocation == null ? "All slots" : "All " + index.title();
                 case OWNED -> "Unlocked";
                 case NEW -> "New  " + progress.newCount(invocation != null);
                 case READY -> "Ready  " + readyCount;
@@ -800,7 +795,7 @@ public final class SoulforgeScene extends UIScene {
                     return;
                 }
                 spellView = spellView.renamed(value);
-                if (beforeLockedShape != null) beforeLockedShape = beforeLockedShape.renamed(value);
+                if (beforeLockedModifier != null) beforeLockedModifier = beforeLockedModifier.renamed(value);
             } else if (!player().equipChampion(deck(), equipped.renamed(value))) {
                 error = "Your Invocation already has that name.";
                 return;
@@ -809,7 +804,7 @@ public final class SoulforgeScene extends UIScene {
             var part = invocation.selected;
             boolean rank = progress.unlocked(part);
             if (progress.purchase(player(), part, rank)) {
-                beforeLockedShape = null;
+                beforeLockedModifier = null;
                 if (part instanceof InvocationCore core) spellView = spellView.withCore(core, rank);
                 else if (invocation.compatible) spellView = spellView.with(modifier, rank);
                 else alternateRank = rank;
@@ -872,11 +867,22 @@ public final class SoulforgeScene extends UIScene {
         float right = spellFocus == null ? width - 315 - (readyCount > 0 ? 134 : 0)
                 - (progress.newCount(true) > 0 ? 117 : 0) : width - 240;
         if (spellFocus == null) right -= spellGoalWidth(right + 8);
-        g.heading(shapeWeb ? "Shapes" : "Cores", x, top, Math.min(90, right - x), TOOLS, 22, GOLD, Align.left);
-        if (right - x > 215) g.text(countLabel, x + 98, top, 117, TOOLS, 12, FAINT, Align.left);
+        boolean flourish = modifierWeb == InvocationModifier.Slot.Flourish;
+        float titleW = modifierWeb == null ? 98 : 126;
+        float titleSize = 22;
+        String title = modifierWeb == null ? "Cores" : modifierWeb.title();
+        if (spellFocus != null) {
+            title = "Depth " + spellFocus.depth() + " · " + spellFocus.stage();
+            titleSize = 17;
+            titleW = g.measure(title, titleSize, true) + 19;
+        }
+        g.heading(title, x, top, Math.min(titleW - 8, right - x), TOOLS, titleSize, GOLD, Align.left);
+        if (right - x > titleW + 117) g.text(countLabel, x + titleW, top, 117, TOOLS, 12, FAINT, Align.left);
         if (spellFocus == null) g.text(map.zoomPercent() + "%", width - 156, top, 55, TOOLS, 13, CREAM, Align.center);
-        if (shapeWeb && right - x > 336) {
-            g.text(invocation.fitCount + (invocation.fitCount == 1 ? " fits " : " fit ") + spellView.core().label(), x + 224, top, right - x - 224, TOOLS, 13, MINT, Align.left);
+        if (modifierWeb != null && right - x > titleW + 238) {
+            String fit = flourish ? " in color"
+                    : (invocation.fitCount == 1 ? " fits " : " fit ") + spellView.core().label();
+            g.text(invocation.fitCount + fit, x + titleW + 126, top, right - x - titleW - 126, TOOLS, 13, MINT, Align.left);
         }
         invocation.details(g, left, height - detail, width - left, detail, mastery);
         if (debug) debugLabel(g);
@@ -940,7 +946,7 @@ public final class SoulforgeScene extends UIScene {
         boolean enabled = c.action != null;
         boolean gold = c.kind == Kind.GOLDEN && enabled;
         boolean current = c.kind == Kind.MODIFIER && c.id.equals(modifier == null
-                ? (shapeWeb ? "Shape" : "Core") : modifier.slot.name())
+                ? (modifierWeb == null ? "Core" : modifierWeb.name()) : modifier.slot.name())
                 || c.kind == Kind.SLOT && c.id.equals(slot.name())
                 || c.id.equals("track") && progress.tracked() == (invocation == null ? selected : invocation.selected);
         float cx = c.x + c.w / 2, cy = c.y + c.h / 2;
@@ -955,7 +961,8 @@ public final class SoulforgeScene extends UIScene {
             SoulforgePart part = c.result.part();
             int color = tint(part.color());
             g.icon(c.icon, c.x + 28, cy, 34, color, 1);
-            g.heading(c.label, c.x + 55, c.y + 3, c.w - 290, 27, 16, color, Align.left);
+            String label = part instanceof InvocationPart spell ? c.label + "  ·  " + spell.stage() : c.label;
+            g.heading(label, c.x + 55, c.y + 3, c.w - 290, 27, 16, color, Align.left);
             g.text(SoulforgeIndex.group(part), c.x + c.w - 227, c.y + 3, 72, 27, 12, FAINT, Align.left);
             g.text(c.result.status(), c.x + c.w - 158, c.y + 3, 143, 27, 12,
                     progress.ready(part) ? ICE : progress.mastered(part) ? GOLD : PAPER, Align.right);
@@ -1015,7 +1022,7 @@ public final class SoulforgeScene extends UIScene {
             case DECKS -> "Choose a deck";
             case RENAME -> invocation == null ? "Name your Champion" : "Name your Invocation";
             case FIND -> index.match != null && index.filter == Filter.SLOT
-                    ? (index.shapes ? "Shapes for " : "Cores for ") + index.match.label()
+                    ? index.title() + " for " + index.match.label()
                     : debug ? "Find parts  ·  Debug" : "Find discovered parts";
             case GUIDE -> invocation == null ? "Building a Champion" : "Building an Invocation";
             default -> invocation != null ? (progress.unlocked(invocation.selected) ? "Master " : "Unlock ") + invocation.selected.label()
@@ -1076,8 +1083,8 @@ public final class SoulforgeScene extends UIScene {
         if (invocation != null) {
             guideRow(g, x, y + 66, w, "spark", "Choose a Core",
                     "Tap a Core to see its connections. Drag or zoom on the full web. Unlock every required Core before earning progress in duels.");
-            guideRow(g, x, y + 166, w, "web", "Open Shape",
-                    "Green rings show Shapes that fit the preview. Choose a Shape and press Find Cores to try another pairing. The minus button removes a part.");
+            guideRow(g, x, y + 166, w, "web", "Shape, Catalyst and Flourish",
+                    "Shapes change the Core. Catalysts change power, payment or reuse. A Flourish adds one effect per cast or copy. Green rings show matches.");
             guideRow(g, x, y + 266, w, "deck", "Add your Invocation",
                     "Equip sets the spell for this deck. Add it from Collection just like your Champion. You can play one of each.");
             guideRow(g, x, y + 366, w, "master", "Master each part",
@@ -1308,9 +1315,8 @@ public final class SoulforgeScene extends UIScene {
             else if (key >= Input.Keys.NUM_6 && key <= Input.Keys.NUM_8) {
                 var keySlot = InvocationModifier.Slot.values()[key - Input.Keys.NUM_6];
                 var part = spellView.part(keySlot);
-                if (keySlot == InvocationModifier.Slot.Shape && !shapeWeb) openWeb(true);
-                else if (part != null && modifier == part) removeModifier(part);
-                else openModifierSlot(keySlot);
+                if (modifierWeb == keySlot && part != null && modifier == part) removeModifier(part);
+                else openWeb(keySlot);
             } else if (key >= Input.Keys.NUM_1 && key <= Input.Keys.NUM_5) chooseCore(InvocationCore.STARTERS.get(key - Input.Keys.NUM_1));
             else if (KeyBinding.Equip.isPressed(key)) primaryAction();
         } else if (KeyBinding.ScrollDown.isPressed(key) || KeyBinding.ScrollUp.isPressed(key)) {
@@ -1339,7 +1345,7 @@ public final class SoulforgeScene extends UIScene {
     public boolean back() {
         if (mode != Mode.BROWSE) modal(Mode.BROWSE);
         else if (selected != null || spellFocus != null) unfocus();
-        else if (shapeWeb || modifier != null) openWeb(false);
+        else if (modifierWeb != null || modifier != null) openWeb(null);
         else {
             if (returnToGallery != null) returnToGallery.accept(deckIndex);
             Forge.switchToLast();

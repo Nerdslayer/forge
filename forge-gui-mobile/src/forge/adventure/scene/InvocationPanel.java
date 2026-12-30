@@ -17,20 +17,21 @@ final class InvocationPanel {
     final InvocationBuild equipped, view;
     final SoulforgePreview preview;
     final InvocationPart selected;
-    final boolean compatible, shapeWeb, showShape, chooseShape, hasMatches;
+    final boolean compatible, showModifier, chooseModifier, hasMatches;
+    final InvocationModifier.Slot web;
     final int fitCount;
     final int ready, owned;
     private final ChampionProgress progress;
-    private final String effect;
+    private final String effect, modifierDetail;
     private final String requirement;
 
     InvocationPanel(InvocationBuild equipped, InvocationBuild view, ChampionProgress progress, InvocationModifier modifier,
-                    boolean shapeWeb, boolean debug) {
-        this.shapeWeb = shapeWeb;
-        showShape = modifier != null && modifier.slot == InvocationModifier.Slot.Shape;
+                    InvocationModifier.Slot web, boolean debug) {
+        this.web = web;
+        showModifier = web != null && modifier != null && modifier.slot == web;
         selected = modifier == null ? view.core() : modifier;
-        compatible = modifier == null || modifier.supports(view.core());
-        chooseShape = shapeWeb && modifier == null && progress.unlocked(view.core());
+        compatible = modifier == null || view.fits(modifier);
+        chooseModifier = web != null && modifier == null && progress.unlocked(view.core());
         this.equipped = equipped;
         this.view = view;
         this.progress = progress;
@@ -40,23 +41,38 @@ final class InvocationPanel {
         int pending = 0, unlocked = 0, fits = 0;
         for (InvocationCore core : InvocationCore.values()) {
             if (progress.ready(core)) pending++;
-            if (!shapeWeb && progress.unlocked(core)) unlocked++;
-            if (showShape && (debug || progress.visible(core)) && modifier.supports(core)) matches.add(core.label());
+            if (web == null && progress.unlocked(core)) unlocked++;
+            if (showModifier && (debug || progress.visible(core)) && modifier.supports(core)) matches.add(core.label());
         }
         for (InvocationModifier part : InvocationModifier.values()) {
             if (progress.ready(part)) pending++;
-            if (shapeWeb && part.slot == InvocationModifier.Slot.Shape) {
+            if (part.slot == web) {
                 if (progress.unlocked(part)) unlocked++;
-                if ((debug || progress.visible(part)) && part.supports(view.core())) fits++;
+                if ((debug || progress.visible(part)) && view.highlights(part)) fits++;
             }
         }
         ready = pending;
         owned = unlocked;
         fitCount = fits;
         hasMatches = !matches.isEmpty();
-        if (compatible) effect = card.coreDescription();
-        else if (matches.isEmpty()) effect = "No discovered Core can use this Shape yet. You can still work toward its goal.";
-        else effect = "Doesn't fit " + view.core().label() + ". Try " + String.join(", ", matches.subList(0, Math.min(4, matches.size()))) + ".";
+        boolean catalyst = showModifier && compatible && web == InvocationModifier.Slot.Catalyst && view.has(modifier);
+        // Show a payment or keyword only once. In the focused web we can quote the exact recast cost.
+        if (catalyst && modifier == InvocationModifier.MnemonicEcho) {
+            modifierDetail = card.catalystRules() + ". Recast once from your graveyard.";
+        } else if (catalyst && modifier == InvocationModifier.ChainReaction) {
+            modifierDetail = card.catalystRules() + ". Pay this much per copy as you cast.";
+        } else modifierDetail = null;
+        if (compatible) effect = catalyst ? card.effectDescription() : card.coreDescription();
+        else if (modifier == InvocationModifier.Afterglow && view.has(InvocationModifier.BattleLine)) {
+            effect = "Remove the combat restriction first. There are no attacking or blocking creatures during upkeep.";
+        } else if (modifier == InvocationModifier.Refrain
+                && (view.core() == InvocationCore.Kindle || view.core() == InvocationCore.Brood)) {
+            effect = "This Core can pay for its own buyback. Use flashback or rebound for a second cast.";
+        } else if (modifier.removesColor()) {
+            effect = "Use a Core, Shape or Flourish that adds {" + modifier.color() + "} to this spell.";
+        } else if (matches.isEmpty()) {
+            effect = "No discovered Core can use this part yet. You can still work toward its goal.";
+        } else effect = "Doesn't fit " + view.core().label() + ". Try " + String.join(", ", matches.subList(0, Math.min(4, matches.size()))) + ".";
         List<String> missing = new ArrayList<>();
         for (String key : selected.parents()) {
             var parent = selected.parent(key);
@@ -67,34 +83,49 @@ final class InvocationPanel {
 
     void details(SoulforgeSkin g, float x, float y, float w, float h, boolean mastery) {
         var core = view.core();
-        int color = showShape ? tint(selected.color()) : core.otherColor() == 0 ? tint(core.color) : GOLD;
+        int color = showModifier ? tint(selected.color()) : core.otherColor() == 0 ? tint(core.color) : GOLD;
         g.fill(x, y, w, h, PANEL);
         g.sprite("gradient", x, y, w, h - 10, LIT, .64f);
         g.fill(x, y, w, 2, color, .7f);
-        if (chooseShape) {
-            g.heading("Choose a Shape", x + 22, y + 9, w - 230, 40, 23, GOLD, Align.left);
-            g.paragraph("Green rings mark Shapes that fit " + core.label()
-                    + ". Select a part to preview its effect or find a different Core.",
+        if (chooseModifier) {
+            g.heading("Choose a " + web, x + 22, y + 9, w - 230, 40, 23, GOLD, Align.left);
+            String hint = switch (web) {
+                case Flourish -> "A Flourish adds one effect after the Core, even with multiple targets. Green rings mark parts that add no new mana color.";
+                case Shape -> "Green rings mark Shapes that fit " + core.label() + ". Select a part to preview it or find a different Core.";
+                case Catalyst -> "Choose power, payment or a second cast. Green rings show matches. Prisms need a matching mana symbol from another slot.";
+            };
+            g.paragraph(hint,
                     x + 22, y + 56, w - 44, h - 136, 16, CREAM, false);
             g.fill(x + 21, y + h - 76, w - 42, 1, BORDER);
-            g.text(core.label() + "  ·  M = " + view.magnitude() + "  ·  No Shape", x + 22, y + h - 66,
+            g.text(core.label() + "  ·  " + core.stage() + "  ·  " + view.magnitudeCalculation(), x + 22, y + h - 66,
                     w - 246, 46, 15, MINT, Align.left);
             return;
         }
-        // Speed and cost are always on the buttons. On a narrow screen leave them there
-        // so the goal, full Core name and Magnitude remain readable beside the controls.
+        // Keep every term visible, even beside both Track and Mastered in portrait mode.
         float right = x + w - (progress.visible(selected) && !progress.mastered(selected) ? 333 : 197);
-        float infoX = Math.min(x + 252, right - 75);
-        g.heading(selected.label(), x + 20, y + 9, infoX - x - 32, 40, 23, color, Align.left);
-        if (compatible) g.text("M = " + view.magnitude(), infoX, y + 9, 75, 40, 17, GOLD, Align.left);
-        String info = (view.instant() ? "Instant " : "Sorcery ") + view.cost(view.instant());
-        if (compatible && right - infoX >= 214) g.text(info, infoX + 78, y + 9, right - infoX - 78, 40, 15, CREAM, Align.left);
+        float available = right - x - 22;
+        String heading = selected.label() + "  ·  " + selected.stage();
+        String formula = compatible ? view.magnitudeCalculation() : "";
+        float nameW = g.measure(heading, 22, true) + 18;
+        float formulaW = g.measure(formula, 16, false) + 16;
+        if (nameW + formulaW > available) {
+            g.heading(heading, x + 22, y + 4, available, 24, 19, color, Align.left);
+            g.text(formula, x + 22, y + 28, available, 21, 15, GOLD, Align.left);
+        } else {
+            g.heading(heading, x + 22, y + 9, nameW, 40, 22, color, Align.left);
+            g.text(formula, x + 22 + nameW, y + 9, formulaW, 40, 16, GOLD, Align.left);
+            if (compatible && available - nameW - formulaW >= 145) {
+                String info = (view.instant() ? "Instant " : "Sorcery ") + view.cost(view.instant());
+                g.text(info, x + 22 + nameW + formulaW, y + 9, available - nameW - formulaW, 40, 15, CREAM, Align.left);
+            }
+        }
 
         float ruleY = y + 51;
         if (selected instanceof InvocationModifier modifier) {
-            g.paragraph(modifier.description(mastery), x + 22, ruleY, w - (showShape ? 199 : 44),
-                    showShape ? 42 : 25, 15, GOLD, false);
-            ruleY += showShape ? 45 : 27;
+            String text = modifierDetail == null ? modifier.description(mastery) : modifierDetail;
+            g.paragraph(text, x + 22, ruleY, w - (showModifier ? 199 : 44),
+                    showModifier ? 38 : 25, 15, GOLD, false);
+            ruleY += showModifier ? 45 : 27;
         }
         String rule = effect;
         float bottom = y + h - 76;
@@ -126,14 +157,13 @@ final class InvocationPanel {
     void drawPart(SoulforgeSkin g, InvocationModifier.Slot slot, float x, float y, float w, float h) {
         var part = slot == null ? view.core() : view.part(slot);
         boolean active = part != null;
-        boolean shape = slot == InvocationModifier.Slot.Shape;
-        if (!active && !shape) part = slot == InvocationModifier.Slot.Catalyst ? InvocationModifier.Amplify : InvocationModifier.Glimpse;
         String name = part == null ? "Choose" : part.label();
         String icon = part == null ? "web" : part.icon();
         int color = !active ? PAPER : progress.unlocked(part) ? MINT : GOLD;
         float cy = y + h / 2;
         g.icon(icon, x + 21, cy, Math.min(h - 3, 25), color, 1);
-        g.text(slot == null ? "Core" : slot.name(), x + 42, y, 76, h, 14, (chooseShape ? shape : selected == part) ? GOLD : FAINT, Align.left);
+        int slotColor = (chooseModifier ? slot == web : selected == part) ? GOLD : FAINT;
+        String label = slot == null ? "Core" : slot.name();
         boolean crown = active && view.usesMastery(part);
         boolean ready = part != null && progress.ready(part);
         float right = x + w - 12;
@@ -141,11 +171,20 @@ final class InvocationPanel {
             g.icon(ready ? "ready" : "master", right - 9, cy, 18, ready ? ICE : GOLD, 1);
             right -= 23;
         }
-        g.heading(name, x + 113, y, right - x - 113, h, 16, color, Align.right);
-        if (active) g.fill(x + 2, y + 3, 3, h - 6, color);
+        if (active) {
+            // Stack the slot and stage above the full name so long names never run into the slot label.
+            float textW = right - x - 42;
+            g.text(label + "  ·  " + part.stage(), x + 42, y, textW, h * .46f, Math.min(11, h * .29f), slotColor, Align.left);
+            g.heading(name, x + 42, y + h * .43f, textW, h * .53f, Math.min(15, h * .37f), color, Align.left);
+            g.fill(x + 2, y + 3, 3, h - 6, color);
+        } else {
+            g.text(label, x + 42, y, 80, h, 14, slotColor, Align.left);
+            g.heading(name, x + 127, y, right - x - 127, h, 15, color, Align.right);
+        }
     }
 
     static String label(InvocationBuild build) {
-        return build.core().label() + (build.mastered() ? " · Mastered" : "") + (build.instant() ? " · Instant" : " · Sorcery");
+        return build.core().label() + " · " + build.core().stage() + (build.mastered() ? " · Mastered" : "")
+                + (build.instant() ? " · Instant · " : " · Sorcery · ") + build.magnitudeCalculation();
     }
 }

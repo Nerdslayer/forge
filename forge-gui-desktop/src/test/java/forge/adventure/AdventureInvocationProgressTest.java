@@ -126,7 +126,8 @@ public class AdventureInvocationProgressTest extends ChampionGameTestBase {
         forge.load(save, List.of(one, two));
         assertSame(progress.tracked(), ArcaneBolt);
         assertEquals(progress.count(ArcaneBolt), 2);
-        assertEquals(progress.newCount(true), 2);
+        assertTrue(progress.isNew(Study) && progress.isNew(Spark) && progress.isNew(InvocationModifier.Flow));
+        assertEquals(progress.newCount(true), 3);
         progress.markAllSeen(false);
         assertTrue(progress.isNew(Study));
         progress.record(Map.of(Feat.PAIR_UR, 1, Feat.SPELL_PAIR, 90));

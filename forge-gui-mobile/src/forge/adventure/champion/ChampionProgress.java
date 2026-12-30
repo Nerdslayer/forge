@@ -27,7 +27,7 @@ public final class ChampionProgress {
         for (var entry : build.modifiers().entrySet()) {
             if (!unlocked(entry.getKey()) || (entry.getValue() && !mastered(entry.getKey()))) return false;
         }
-        return true;
+        return build.hasEffect();
     }
 
     public boolean unlocked(SoulforgePart part) {

@@ -26,22 +26,23 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                     battle.trackGame(game, p.getRegisteredPlayer());
                     var build = new InvocationBuild(core, instant, mastered, "Trial of " + core);
                     var paper = build.card();
+                    String prevention = "Prevent the next 1 damage that would be dealt to any target this turn. ";
                     String description = switch (core) {
                         default -> throw new AssertionError(core);
-                        case Healing -> mastered ? "You gain 2M (6) life." : "You gain 2M (4) life.";
+                        case Healing -> prevention + (mastered ? "You gain 2M (6) life." : "You gain 2M (4) life.");
                         case Dampen -> "Target creature gets -M/-0 (" + (mastered ? "-5" : "-3") + "/-0) until end of turn.";
                         case Dread -> "Target opponent discards a card and loses M (" + (mastered ? 2 : 0) + ") life.";
                         case Ember -> "Trial of Ember deals M (" + (mastered ? 4 : 3) + ") damage to target opponent.";
-                        case Growth -> "Target creature gets +M/+M (" + (mastered ? "+3/+3" : "+2/+2") + ") until end of turn.";
+                        case Growth -> "Target creature gets +M/+M (" + (mastered ? "+4/+4" : "+2/+2") + ") until end of turn.";
                     };
                     assertEquals(paper.coreDescription(), description);
                     String printed = switch (core) {
                         default -> throw new AssertionError(core);
-                        case Healing -> mastered ? "You gain 6 life." : "You gain 4 life.";
+                        case Healing -> prevention + (mastered ? "You gain 6 life." : "You gain 4 life.");
                         case Dampen -> "Target creature gets " + (mastered ? "-5" : "-3") + "/-0 until end of turn.";
                         case Dread -> "Target opponent discards a card" + (mastered ? " and loses 2 life." : ".");
                         case Ember -> "Trial of Ember deals " + (mastered ? 4 : 3) + " damage to target opponent.";
-                        case Growth -> "Target creature gets " + (mastered ? "+3/+3" : "+2/+2") + " until end of turn.";
+                        case Growth -> "Target creature gets " + (mastered ? "+4/+4" : "+2/+2") + " until end of turn.";
                     };
                     assertEquals(paper.getMainFace().getOracleText(), printed);
                     Card card = Card.fromPaperCard(paper, p);
@@ -49,8 +50,8 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                     assertEquals(card.isInstant(), instant);
                     assertEquals(card.isSorcery(), !instant);
                     String expected = switch (core) {
-                        case Healing -> "{1}{W}";
-                        case Dampen -> "{U}";
+                        case Healing -> instant ? "{1}{W}" : "{W}";
+                        case Dampen -> instant ? "{1}{U}" : "{U}";
                         case Dread -> instant ? "{2}{B}" : "{B}";
                         case Ember -> instant ? "{2}{R}" : "{1}{R}";
                         case Growth -> instant ? "{1}{G}" : "{G}";
@@ -75,13 +76,22 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                             spell.getTargets().add(foe);
                             addCardToZone("Forest", foe, ZoneType.Hand);
                         }
-                        case Healing -> assertFalse(spell.usesTargeting());
+                        case Healing -> {
+                            assertTrue(spell.canTarget(p) && spell.canTarget(foe));
+                            assertTrue(spell.canTarget(bear));
+                            spell.getTargets().add(bear);
+                        }
                     }
                     spell.setHostCard(game.getAction().moveToStack(card, spell));
                     game.getStack().add(spell);
                     resolveTriggers(game);
                     switch (core) {
-                        case Healing -> assertEquals(p.getLife(), life + (mastered ? 6 : 4));
+                        case Healing -> {
+                            assertEquals(p.getLife(), life + (mastered ? 6 : 4));
+                            castSpell(foe, "Shock", bear);
+                            assertTrue(bear.isInPlay());
+                            assertEquals(bear.getDamage(), 1);
+                        }
                         case Dampen -> {
                             assertEquals(bear.getNetPower(), mastered ? -3 : -1);
                             assertEquals(bear.getNetToughness(), 2);
@@ -92,8 +102,8 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                         }
                         case Ember -> assertEquals(foe.getLife(), enemyLife - (mastered ? 4 : 3));
                         case Growth -> {
-                            assertEquals(bear.getNetPower(), mastered ? 5 : 4);
-                            assertEquals(bear.getNetToughness(), mastered ? 5 : 4);
+                            assertEquals(bear.getNetPower(), mastered ? 6 : 4);
+                            assertEquals(bear.getNetToughness(), mastered ? 6 : 4);
                         }
                     }
                     assertEquals(settle(game, battle).getOrDefault(core.masteryFeat(), 0).intValue(), 1);
@@ -114,11 +124,12 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
                 var build = new InvocationBuild(core, true, false, null)
                         .with(Split, mastered).with(Amplify, mastered).with(Glimpse, mastered);
                 boolean growth = core == InvocationCore.Growth;
-                int amount = growth ? (mastered ? 4 : 1) : (mastered ? 5 : 2);
+                int amount = growth ? (mastered ? 3 : 1) : (mastered ? 4 : 2);
                 assertEquals(build.magnitude(), amount);
                 var card = Card.fromPaperCard(build.card(), p);
                 p.getZone(ZoneType.Hand).add(card);
-                assertEquals(card.getManaCost().toString(), growth ? "{3}{G}" : "{2}{U}");
+                assertEquals(card.getManaCost().toString(), growth
+                        ? (mastered ? "{3}{G}" : "{4}{G}") : (mastered ? "{3}{U}" : "{4}{U}"));
                 var spell = card.getSpells().get(0);
                 spell.setActivatingPlayer(p);
                 assertEquals(spell.getMinTargets(), 0);
@@ -200,27 +211,36 @@ public class AdventureInvocationTest extends ChampionGameTestBase {
         for (var core : InvocationCore.values()) {
             for (int i = 0; i < 4; i++) {
                 var bare = new InvocationBuild(core, i % 2 == 1, i >= 2, null);
+                if (core.supports(false) && core.supports(true)) {
+                    assertNotEquals(bare.cost(false), bare.cost(true), core.name());
+                }
                 if (!core.supports(i % 2 == 1)) {
                     assertEquals(bare.instant(), i % 2 == 0);
                     assertEquals(bare.cost(i % 2 == 1), "");
                     continue;
                 }
-                boolean creatures = Split.supports(core);
+                boolean splittable = Split.supports(core);
                 int cmc = bare.card().getMainFace().getManaCost().getCMC();
-                if (!creatures) assertThrows(IllegalArgumentException.class, () -> bare.with(Split, false));
-                for (int split = 0; split <= (creatures ? 2 : 0); split++) {
+                if (!splittable) assertThrows(IllegalArgumentException.class, () -> bare.with(Split, false));
+                for (int split = 0; split <= (splittable ? 2 : 0); split++) {
                     for (int amplify = 0; amplify <= 2; amplify++) {
                         for (int glimpse = 0; glimpse <= 2; glimpse++) {
                             var build = bare;
                             if (split > 0) build = build.with(Split, split == 2);
                             if (amplify > 0) build = build.with(Amplify, amplify == 2);
                             if (glimpse > 0) build = build.with(Glimpse, glimpse == 2);
-                            int m = bare.magnitude() + amplify - (split == 1 ? 1 : 0) - (glimpse == 1 ? 1 : 0);
+                            int m = bare.magnitude() + amplify - (split > 0 ? 1 : 0) - (glimpse == 1 ? 1 : 0);
                             assertEquals(build.magnitude(), m);
                             var paper = build.card();
+                            if (!build.hasEffect()) {
+                                assertEquals(core, InvocationCore.Thirst);
+                                assertEquals(m, 0);
+                                assertTrue(paper.getMainFace().getOracleText().contains("No effect"));
+                                continue;
+                            }
                             var card = Card.fromPaperCard(paper, p);
                             assertEquals(card.getCMC(), cmc
-                                    + (split > 0 ? 1 : 0) + (amplify > 0 ? 1 : 0));
+                                    + (split > 0 ? 3 - split : 0) + (amplify > 0 ? 1 : 0));
                             assertEquals(card.getManaCost().toString(), build.cost(build.instant()));
                             String text = paper.getMainFace().getOracleText();
                             assertEquals(card.isInstant(), bare.instant());

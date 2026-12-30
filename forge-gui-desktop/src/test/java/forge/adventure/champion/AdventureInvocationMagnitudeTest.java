@@ -22,9 +22,11 @@ public class AdventureInvocationMagnitudeTest {
     @Test
     public void reversingLifeKeepsTheSamePlayerAndPreservesFixedEffects() {
         var healing = effect(Healing, -2);
-        assertEquals(healing.text(), "You lose 4 life.");
-        assertEquals(healing.description(), "You lose -2M (4) life.");
-        assertTrue(healing.steps().get(0).startsWith("LoseLife | Defined$ You"));
+        assertTrue(healing.text().endsWith("You lose 4 life."));
+        assertTrue(healing.description().endsWith("You lose -2M (4) life."));
+        assertTrue(healing.steps().get(0).startsWith("PreventDamage"));
+        assertTrue(healing.steps().get(1).startsWith("LoseLife | Defined$ You"));
+        assertEquals(effect(Healing, 0).steps().size(), 1);
         var dread = effect(Dread, -2);
         assertEquals(dread.text(), "Target opponent discards a card and gains 2 life.");
         assertEquals(dread.description(), "Target opponent discards a card and gains -M (2) life.");

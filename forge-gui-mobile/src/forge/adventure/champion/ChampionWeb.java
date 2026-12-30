@@ -87,8 +87,8 @@ public final class ChampionWeb {
         return overview(List.of(InvocationCore.values()));
     }
 
-    public static ChampionWeb shapes() {
-        return overview(InvocationModifier.SHAPES);
+    public static ChampionWeb modifiers(InvocationModifier.Slot slot) {
+        return overview(InvocationModifier.parts(slot));
     }
 
     private static ChampionWeb overview(List<? extends SoulforgePart> parts) {
@@ -199,7 +199,7 @@ public final class ChampionWeb {
         for (int i = 0; i < 5; i++) lanes.add(new ArrayList<>());
         List<SoulforgePart> central = new ArrayList<>();
         List<? extends SoulforgePart> parts = center instanceof ChampionPart part
-                ? ChampionPart.in(part.slot()) : center instanceof InvocationModifier ? InvocationModifier.SHAPES
+                ? ChampionPart.in(part.slot()) : center instanceof InvocationModifier mod ? InvocationModifier.parts(mod.slot)
                 : List.of(InvocationCore.values());
         for (SoulforgePart other : parts) {
             if (other.parents().contains(center.name()) || center.parents().contains(other.name())) {

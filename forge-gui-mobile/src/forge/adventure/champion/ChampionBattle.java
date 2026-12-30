@@ -123,8 +123,9 @@ public final class ChampionBattle {
 
         private void recordSpell(SpellAbility spell) {
             Card card = spell.getHostCard();
-            // Count a spell once across its modes. Targeting the same creature twice isn't Split.
-            Set<Integer> creatures = new HashSet<>();
+            // Count distinct targets across modes. Split also works on noncreature permanents.
+            Set<Integer> permanents = new HashSet<>();
+            int creatures = 0;
             boolean friendly = false, opposing = false, onStack = false, inCombat = false;
             var combat = player.getGame().getCombat();
             for (var targets : spell.getAllTargetChoices()) {
@@ -132,8 +133,9 @@ public final class ChampionBattle {
                     if (target.isSpell()) onStack = true;
                 }
                 for (Card target : targets.getTargetCards()) {
-                    if (!target.isCreature() || !target.isInPlay()) continue;
-                    creatures.add(target.getId());
+                    if (!target.isInPlay() || !permanents.add(target.getId())) continue;
+                    if (!target.isCreature()) continue;
+                    creatures++;
                     if (combat != null && (combat.isAttacking(target) || combat.isBlocking(target))) inCombat = true;
                     if (target.getController() == player) friendly = true;
                     else if (target.getController().isOpponentOf(player)) opposing = true;
@@ -143,7 +145,8 @@ public final class ChampionBattle {
             if (friendly) add(Feat.HEROIC, 1);
             if (opposing) add(Feat.OPP_TARGET, 1);
             if (onStack) add(Feat.STACK_TARGET, 1);
-            if (creatures.size() >= 2) add(Feat.MULTI_TARGET, 1);
+            if (permanents.size() >= 2) add(Feat.MULTI_PERMANENT, 1);
+            if (creatures >= 2) add(Feat.MULTI_TARGET, 1);
             var phase = player.getGame().getPhaseHandler();
             if (spellTurn != phase.getTurn()) {
                 spellTurn = phase.getTurn();
@@ -397,7 +400,10 @@ public final class ChampionBattle {
                 if (++lands == 2) add(Feat.SECOND_LAND, 1);
             }
             if (state.isCreature() && from == ZoneType.Exile && !event.card().isToken()) add(Feat.FROM_EXILE, 1);
-            if (state.isCreature() && event.card().isToken()) add(Feat.TOKEN, 1);
+            if (event.card().isToken()) {
+                if (state.isCreature()) add(Feat.TOKEN, 1);
+                if (state.isArtifact()) add(Feat.ARTIFACT_TOKEN, 1);
+            }
             if (state.isCreature() && from == ZoneType.Graveyard && mine(event.from().player())
                     && !event.card().isToken()) add(Feat.REVIVE, 1);
         }
