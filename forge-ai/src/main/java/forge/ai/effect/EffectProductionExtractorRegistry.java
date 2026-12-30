@@ -3,6 +3,7 @@ package forge.ai.effect;
 import java.util.ArrayList;
 import java.util.List;
 
+import forge.game.ability.ApiType;
 import forge.game.card.Card;
 import forge.game.player.Player;
 import forge.game.spellability.SpellAbility;
@@ -74,6 +75,15 @@ final class EffectProductionExtractorRegistry {
 
     static List<EffectProduction> extract(final Player evaluatingAi, final Card source,
             final SpellAbility ability) {
+        // KnownCastProductionExtractor already values the activation, including possible
+        // equip targets. No extractor here models attachment itself. Avoid repeating that
+        // preview per event family, but still inspect extra costs and follow-up effects.
+        if (ability.getApi() == ApiType.Attach && ability.isEquip()
+                && ability.getSubAbility() == null && ability.getAdditionalAbilities().isEmpty()
+                && ability.getAdditionalAbilityLists().isEmpty()
+                && ability.getPayCosts() != null && ability.getPayCosts().isOnlyManaCost()) {
+            return List.of();
+        }
         final List<EffectProduction> productions = new ArrayList<>();
         for (final EffectProductionExtractor extractor : EXTRACTORS) {
             productions.addAll(extractor.extract(evaluatingAi, source, ability));

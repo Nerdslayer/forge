@@ -1,5 +1,6 @@
 package forge.ai.effect;
 
+import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -7,12 +8,58 @@ import forge.ai.AITest;
 import forge.game.Game;
 import forge.game.ability.AbilityFactory;
 import forge.game.card.Card;
+import forge.game.cost.Cost;
 import forge.game.player.Player;
+import forge.game.spellability.AbilitySub;
 import forge.game.spellability.SpellAbility;
 import forge.game.zone.ZoneType;
 
 /** Semantic checks for bounded activated-ability opportunity estimates. */
 public class ActivatedAbilityUseEvaluatorTest extends AITest {
+    @Test
+    public void ordinaryEquipKeepsItsActivationWithoutRepeatingTargetPreviews() {
+        final Game game = initAndCreateGame();
+        final Player ai = game.getPlayers().get(1);
+        final Player opponent = game.getPlayers().get(0);
+        ai.setTeam(0);
+        opponent.setTeam(1);
+        addCard("Plains", opponent);
+        addCard("Grizzly Bears", opponent);
+        final Card gear = addCard("Bonesplitter", opponent);
+        final SpellAbility equip = Mockito.spy(gear.getSpellAbilities().stream()
+                .filter(SpellAbility::isEquip).findFirst().orElseThrow());
+
+        Assert.assertTrue(KnownCastProductionExtractor.extract(ai, opponent, false).stream()
+                .anyMatch(p -> p.source() == gear && p.type() == EffectType.SPELL_OR_ABILITY_CAST
+                        && p.expectedBatches() > 0));
+        Assert.assertTrue(EffectProductionExtractorRegistry.extract(ai, gear, equip).isEmpty());
+        Mockito.verify(equip, Mockito.never()).copy(gear, false);
+    }
+
+    @Test
+    public void equipCostsAndFollowUpEffectsStillProduceEvents() {
+        final Game game = initAndCreateGame();
+        final Player ai = game.getPlayers().get(1);
+        final Player opponent = game.getPlayers().get(0);
+        ai.setTeam(0);
+        opponent.setTeam(1);
+        addCard("Plains", opponent);
+        addCard("Grizzly Bears", opponent);
+        addCardToZone("Forest", opponent, ZoneType.Library);
+        final Card gear = addCard("Bonesplitter", opponent);
+        final SpellAbility equip = gear.getSpellAbilities().stream()
+                .filter(SpellAbility::isEquip).findFirst().orElseThrow();
+        final SpellAbility payLife = equip.copy(gear, false);
+        payLife.setPayCosts(new Cost("PayLife<2>", true));
+        Assert.assertTrue(EffectProductionExtractorRegistry.extract(ai, gear, payLife).stream()
+                .anyMatch(p -> p.type() == EffectType.LIFE_LOST));
+
+        equip.setSubAbility((AbilitySub) AbilityFactory.getAbility(
+                "DB$ Draw | Defined$ You | NumCards$ 1", gear));
+        Assert.assertTrue(EffectProductionExtractorRegistry.extract(ai, gear, equip).stream()
+                .anyMatch(p -> p.type() == EffectType.CARD_DRAWN));
+    }
+
     @Test
     public void additionalLandProbabilityUsesOnlyPublicHandSize() {
         final Game game = initAndCreateGame();
