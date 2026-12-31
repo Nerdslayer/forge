@@ -192,7 +192,7 @@ final class SoulforgePreview {
         g.fill(x, y, w, 1, BORDER);
         g.icon("diamond", x + w / 2, y, 16, GOLD, 1);
         float titleSpace = w - (progress.visible(part) && !complete ? 352 : 220);
-        g.heading(part.name(), x + 20, y + 13, titleSpace, 38, 26, tint(part.color()), Align.left);
+        g.heading(part.name() + "  ·  " + part.stage(), x + 20, y + 13, titleSpace, 38, 23, tint(part.color()), Align.left);
         float extra = requirements == null ? 0 : requirements.extraHeight();
         g.paragraph(effect(part, mastery, equipped), x + 21, y + 62, w - 42, h - 140 - extra, 15, CREAM, false);
 

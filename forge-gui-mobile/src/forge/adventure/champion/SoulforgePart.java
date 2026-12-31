@@ -9,6 +9,9 @@ public sealed interface SoulforgePart permits ChampionPart, InvocationPart {
     String key();
     char color();
     String icon();
+
+    /** Expected Adventure progression tier. */
+    String stage();
     WinGoal unlockGoal();
     WinGoal masteryGoal();
 

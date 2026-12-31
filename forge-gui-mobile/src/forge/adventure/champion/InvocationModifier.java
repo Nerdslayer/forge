@@ -131,7 +131,7 @@ public enum InvocationModifier implements InvocationPart {
     Blessing(Slot.Catalyst, 'W', at(202, 0), "cross", change(0, 0), change(0, 0),
             WinGoal.goal("HEAL:2", 5, 0), WinGoal.goal("LIFE_ABOVE_START:6", 15, 6), Amplify),
     Choir(Slot.Catalyst, 'W', at(344, -17), "trumpet", change(1, 0), change(0, 0),
-            WinGoal.goal("TOKEN:3", 10, 1), WinGoal.goal("CONVOKE", 25, 9), Blessing),
+            WinGoal.goal("TOKEN:6", 30, 9), WinGoal.goal("CONVOKE", 50, 18), Blessing),
     VotiveRite(Slot.Catalyst, 'W', at(344, 17), "Guardian", change(0, 1), change(0, 2),
             WinGoal.goal("TAP_ABILITY", 10, 1), WinGoal.goal("VIGILANCE:2", 25, 9), Blessing),
     Afterglow(Slot.Catalyst, 'W', at(484, 16), "Angel", change(2, -1), change(1, 0),
@@ -153,7 +153,7 @@ public enum InvocationModifier implements InvocationPart {
     DeathKnell(Slot.Catalyst, 'B', at(200, 0), "skull", change(0, 0), change(0, 0),
             WinGoal.goal("DEATHS_IN_TURN:3", 5, 0), WinGoal.goal("FOE_DEATH:3", 15, 7), Amplify),
     BuriedFuel(Slot.Catalyst, 'B', at(344, -17), "scythe", change(1, 0), change(0, 0),
-            WinGoal.goal("GRAVE_SIZE:6", 10, 1), WinGoal.goal("DELVE", 25, 9), DeathKnell),
+            WinGoal.goal("GRAVE_SIZE:9", 30, 9), WinGoal.goal("DELVE", 50, 18), DeathKnell),
     BloodInk(Slot.Catalyst, 'B', at(344, 17), "bat", change(0, 1), change(0, 2),
             WinGoal.goal("OWN_LIFE_LOSS:3", 10, 2), WinGoal.goal("OWN_LIFE_LOSS:4", 25, 10), DeathKnell),
     Offering(Slot.Catalyst, 'B', at(484, 16), "fang", change(-1, 1), change(-2, 2),
@@ -405,15 +405,15 @@ public enum InvocationModifier implements InvocationPart {
                     Cinders, Provisions, Blessing, Flow, DeathKnell, Warpath, Instinct -> "Early";
             case GrandScale, HighGround, Banish, Rebuttal, Silt, Precision, Salvage, Volley, Wayfinding, Lasting,
                     Bloodline, Escort, Reveille, Exchange, Riptide, BloodPrice, Pallbearer, Spoils, WarDrums, Scouting,
-                    Pathbreaker, Condense, Choir, VotiveRite, Ingenuity, MnemonicEcho, BuriedFuel, BloodInk, Kindling,
+                    Pathbreaker, Condense, VotiveRite, Ingenuity, MnemonicEcho, BloodInk, Kindling,
                     Overcharge, Uproot, Canopy, Contingency, Runeweave, Casework, Levy, TwinTide, Lattice,
                     Gravewind, SiegeDrill -> "Mid";
             case Selective, Sealed, GraveClaim, Crescendo, SpiritBell, Insight, Sift, Toll, Virulence, Crossfire,
                     Flashpoint, Propagation, Streamline, Afterglow, Refrain, Offering, ChainReaction, DeepRoots,
                     Resonator, Deepwater, Ransom ->
                     "Late";
-            case Tempest, Chorus, Standard, EchoingLife, DawnPrism, TidePrism, DuskPrism, FlamePrism, GrovePrism, Stormcall ->
-                    "Apex";
+            case Tempest, Chorus, Standard, EchoingLife, Choir, BuriedFuel, DawnPrism, TidePrism, DuskPrism,
+                    FlamePrism, GrovePrism, Stormcall -> "Apex";
         };
     }
 

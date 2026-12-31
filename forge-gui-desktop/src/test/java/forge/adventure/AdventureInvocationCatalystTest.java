@@ -26,6 +26,7 @@ import org.testng.annotations.Test;
 
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import static forge.adventure.champion.InvocationCore.*;
 import static forge.adventure.champion.InvocationModifier.*;
@@ -226,6 +227,39 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
                 default -> throw new AssertionError(part);
             }
         }
+    }
+
+    @Test
+    public void apexPaymentCatalystsRequireSeparateResourceAndKeywordWins() {
+        var progress = new Soulforge().progress();
+        var buyer = mock(AdventurePlayer.class);
+        when(buyer.getShards()).thenReturn(100);
+        qualify(progress, Blessing, Blessing.target());
+        qualify(progress, DeathKnell, DeathKnell.target());
+        var resources = Map.of(Feat.TOKEN, 6, Feat.GRAVE_SIZE, 9);
+        var casts = Map.of(Feat.CONVOKE, 1, Feat.DELVE, 1);
+        progress.record(Map.of(Feat.TOKEN, 5, Feat.GRAVE_SIZE, 8), true);
+        progress.record(resources, false);
+        wins(progress, 29, resources);
+        for (var part : List.of(Choir, BuriedFuel)) {
+            assertEquals(part.stage(), "Apex");
+            assertEquals(progress.count(part), 29);
+            assertFalse(progress.ready(part));
+        }
+        progress.record(resources, true);
+        progress.record(casts, true);
+        for (var part : List.of(Choir, BuriedFuel)) {
+            assertTrue(progress.purchase(buyer, part, false));
+            assertEquals(progress.count(part), 0);
+        }
+        wins(progress, 49, casts);
+        assertFalse(progress.ready(Choir));
+        assertFalse(progress.ready(BuriedFuel));
+        progress.record(Map.of(Feat.CONVOKE, 1), true);
+        assertTrue(progress.ready(Choir));
+        assertFalse(progress.ready(BuriedFuel));
+        progress.record(Map.of(Feat.DELVE, 1), true);
+        assertTrue(progress.ready(BuriedFuel));
     }
 
     @Test

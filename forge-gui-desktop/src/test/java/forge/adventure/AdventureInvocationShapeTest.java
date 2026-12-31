@@ -117,7 +117,7 @@ public class AdventureInvocationShapeTest extends ChampionGameTestBase {
                     assertTrue(a.distance() > b.distance(), part.label());
                 }
             }
-            for (var link : ChampionWeb.focus(part).links()) {
+            for (var link : web.connections(part)) {
                 assertTrue(neighbors.remove((link.from().part() == part ? link.to() : link.from()).part().name()));
             }
             assertTrue(neighbors.isEmpty());

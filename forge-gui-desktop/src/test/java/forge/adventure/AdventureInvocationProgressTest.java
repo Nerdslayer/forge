@@ -186,8 +186,7 @@ public class AdventureInvocationProgressTest extends ChampionGameTestBase {
                 var b = web.node(other);
                 assertTrue(Math.hypot(node.x() - b.x(), node.y() - b.y()) > 68, core.label() + " / " + other.label());
             }
-            var focused = ChampionWeb.focus(core);
-            for (var link : focused.links()) {
+            for (var link : web.connections(core)) {
                 var other = link.from().part() == core ? link.to() : link.from();
                 assertTrue(neighbors.remove(other.part().name()));
             }

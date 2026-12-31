@@ -22,15 +22,17 @@ public final class ChampionWeb {
 
     private final Map<String, Node> nodes = new LinkedHashMap<>();
     private final List<Link> links = new ArrayList<>();
-    private final double[] boundaries = new double[5];
+    private final Map<String, List<Link>> connections = new HashMap<>();
 
-    private ChampionWeb() {
-        for (int i = 0; i < boundaries.length; i++) boundaries[i] = (i + .5) * SECTOR;
+    private ChampionWeb() {}
+
+    public double boundary(int color) {
+        return (Math.floorMod(color, 5) + .5) * SECTOR;
     }
 
-    /** Clockwise edge in radians from the top. Focus mode lends space to crowded colors. */
-    public double boundary(int color) {
-        return boundaries[Math.floorMod(color, boundaries.length)];
+    /** All incident links, including long cross-color paths omitted from the overview. */
+    public List<Link> connections(SoulforgePart part) {
+        return connections.getOrDefault(part.name(), List.of());
     }
 
     public Iterable<Node> nodes() {
@@ -180,101 +182,17 @@ public final class ChampionWeb {
             Node to = web.node(child);
             for (String name : child.parents()) {
                 Node from = web.nodes.get(name);
+                Link link = new Link(from, to);
+                web.connections.computeIfAbsent(name, key -> new ArrayList<>()).add(link);
+                web.connections.computeIfAbsent(child.name(), key -> new ArrayList<>()).add(link);
                 SoulforgePart parent = from.part;
                 if (parent.color() == child.color() || (parent instanceof InvocationModifier && parent.central()
                         && to.distance() <= 320) || (side(parent, child) != 0 && child.parents().size() <= 2
                         && Math.hypot(from.x - to.x, from.y - to.y) <= (child.position() == null ? 265 : 380))) {
-                    web.links.add(new Link(from, to));
+                    web.links.add(link);
                 }
             }
         }
         return web;
-    }
-
-    /** In focus coordinates the center is (0,0) and each axis extends to ±1. */
-    public static ChampionWeb focus(SoulforgePart center) {
-        ChampionWeb web = new ChampionWeb();
-        web.place(center, 0, 0);
-        List<List<SoulforgePart>> lanes = new ArrayList<>();
-        for (int i = 0; i < 5; i++) lanes.add(new ArrayList<>());
-        List<SoulforgePart> central = new ArrayList<>();
-        List<? extends SoulforgePart> parts = center instanceof ChampionPart part
-                ? ChampionPart.in(part.slot()) : center instanceof InvocationModifier mod ? InvocationModifier.parts(mod.slot)
-                : List.of(InvocationCore.values());
-        for (SoulforgePart other : parts) {
-            if (other.parents().contains(center.name()) || center.parents().contains(other.name())) {
-                if (other.central()) central.add(other);
-                else lanes.get(sector(other)).add(other);
-            }
-        }
-        // A neutral neighbor uses an otherwise free direction, with its own white rim.
-        for (SoulforgePart part : central) {
-            lanes.stream().min(Comparator.comparingInt(List::size)).orElseThrow().add(part);
-        }
-        // Space the spokes along the perimeter, not by equal angle. On the short edge of a
-        // rectangular map, equal angles bunch labels together near the middle of the edge.
-        List<Integer> order = new ArrayList<>();
-        for (int i = 0; i < lanes.size(); i++) {
-            if (!lanes.get(i).isEmpty()) order.add(i);
-        }
-        order.sort(Comparator.comparingInt((Integer i) -> lanes.get(i).size()).reversed());
-        int[] starts = new int[5];
-        int places = 14;
-        while (!placeLanes(lanes, order, starts, places)) places += 2;
-        for (int i : order) {
-            List<SoulforgePart> lane = lanes.get(i);
-            double first = spoke(starts[i], places);
-            double last = spoke(starts[i] + lane.size() - 1, places);
-            int previous = (i + 4) % 5;
-            web.boundaries[previous] = Math.min(web.boundaries[previous], first - .1 + (i == 0 ? Math.PI * 2 : 0));
-            web.boundaries[i] = Math.max(web.boundaries[i], last + .1);
-            for (int j = 0; j < lane.size(); j++) {
-                SoulforgePart part = lane.get(j);
-                double angle = spoke(starts[i] + j, places);
-                web.radial(part, angle, 1 / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle))));
-                Node selected = web.node(center), other = web.node(part);
-                web.links.add(center.parents().contains(part.name()) ? new Link(other, selected) : new Link(selected, other));
-            }
-        }
-        return web;
-    }
-
-    // Four intervals along the wide edges, three along the short ones. Keep the angle unwrapped
-    // when white runs past twelve o'clock so neighboring color boundaries remain ordered.
-    private static double spoke(int position, int places) {
-        double offset = position * 14.0 / places;
-        boolean left = offset > 7;
-        double t = left ? 14 - offset : offset;
-        double angle = t <= 2 ? Math.atan(t / 2) : t <= 5 ? Math.atan2(1, (3.5 - t) / 1.5)
-                : Math.PI - Math.atan((7 - t) / 2);
-        return left ? Math.PI * 2 - angle : angle;
-    }
-
-    private static boolean placeLanes(List<List<SoulforgePart>> lanes, List<Integer> order, int[] starts, int places) {
-        for (int i : order) {
-            int size = lanes.get(i).size();
-            if (size > places / 2) return false;
-            int ideal = (int) Math.round(i * places / 5.0 - (size - 1) / 2.0);
-            boolean found = false;
-            for (int attempt = 0; attempt <= places / 2; attempt++) {
-                int position = ideal + (attempt % 2 == 0 ? attempt / 2 : -(attempt + 1) / 2);
-                boolean fits = true;
-                for (int other : order) {
-                    if (other == i) break;
-                    int gap = Math.floorMod(position - starts[other], places);
-                    if (gap < lanes.get(other).size() || gap + size > places) {
-                        fits = false;
-                        break;
-                    }
-                }
-                if (fits) {
-                    starts[i] = position;
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) return false;
-        }
-        return true;
     }
 }

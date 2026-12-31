@@ -20,10 +20,26 @@ final class InvocationPanel {
     final boolean compatible, showModifier, chooseModifier, hasMatches;
     final InvocationModifier.Slot web;
     final int fitCount;
-    final int ready, owned;
+    final int owned;
     private final ChampionProgress progress;
     private final String effect, modifierDetail;
     private final String requirement;
+
+    /** Preview exactly one slot against the deck, even when jumping between search results. */
+    static InvocationBuild preview(InvocationBuild equipped, InvocationPart part, boolean rank) {
+        if (part instanceof InvocationCore core) return equipped.withCore(core, rank);
+        var modifier = (InvocationModifier) part;
+        return equipped.fits(modifier) ? equipped.with(modifier, rank) : equipped;
+    }
+
+    static List<String> displaced(InvocationBuild equipped, InvocationBuild change, InvocationModifier.Slot edited) {
+        List<String> removed = new ArrayList<>();
+        for (var slot : InvocationModifier.Slot.values()) {
+            var old = equipped.part(slot);
+            if (slot != edited && old != null && !change.has(old)) removed.add(old.label());
+        }
+        return removed;
+    }
 
     InvocationPanel(InvocationBuild equipped, InvocationBuild view, ChampionProgress progress, InvocationModifier modifier,
                     InvocationModifier.Slot web, boolean debug) {
@@ -38,25 +54,22 @@ final class InvocationPanel {
         var card = view.card();
         preview = new SoulforgePreview(card, !view.equals(equipped));
         List<String> matches = new ArrayList<>();
-        int pending = 0, unlocked = 0, fits = 0;
+        int unlocked = 0, fits = 0;
         for (InvocationCore core : InvocationCore.values()) {
-            if (progress.ready(core)) pending++;
             if (web == null && progress.unlocked(core)) unlocked++;
             if (showModifier && (debug || progress.visible(core)) && modifier.supports(core)) matches.add(core.label());
         }
         for (InvocationModifier part : InvocationModifier.values()) {
-            if (progress.ready(part)) pending++;
             if (part.slot == web) {
                 if (progress.unlocked(part)) unlocked++;
                 if ((debug || progress.visible(part)) && view.highlights(part)) fits++;
             }
         }
-        ready = pending;
         owned = unlocked;
         fitCount = fits;
         hasMatches = !matches.isEmpty();
         boolean catalyst = showModifier && compatible && web == InvocationModifier.Slot.Catalyst && view.has(modifier);
-        // Show a payment or keyword only once. In the focused web we can quote the exact recast cost.
+        // Show a payment or keyword only once. The selected part can quote the exact recast cost.
         if (catalyst && modifier == InvocationModifier.MnemonicEcho) {
             modifierDetail = card.catalystRules() + ". Recast once from your graveyard.";
         } else if (catalyst && modifier == InvocationModifier.ChainReaction) {
@@ -153,35 +166,6 @@ final class InvocationPanel {
             g.text(have + " / " + goal, x + w - 289, sy, 70, 28, 14, color, Align.right);
             g.fill(x + 22, sy + 35, w - 241, 6, INK);
             g.fill(x + 22, sy + 35, (w - 241) * have / goal, 6, color);
-        }
-    }
-
-    void drawPart(SoulforgeSkin g, InvocationModifier.Slot slot, float x, float y, float w, float h) {
-        var part = slot == null ? view.core() : view.part(slot);
-        boolean active = part != null;
-        String name = part == null ? "Choose" : part.label();
-        String icon = part == null ? "web" : part.icon();
-        int color = !active ? PAPER : progress.unlocked(part) ? MINT : GOLD;
-        float cy = y + h / 2;
-        g.icon(icon, x + 21, cy, Math.min(h - 3, 25), color, 1);
-        int slotColor = (chooseModifier ? slot == web : selected == part) ? GOLD : FAINT;
-        String label = slot == null ? "Core" : slot.name();
-        boolean crown = active && view.usesMastery(part);
-        boolean ready = part != null && progress.ready(part);
-        float right = x + w - 12;
-        if (ready || crown) {
-            g.icon(ready ? "ready" : "master", right - 9, cy, 18, ready ? ICE : GOLD, 1);
-            right -= 23;
-        }
-        if (active) {
-            // Stack the slot and stage above the full name so long names never run into the slot label.
-            float textW = right - x - 42;
-            g.text(label + "  ·  " + part.stage(), x + 42, y, textW, h * .46f, Math.min(11, h * .29f), slotColor, Align.left);
-            g.heading(name, x + 42, y + h * .43f, textW, h * .53f, Math.min(15, h * .37f), color, Align.left);
-            g.fill(x + 2, y + 3, 3, h - 6, color);
-        } else {
-            g.text(label, x + 42, y, 80, h, 14, slotColor, Align.left);
-            g.heading(name, x + 127, y, right - x - 127, h, 15, color, Align.right);
         }
     }
 

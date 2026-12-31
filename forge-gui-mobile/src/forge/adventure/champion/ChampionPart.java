@@ -15,6 +15,14 @@ public record ChampionPart(Slot slot, String name, char color, String icon, List
                            String key, Position position) implements SoulforgePart {
     public enum Slot { Body, Head, Arms, Legs, Essence }
 
+    /** The win tiers include prerequisite-only unlocks, whose unlock target is zero. */
+    @Override
+    public String stage() {
+        if (masteryTarget() >= 50) return "Apex";
+        if (masteryTarget() >= 35) return "Late";
+        return masteryTarget() >= 25 ? "Mid" : "Early";
+    }
+
     public static final String COLORS = "WUBRG";
     static final String COST_SYMBOLS = "X" + COLORS;
 

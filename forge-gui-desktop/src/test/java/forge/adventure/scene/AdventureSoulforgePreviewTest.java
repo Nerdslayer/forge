@@ -5,6 +5,7 @@ import forge.adventure.champion.ChampionCard;
 import forge.adventure.champion.ChampionPart;
 import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.champion.ChampionProgress;
+import forge.adventure.champion.Feat;
 import forge.adventure.champion.InvocationBuild;
 import forge.adventure.champion.InvocationCore;
 import forge.adventure.champion.InvocationModifier;
@@ -16,6 +17,7 @@ import org.testng.annotations.Test;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static forge.adventure.champion.ChampionPart.named;
@@ -109,6 +111,102 @@ public class AdventureSoulforgePreviewTest extends AITest {
         assertTrue(results(debug, "tap any color").contains(named("Prism Crest")));
         assertFalse(progress.visible(named("Phoenix")));
         assertFalse(progress.unlocked(named("Phoenix")));
+    }
+
+    @Test
+    public void slotAndTabBadgesIncludeUnequippedPartsWithoutDoubleCounting() {
+        var progress = new ChampionProgress();
+        for (int i = 0; i < 5; i++) progress.record(Map.of(Feat.LIFE, 4, Feat.HUMAN, 1), true);
+        var fresh = new SoulforgeStatus(progress);
+        assertEquals(fresh.champion.pending, progress.newCount(false));
+        assertEquals(fresh.invocation.pending, progress.newCount(true));
+        assertTrue(fresh.slot("Body").unread > 0);
+        assertTrue(fresh.slot("Core").unread > 0);
+        assertTrue(fresh.slot("Flourish").unread > 0);
+
+        for (int i = 0; i < 15; i++) progress.record(Map.of(Feat.HEAL, 3, Feat.MULTI_PERMANENT, 1), true);
+        var both = new SoulforgeStatus(progress);
+        assertTrue(both.slot("Shape").ready > 0);
+        assertTrue(both.slot("Flourish").ready > 0);
+        assertTrue(both.invocation.pending < both.invocation.unread + both.invocation.ready);
+        progress.markAllSeen(true);
+        var seen = new SoulforgeStatus(progress);
+        assertEquals(seen.invocation.unread, 0);
+        assertEquals(seen.invocation.pending, both.invocation.ready);
+        assertEquals(seen.champion.pending, both.champion.pending);
+    }
+
+    @Test
+    public void previewChangesOnlyTheSelectedSlotAndIdentifiesConflicts() {
+        var original = InvocationBuild.starter().with(InvocationModifier.Split, false)
+                .with(InvocationModifier.Glimpse, true);
+        var incompatible = InvocationPanel.preview(original, InvocationCore.Ember, false);
+        assertEquals(InvocationPanel.displaced(original, incompatible, null), List.of(InvocationModifier.Split.label()));
+        assertTrue(incompatible.usesMastery(InvocationModifier.Glimpse));
+        var compatible = InvocationPanel.preview(original, InvocationCore.Growth, false);
+        assertTrue(compatible.has(InvocationModifier.Split));
+        var added = InvocationPanel.preview(original, InvocationModifier.Amplify, true);
+        assertEquals(added.core(), original.core());
+        assertTrue(added.has(InvocationModifier.Split));
+        assertTrue(added.usesMastery(InvocationModifier.Amplify));
+        assertTrue(added.usesMastery(InvocationModifier.Glimpse));
+        assertSame(InvocationPanel.preview(incompatible, InvocationModifier.Split, true), incompatible);
+        assertEquals(InvocationPanel.preview(original, InvocationModifier.Glimpse, false),
+                original.with(InvocationModifier.Glimpse, false));
+    }
+
+    @Test
+    public void selectionKeepsTheFullWebAndAllowsZoomAndPanWithoutRevealingHiddenParts() {
+        var map = new SoulforgeMap();
+        var progress = new ChampionProgress();
+        map.update(0, 0, 1079, 632, Slot.Body, null, progress, null, false);
+        var unrelated = map.spot(named("Goblin"));
+        var part = named("Soldier");
+        assertNull(map.spot(named("Angel")));
+        map.update(0, 0, 1079, 480, Slot.Body, part, progress, null, false);
+        assertEquals(map.spot(unrelated.part).x, unrelated.x, .01f);
+        assertEquals(map.spot(unrelated.part).y, unrelated.y, .01f);
+        assertFalse(map.spot(unrelated.part).connected);
+        var hint = map.spot(named("Angel"));
+        assertTrue(hint.connected);
+        assertFalse(hint.known);
+        assertNotSame(map.hit(hint.x, hint.y), hint);
+        assertTrue(map.spot(named("Human")).connected);
+        assertNull(map.spot(named("Archangel")));
+        map.zoom(1.25f, 540, 240);
+        assertEquals(map.zoomPercent(), 125);
+        float x = map.spot(part).x;
+        map.pan(50, 0);
+        assertEquals(map.spot(part).x, x + 50, .01f);
+        map.update(0, 0, 1079, 632, Slot.Body, null, progress, null, false);
+        assertNull(map.spot(named("Angel")));
+        assertEquals(map.zoomPercent(), 125);
+
+        map.updateCores(0, 0, 1079, 440, InvocationCore.Healing, progress, InvocationBuild.starter(), true);
+        assertTrue(map.spot(InvocationCore.Relief).connected);
+        assertFalse(map.spot(InvocationCore.Ember).connected);
+        map.updateModifiers(0, 0, 1079, 440, InvocationModifier.Slot.Shape, InvocationModifier.Split, progress,
+                InvocationBuild.starter(), InvocationBuild.starter(), true);
+        assertTrue(map.spot(InvocationModifier.Curation).connected);
+        assertNotNull(map.spot(InvocationModifier.Sealed));
+    }
+
+    @Test
+    public void fullWebFitIncludesLongConnectionsUnderTheDetailsPanel() {
+        var progress = new ChampionProgress();
+        var map = new SoulforgeMap();
+        map.update(0, 0, 920, 632, Slot.Body, null, progress, null, true);
+        var part = named("Angel");
+        map.update(0, 0, 920, 400, Slot.Body, part, progress, null, true);
+        var distant = map.spot(named("Fallen Angel"));
+        assertTrue(distant.connected);
+        assertTrue(map.contains(distant.x, distant.y + distant.radius));
+        var selected = map.spot(part);
+        assertTrue(map.contains(selected.x, selected.y - selected.radius));
+        assertNotNull(map.spot(named("Goblin")));
+        assertTrue(selected.y < distant.y);
+        map.update(0, 0, 920, 632, Slot.Body, null, progress, null, true);
+        assertFalse(map.spot(distant.part).connected);
     }
 
     @Test
@@ -222,12 +320,13 @@ public class AdventureSoulforgePreviewTest extends AITest {
         var search = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, spell.core(), web, spell);
         assertEquals(search.groupLabel(), "Fits spell");
         assertEquals(results(search, "apex"), Set.of(InvocationModifier.TidePrism, InvocationModifier.GrovePrism,
-                InvocationModifier.Stormcall));
+                InvocationModifier.Stormcall, InvocationModifier.Choir, InvocationModifier.BuriedFuel));
         assertEquals(results(search, "apex blue"), Set.of(InvocationModifier.TidePrism));
         assertTrue(search.page(0).get(0).effect().startsWith("M = 4 - 1 + 0 (3)"));
         var plain = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, spell.core(), web,
                 spell.without(InvocationModifier.Insight));
-        assertEquals(results(plain, "apex"), Set.of(InvocationModifier.GrovePrism, InvocationModifier.Stormcall));
+        assertEquals(results(plain, "apex"), Set.of(InvocationModifier.GrovePrism, InvocationModifier.Stormcall,
+                InvocationModifier.Choir, InvocationModifier.BuriedFuel));
         assertEquals(results(plain, "storm"), Set.of(InvocationModifier.Stormcall));
         var limited = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.ALL, spell.core(), web, spell);
         assertTrue(results(limited, "apex").isEmpty());

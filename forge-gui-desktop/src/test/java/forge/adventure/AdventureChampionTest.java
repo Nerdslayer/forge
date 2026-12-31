@@ -960,7 +960,7 @@ public class AdventureChampionTest extends ChampionGameTestBase {
     }
 
     @Test
-    public void websExpandOutwardAndFocusPreservesAllConnections() {
+    public void websExpandOutwardAndSelectionPreservesAllConnections() {
         for (Slot slot : Slot.values()) {
             ChampionWeb overview = ChampionWeb.overview(slot);
             Set<String> shown = new HashSet<>();
@@ -982,12 +982,11 @@ public class AdventureChampionTest extends ChampionGameTestBase {
                 for (ChampionPart other : ChampionPart.in(slot)) {
                     if (other.parents().contains(part.name())) neighbors.add(other.name());
                 }
-                ChampionWeb focused = ChampionWeb.focus(part);
-                assertEquals(focused.node(part).distance(), 0f);
-                for (ChampionWeb.Link link : focused.links()) {
+                for (ChampionWeb.Link link : overview.connections(part)) {
+                    assertTrue(link.from() == node || link.to() == node);
                     var other = link.from().part() == part ? link.to() : link.from();
                     assertTrue(neighbors.remove(other.part().name()), part.name());
-                    if (!other.part().central()) assertInsideColor(focused, other);
+                    assertSame(other, overview.node(other.part()));
                 }
                 assertTrue(neighbors.isEmpty(), "Missing connections for " + part.name());
             }

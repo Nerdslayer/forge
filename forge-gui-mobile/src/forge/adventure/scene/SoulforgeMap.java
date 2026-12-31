@@ -11,7 +11,6 @@ import forge.adventure.champion.ChampionWeb.Node;
 import forge.adventure.champion.InvocationBuild;
 import forge.adventure.champion.InvocationCore;
 import forge.adventure.champion.InvocationModifier;
-import forge.adventure.champion.InvocationPart;
 import forge.adventure.champion.SoulforgePart;
 
 import java.util.EnumMap;
@@ -25,13 +24,14 @@ final class SoulforgeMap {
     private static final int[] STARTER_OFFSETS = {0, -4, 4, -8, 8};
 
     private static final class Camera {
-        float scale, dx, dy, fit;
+        float scale, dx, dy, fit, spread, centerY;
         SoulforgePart located;
     }
 
     static final class Spot {
         final SoulforgePart part;
         final boolean known;
+        boolean connected;
         float x, y, radius, labelX, labelY, labelWidth;
         Spot(SoulforgePart part, boolean known) {
             this.part = part;
@@ -55,7 +55,6 @@ final class SoulforgeMap {
     private boolean reveal;
     private SoulforgePart selected;
     boolean stars = true, crowns = true;
-    private float spread;
     float x, y, width, height;
 
     void reset() {
@@ -67,7 +66,7 @@ final class SoulforgeMap {
     void update(float left, float top, float w, float h, Slot slot, ChampionPart focus, ChampionProgress unlocks,
                 ChampionBuild.Pick picked, boolean debug) {
         matchingSpell = null;
-        web = focus == null ? webs.computeIfAbsent(slot, ChampionWeb::overview) : ChampionWeb.focus(focus);
+        web = webs.computeIfAbsent(slot, ChampionWeb::overview);
         camera = views.computeIfAbsent(slot, key -> new Camera());
         equipped = picked == null ? null : picked.part();
         equippedRank = picked != null && picked.mastered();
@@ -79,7 +78,7 @@ final class SoulforgeMap {
         matchingSpell = null;
         if (cores == null) cores = ChampionWeb.cores();
         if (coreCamera == null) coreCamera = new Camera();
-        web = focus == null ? cores : ChampionWeb.focus(focus);
+        web = cores;
         camera = coreCamera;
         equipped = build.core();
         equippedRank = build.mastered();
@@ -88,7 +87,7 @@ final class SoulforgeMap {
 
     void updateModifiers(float left, float top, float w, float h, InvocationModifier.Slot slot, InvocationModifier focus,
                          ChampionProgress unlocks, InvocationBuild build, InvocationBuild current, boolean debug) {
-        web = focus == null ? modifierWebs.computeIfAbsent(slot, ChampionWeb::modifiers) : ChampionWeb.focus(focus);
+        web = modifierWebs.computeIfAbsent(slot, ChampionWeb::modifiers);
         matchingSpell = current;
         camera = modifierCameras.computeIfAbsent(slot, key -> new Camera());
         equipped = build.part(slot);
@@ -106,44 +105,74 @@ final class SoulforgeMap {
         y = top;
         width = w;
         height = h;
-        // A short modifier branch can use the width of a landscape panel without crowding its hub.
-        spread = focus != null ? 1 : matchingSpell != null ? MathUtils.clamp(w / h * 1.12f, 1, 2.8f)
-                : MathUtils.clamp(w / h, 1, 1.45f);
+        // Opening a detail panel changes the clipping area, not the coordinates of the web.
+        if (camera.scale == 0) {
+            camera.spread = matchingSpell != null ? MathUtils.clamp(w / h * 1.12f, 1, 2.8f)
+                    : MathUtils.clamp(w / h, 1, 1.45f);
+        }
         progress = unlocks;
         reveal = debug;
+        boolean changed = selected != focus;
+        if (changed) camera.located = null;
         selected = focus;
         spots.clear();
         for (Node node : web.nodes()) {
-            boolean known = reveal || progress.visible(node.part());
-            if (known || selected != null) {
-                spots.put(node.part().name(), new Spot(node.part(), known));
+            SoulforgePart part = node.part();
+            if (reveal || progress.visible(part)) spots.put(part.name(), new Spot(part, true));
+        }
+        if (selected != null) {
+            for (var link : web.connections(selected)) {
+                SoulforgePart other = link.from().part() == selected ? link.to().part() : link.from().part();
+                // Reveal only the existence of an undiscovered neighbor, never its identity.
+                spots.computeIfAbsent(other.name(), key -> new Spot(other, false)).connected = true;
             }
         }
-        if (selected == null && (camera.scale == 0 || (camera.scale == camera.fit && camera.dx == 0 && camera.dy == 0))) fit();
-        else position();
+        boolean atHome = camera.scale == camera.fit && camera.dx == 0 && camera.dy == 0;
+        if (camera.scale == 0 || atHome && selected == null) {
+            fit();
+        } else {
+            position();
+            if (changed && selected != null) {
+                // Keep the web still unless the detail panel would cover a connection.
+                // Manual zoom and pan always take priority over fitting the neighborhood.
+                if (atHome && clippedConnection()) fit();
+                else keepVisible(spot(selected));
+            }
+        }
+    }
+
+    private boolean clippedConnection() {
+        for (Spot spot : spots.values()) {
+            if (spot.part != selected && !spot.connected) continue;
+            float r = spot.radius + 5;
+            if (!contains(spot.x - r, spot.y - r) || !contains(spot.x + r, spot.y + r)) return true;
+        }
+        return false;
     }
 
     void fit() {
-        if (selected != null) return;
         float extentX = 0, extentY = 0;
         for (Node node : web.nodes()) {
             SoulforgePart part = node.part();
             // Include the next playable step, but don't zoom out for a distant multi-color hint.
-            if (reveal || progress.unlocked(part) || progress.available(part)) {
-                extentX = Math.max(extentX, Math.abs(node.x()) * spread + 64);
+            Spot spot = spot(part);
+            if (reveal || progress.unlocked(part) || progress.available(part) || selected == part
+                    || spot != null && spot.connected) {
+                extentX = Math.max(extentX, Math.abs(node.x()) * camera.spread + 64);
                 extentY = Math.max(extentY, Math.abs(node.y()) + 72);
             }
         }
+        camera.centerY = height / 2;
         camera.scale = camera.fit = Math.min((width - 16) / (2 * extentX), (height - 16) / (2 * extentY));
         camera.dx = camera.dy = 0;
         camera.located = null;
         position();
     }
 
-    /** From a search or a focused branch, find the same part at a readable zoom in the full web. */
+    /** Center the part at a readable zoom without clearing its connections. */
     void locate(SoulforgePart part) {
         Spot found = spot(part);
-        if (selected != null || found == null || !found.known) return;
+        if (found == null || !found.known) return;
         // The tightly spaced colorless hub needs more room for the located Core's caption.
         camera.scale = Math.max(part instanceof InvocationCore && part.central() ? 1.6f : 1.03f, camera.fit);
         camera.located = part;
@@ -156,7 +185,6 @@ final class SoulforgeMap {
     }
 
     void zoom(float factor, float anchorX, float anchorY) {
-        if (selected != null) return;
         float next = MathUtils.clamp(camera.scale * factor, camera.fit * .5f, Math.max(2.2f, camera.fit * 3));
         float ratio = next / camera.scale;
         camera.dx += (anchorX - originX()) * (1 - ratio);
@@ -166,19 +194,23 @@ final class SoulforgeMap {
     }
 
     void pan(float dx, float dy) {
-        if (selected == null) {
-            camera.dx += dx;
-            camera.dy += dy;
-            position();
-        }
+        camera.dx += dx;
+        camera.dy += dy;
+        position();
+    }
+
+    private void keepVisible(Spot target) {
+        float dx = MathUtils.clamp(target.x, x + 65, x + width - 65) - target.x;
+        float dy = MathUtils.clamp(target.y, y + 62, y + height - 88) - target.y;
+        if (dx != 0 || dy != 0) pan(dx, dy);
     }
 
     private float originX() {
-        return x + width / 2 + (selected == null ? camera.dx : 0);
+        return x + width / 2 + camera.dx;
     }
 
     private float originY() {
-        return y + height / 2 + (selected == null ? camera.dy : -20);
+        return y + camera.centerY + camera.dy;
     }
 
     boolean contains(float px, float py) {
@@ -187,42 +219,26 @@ final class SoulforgeMap {
 
     private void position() {
         int central = 0;
-        for (Spot spot : spots.values()) if (spot.part.central()) central++;
+        for (Spot spot : spots.values()) if (spot.known && spot.part.central()) central++;
         for (Spot spot : spots.values()) {
             Node node = web.node(spot.part);
-            if (selected == null) {
-                boolean solo = central == 1 && spot.part.central();
-                spot.x = originX() + (solo ? 0 : node.x() * camera.scale * (spot.part.central() ? 1 : spread));
-                spot.y = originY() + (solo ? 0 : node.y() * camera.scale);
-                float radius = spot.part.central() ? 29 : spot.part.parents().isEmpty() ? 37 : camera.scale < .65f ? 36 : 31;
-                if (matchingSpell != null) radius = spot.part.central() ? 34 : 39;
-                spot.radius = MathUtils.clamp(radius * camera.scale, 8, 53);
-            } else {
-                spot.x = originX() + node.x() * (width / 2 - 75);
-                spot.y = originY() + node.y() * (height / 2 - 69);
-                spot.radius = spot.part == selected ? 48 : Math.min(32, (height - 138) * .08f);
-            }
+            boolean solo = central == 1 && spot.known && spot.part.central();
+            spot.x = originX() + (solo ? 0 : node.x() * camera.scale * (spot.part.central() ? 1 : camera.spread));
+            spot.y = originY() + (solo ? 0 : node.y() * camera.scale);
+            float radius = spot.part.central() ? 29 : spot.part.parents().isEmpty() ? 37 : camera.scale < .65f ? 36 : 31;
+            if (matchingSpell != null) radius = spot.part.central() ? 34 : 39;
+            spot.radius = MathUtils.clamp(radius * camera.scale, 8, 53);
             spot.labelWidth = 0;
         }
-        // Reserve the five starting labels before filling spare space with names on outer branches.
-        if (selected == null) {
-            Spot located = spot(camera.located);
-            if (located != null) placeLabel(located);
-            for (Spot spot : spots.values()) if (spot != located && spot.part.parents().isEmpty()) placeLabel(spot);
-            boolean showBranches = camera.scale >= .51f || spots.size() < 40;
-            for (Spot spot : spots.values()) {
-                if (spot == located || spot.part.parents().isEmpty()) continue;
-                // Keep discovered Hearts legible at the five tips, even when the full web is zoomed out.
-                if (showBranches || (spot.known && spot.part instanceof ChampionPart p && !p.base().discount().isEmpty())) placeLabel(spot);
-            }
-        } else {
-            for (Spot spot : spots.values()) {
-                boolean used = equipped == spot.part;
-                spot.labelY = spot.y + spot.radius + (spot.part == selected || used ? 8 : 4);
-                spot.labelWidth = spot.part == selected ? MathUtils.clamp(spot.part.label().length() * 13, 136, 220)
-                        : Math.min(136, (width - 150) / 4 - 6);
-                spot.labelX = spot.x - spot.labelWidth / 2;
-            }
+        Spot priority = spot(selected != null ? selected : camera.located);
+        if (priority != null) placeLabel(priority);
+        for (Spot spot : spots.values()) {
+            if (spot.known && spot != priority && (spot.connected || spot.part.parents().isEmpty())) placeLabel(spot);
+        }
+        boolean showBranches = camera.scale >= .51f || spots.size() < 40;
+        for (Spot spot : spots.values()) {
+            if (!spot.known || spot == priority || spot.connected || spot.part.parents().isEmpty()) continue;
+            if (showBranches || (spot.part instanceof ChampionPart p && !p.base().discount().isEmpty())) placeLabel(spot);
         }
     }
 
@@ -245,7 +261,7 @@ final class SoulforgeMap {
             if (place(spot, left, top, w, size + 8)) return;
         }
         // Long modifier names at the hub or screen edges sometimes need a closer caption.
-        if (spot.part instanceof InvocationModifier || spot.part == camera.located) {
+        if (spot.part instanceof InvocationModifier || spot.part == camera.located || spot.part == selected) {
             float compact = size * (.64f * spot.part.label().length() + 1);
             for (int i = 0; i <= 4; i++) {
                 float offset = ((i + 1) / 2) * (i % 2 == 0 ? -.23f : .23f);
@@ -314,7 +330,7 @@ final class SoulforgeMap {
         for (Spot spot : spots.values()) {
             float d = (float) Math.hypot(px - spot.x, py - spot.y);
             if (spot.known && spot.labelWidth > 0 && px >= spot.labelX && px < spot.labelX + spot.labelWidth
-                    && py >= spot.labelY && py < spot.labelY + (selected == null ? labelSize() + 8 : 39)) return spot;
+                    && py >= spot.labelY && py < spot.labelY + labelSize() + 8) return spot;
             if (spot.known && d < distance && d <= Math.max(17, spot.radius + 5)) {
                 best = spot;
                 distance = d;
@@ -338,10 +354,7 @@ final class SoulforgeMap {
                 best = spot;
             }
         }
-        if (best != null && selected == null) {
-            pan(MathUtils.clamp(best.x, x + 65, x + width - 65) - best.x,
-                    MathUtils.clamp(best.y, y + 62, y + height - 88) - best.y);
-        }
+        if (best != null) keepVisible(best);
         return best == null ? current : best;
     }
 
@@ -353,8 +366,7 @@ final class SoulforgeMap {
         if (stars) g.sprite("sky", x, y, width, height, WHITE, 1);
         float cx = originX(), cy = originY();
         double extent = 1.35 * (Math.hypot(width, height) + Math.hypot(cx - x - width / 2, cy - y - height / 2));
-        // Match the aspect of focused spokes. The overview uses circular coordinates with horizontal spread.
-        float aspect = selected == null ? spread : (width - 150) / (height - 138);
+        float aspect = camera.spread;
         double ex = extent * Math.max(1, aspect), ey = extent * Math.max(1, 1 / aspect);
         for (int c = 0; c < 5; c++) {
             double a = web.boundary(c - 1), b = web.boundary(c);
@@ -362,18 +374,20 @@ final class SoulforgeMap {
             g.wedge(cx, cy, x1, y1, cx + (float) (Math.sin(b) * ex), cy - (float) (Math.cos(b) * ey), TINTS[c]);
             g.line(cx, cy, x1, y1, 1.3f, FAINT, .32f);
         }
-        if (selected == null) {
-            float diameter = ChampionWeb.CORE_RADIUS * 2 * camera.scale;
-            g.icon("halo", cx, cy, diameter * 1.6f, WHITE, .28f);
-            g.icon("disc", cx, cy, diameter, 0xf8f8ff, .92f);
-            g.icon("dial", cx, cy, diameter, 0x41516b, .6f);
-            g.icon("ring", cx, cy, diameter * 1.025f, WHITE, 1);
-        } else {
-            g.icon("dial", cx, cy, 225, tint(selected.color()), .16f);
-        }
+        float diameter = ChampionWeb.CORE_RADIUS * 2 * camera.scale;
+        g.icon("halo", cx, cy, diameter * 1.6f, WHITE, .28f);
+        g.icon("disc", cx, cy, diameter, 0xf8f8ff, .92f);
+        g.icon("dial", cx, cy, diameter, 0x41516b, .6f);
+        g.icon("ring", cx, cy, diameter * 1.025f, WHITE, 1);
         for (ChampionWeb.Link link : web.links()) {
             Spot from = spot(link.from().part()), to = spot(link.to().part());
-            if (from != null && to != null) edge(g, from, to, hover);
+            if (from != null && to != null && from.known && to.known && from.part != selected && to.part != selected)
+                edge(g, from, to, selected == null && (hover == from || hover == to || hover == null
+                        && (camera.located == from.part || camera.located == to.part)));
+        }
+        // Highlight the complete neighborhood last, including omitted cross-color links.
+        if (selected != null) {
+            for (var link : web.connections(selected)) edge(g, spot(link.from().part()), spot(link.to().part()), true);
         }
         for (Spot spot : spots.values()) {
             if (inView(spot)) node(g, spot, spot == hover);
@@ -382,18 +396,20 @@ final class SoulforgeMap {
         for (Spot spot : spots.values()) {
             if (!spot.known || !inView(spot)) continue;
             float r = spot.radius, bx = spot.x + r * .72f, by = spot.y + r * .69f;
+            if (progress.tracked() == spot.part) badge(g, "star", spot.x - r * .75f, spot.y - r * .65f, r, GOLD);
+            else if (progress.isNew(spot.part)) badge(g, "spark", spot.x - r * .75f, spot.y - r * .65f, r, MINT);
             if (spot.part == equipped) badge(g, "check", bx, by, r, MINT);
             else if (progress.ready(spot.part)) badge(g, "ready", bx, by, r, ICE);
             else if (!progress.unlocked(spot.part)) badge(g, "locked", bx, by, r, FAINT);
         }
-        if (hover != null && selected == null) tooltip(g, hover);
+        if (hover != null && hover.part != selected) tooltip(g, hover);
     }
 
     private boolean inView(Spot spot) {
         return spot.x + 100 >= x && spot.x - 100 <= x + width && spot.y + 95 >= y && spot.y - 65 <= y + height;
     }
 
-    private void edge(SoulforgeSkin g, Spot from, Spot to, Spot hover) {
+    private void edge(SoulforgeSkin g, Spot from, Spot to, boolean active) {
         float dx = to.x - from.x, dy = to.y - from.y;
         float distance = (float) Math.hypot(dx, dy);
         float length = distance - from.radius - to.radius;
@@ -402,13 +418,11 @@ final class SoulforgeMap {
         dy /= distance;
         float ax = from.x + dx * from.radius, ay = from.y + dy * from.radius;
         float bx = to.x - dx * to.radius, by = to.y - dy * to.radius;
-        boolean active = hover == from || hover == to || (selected == null && hover == null
-                && (camera.located == from.part || camera.located == to.part));
         boolean solid = progress.unlocked(from.part);
-        int color = active ? WHITE : tint(from.part == selected ? to.part.color() : from.part.color());
-        float opacity = active || selected != null ? 1 : solid ? .95f : .75f;
-        float thickness = active ? 3 : selected != null ? 2.5f : MathUtils.clamp(camera.scale * 3.5f, 1.4f, 3);
-        g.line(ax, ay, bx, by, thickness + 2, INK, .5f);
+        int color = active ? WHITE : tint(from.part.color());
+        float opacity = active ? 1 : selected != null ? .28f : solid ? .95f : .75f;
+        float thickness = active ? 3 : MathUtils.clamp(camera.scale * 3.5f, 1.4f, 3);
+        g.line(ax, ay, bx, by, thickness + 2, INK, active ? .9f : opacity * .5f);
         if (solid || active || length < 29) {
             g.line(ax, ay, bx, by, thickness, color, opacity);
         } else {
@@ -417,8 +431,8 @@ final class SoulforgeMap {
                 g.line(ax + dx * k, ay + dy * k, ax + dx * end, ay + dy * end, thickness, color, opacity);
             }
         }
-        float size = Math.min(length * .72f, selected == null ? MathUtils.clamp(camera.scale * 19, 8, 19) : 19);
-        g.arrow(ax + length * dx * .6f, ay + length * dy * .6f, dx, dy, size + 3, INK, 1);
+        float size = Math.min(length * .72f, active ? 19 : MathUtils.clamp(camera.scale * 19, 8, 19));
+        g.arrow(ax + length * dx * .6f, ay + length * dy * .6f, dx, dy, size + 3, INK, opacity);
         g.arrow(ax + length * dx * .6f, ay + length * dy * .6f, dx, dy, size, color, opacity);
     }
 
@@ -429,12 +443,12 @@ final class SoulforgeMap {
         boolean compatible = !spot.known || fits(part);
         int color = compatible || hover || part == selected ? tint(part.color()) : FAINT;
         float cx = spot.x, cy = spot.y, r = spot.radius;
-        if (selected == null && camera.located == part) {
+        if (selected == part || selected == null && camera.located == part) {
             g.icon("halo", cx, cy, r * 5.1f, GOLD, .8f);
             g.icon("fit", cx, cy, r * 3.2f, GOLD, 1);
         }
         float opacity = owned || ready || hover || part == selected || r < 17 ? 1 : .78f;
-        if (matchingSpell != null && spot.known && selected == null
+        if (matchingSpell != null && spot.known
                 && part instanceof InvocationModifier mod && matchingSpell.highlights(mod)) {
             // The thin ring in the atlas vanishes after downsampling on a fully unlocked web.
             g.icon(r < 24 ? "disc" : "ring", cx, cy, 2 * r + 10, MINT, .95f);
@@ -446,39 +460,36 @@ final class SoulforgeMap {
         g.icon("disc", cx, cy + 2, r * 2 + 3, INK, .85f);
         // Below one pixel the atlas outline disappears. Paint a solid rim behind small nodes.
         boolean small = r < 24;
-        int rim = hover ? WHITE : ready ? ICE : color;
+        int rim = selected == part ? GOLD : hover || spot.connected ? WHITE : ready ? ICE : color;
         if (spot.known && part instanceof InvocationCore core && core.otherColor() != 0) {
             g.icon(small ? "disc" : "ring", cx, cy, 2 * r + Math.max(6, .23f * r), tint(core.otherColor()), opacity);
         }
-        if (small) g.icon("disc", cx, cy, 2 * r + 2.5f, rim, opacity);
+        if (spot.connected) {
+            // Leave a visible endpoint where a long line runs through unrelated nodes.
+            g.icon("disc", cx, cy, 2 * r + 6, WHITE, .95f);
+            g.icon("disc", cx, cy, 2 * r + 3, INK, 1);
+        } else if (small) g.icon("disc", cx, cy, 2 * r + 2.5f, rim, opacity);
         g.icon("node", cx, cy, 2 * r, WHITE, 1);
         if (!small) g.icon("ring", cx, cy, 2 * r + 1, rim, opacity);
         if (owned || hover) g.icon("halo", cx, cy, r * 1.95f, color, .29f);
         g.icon(spot.known ? part.icon() : "mystery", cx, cy, 1.32f * r, color, opacity);
         if (r >= 10 && spot.known) {
-            if (progress.tracked() == part) badge(g, "star", cx - r * .75f, cy - r * .65f, r, GOLD);
-            else if (progress.isNew(part)) badge(g, "spark", cx - r * .75f, cy - r * .65f, r, MINT);
             if (crowns && progress.mastered(part)) {
                 if (r >= 15 || hover) badge(g, "master", cx, cy - r, r, GOLD);
                 else g.icon("disc", cx, cy - r, 4, GOLD, 1);
             } else if (used && ready) badge(g, "ready", cx, cy - r, r, ICE);
         }
-        if (selected == null && spot.labelWidth == 0) return;
+        if (spot.labelWidth == 0) return;
         float labelY = spot.labelY;
-        float size = selected == null ? labelSize() : part == selected ? 17 : 13;
-        String name = spot.known ? part.label() : "Unknown";
+        float size = labelSize();
+        String name = part.label();
         float limit = spot.labelWidth;
-        if (selected == null) cx = spot.labelX + spot.labelWidth / 2;
+        cx = spot.labelX + spot.labelWidth / 2;
         float measured = g.measure(name, size, false);
         float w = Math.min(measured + 12, limit);
         float captionSize = size * Math.min(1, (w - 7) / measured);
         g.fill(cx - w / 2, labelY, w, size + 8, INK, .96f);
         g.text(name, cx - w / 2 + 3, labelY, w - 6, size + 8, captionSize, owned || part == selected ? color : PAPER, Align.center);
-        if (selected != null && part != selected) {
-            boolean parent = selected.parents().contains(part.name());
-            g.fill(cx - 33, labelY + size + 8, 66, 18, INK, .95f);
-            g.text(parent ? "Required" : "Leads to", cx - 62, labelY + size + 9, 124, 17, 10, color, Align.center);
-        }
     }
 
     private static void badge(SoulforgeSkin g, String icon, float cx, float cy, float r, int rgb) {
@@ -515,7 +526,7 @@ final class SoulforgeMap {
         top = Math.max(y + 4, Math.min(top, y + height - h - 4));
         int color = tint(part.color());
         g.box(left, top, w, h, INK, color);
-        String name = part instanceof InvocationPart spell ? part.label() + "  ·  " + spell.stage() : part.label();
+        String name = part.label() + "  ·  " + part.stage();
         g.heading(name, left + 14, top + 5, textWidth - 20, 30, 17, color, Align.left);
         if (rank) g.icon("master", left + w - 21, top + 20, 20, GOLD, 1);
         g.paragraph(effect, left + 14, top + 40, textWidth, effectH + 1, 12, CREAM, false);

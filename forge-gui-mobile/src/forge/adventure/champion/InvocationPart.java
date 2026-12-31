@@ -7,8 +7,5 @@ public sealed interface InvocationPart extends SoulforgePart permits InvocationC
     default int goal() { return masteryTarget(); }
     int depth();
 
-    /** Expected Adventure progression, accounting for prerequisites and the objective itself. */
-    String stage();
-
     @Override default String key() { return (this instanceof InvocationCore ? "core:" : "modifier:") + name(); }
 }

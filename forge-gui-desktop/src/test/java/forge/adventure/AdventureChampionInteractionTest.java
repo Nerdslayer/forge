@@ -76,7 +76,10 @@ public class AdventureChampionInteractionTest extends ChampionGameTestBase {
         var earned = settle(game, battle);
         for (var name : List.of("Call to Arms", "Artificer's Kit", "Sunken")) {
             var part = named(name);
-            assertEquals(part.masteryTarget(), name.equals("Sunken") ? 50 : 35);
+            boolean apex = !name.equals("Artificer's Kit");
+            assertEquals(part.stage(), apex ? "Apex" : "Late", name);
+            assertEquals(part.target(), apex ? 30 : 20, name);
+            assertEquals(part.masteryTarget(), apex ? 50 : 35, name);
             assertEquals(earned.get(part.masteryFeat()), Integer.valueOf(2), name);
         }
         assertEquals(named("Call to Arms").masteryFeat(), Feat.CONVOKE);
