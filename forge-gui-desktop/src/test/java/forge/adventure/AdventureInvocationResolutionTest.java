@@ -81,7 +81,8 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
             assertEquals(earned.get(feat).intValue(), 1, feat.name());
         }
         assertEquals(earned.get(Feat.FOE_DEATH).intValue(), 2);
-        assertEquals(earned.get(Feat.BREAK_RELIC).intValue(), 2);
+        assertEquals(earned.get(Feat.ARTIFACT_TARGET).intValue(), 1);
+        assertEquals(earned.get(Feat.RELIC_TARGET).intValue(), 1);
         assertFalse(earned.containsKey(Feat.PAIR_UR));
     }
 
@@ -143,7 +144,7 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         assertEquals(earned.get(Feat.RECOVER).intValue(), 2);
         assertEquals(earned.get(Feat.FOE_EXILE).intValue(), 1);
         assertEquals(earned.get(Feat.FOE_DEATH).intValue(), 1);
-        assertEquals(earned.get(Feat.BREAK_RELIC).intValue(), 1);
+        assertEquals(earned.get(Feat.RELIC_TARGET).intValue(), 1);
         assertEquals(earned.get(Feat.MULTI_TARGET).intValue(), 1);
         assertEquals(earned.get(Feat.OPP_TARGET).intValue(), 2);
     }
@@ -184,6 +185,8 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         assertTrue(land.isInPlay());
         var earned = settle(game, battle);
         assertEquals(earned.get(Feat.MULTI_PERMANENT).intValue(), 2);
+        assertEquals(earned.get(Feat.RELIC_TARGET).intValue(), 1);
+        assertEquals(earned.get(Feat.ARTIFACT_TARGET).intValue(), 1);
         assertEquals(earned.get(Feat.MULTI_TARGET).intValue(), 1);
         assertEquals(earned.get(Feat.OPP_TARGET).intValue(), 1);
     }
@@ -394,7 +397,7 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
     }
 
     @Test
-    public void untargetedWavesBreakThroughHexproofAndCreditMassDeathOncePerTurn() {
+    public void untargetedWavesBreakThroughHexproofAndTrackTheDeadliestTurn() {
         var game = initAndCreateGame();
         var p = game.getPlayers().get(1);
         var foe = p.getSingleOpponent();
@@ -415,7 +418,8 @@ public class AdventureInvocationResolutionTest extends ChampionGameTestBase {
         }
         assertEquals(p.getCardsIn(ZoneType.Hand).size(), 3);
         var earned = settle(game, battle);
-        assertEquals(earned.get(Feat.MASS_DEATH).intValue(), 2);
+        assertEquals(earned.get(Feat.DEATHS_IN_TURN).intValue(), 6,
+                "Two waves on turn one killed six creatures. The three on turn two count separately.");
         assertEquals(earned.get(Feat.GREAT_SPELL).intValue(), 3);
         assertEquals(earned.get(Feat.SCRY).intValue(), 3);
         assertFalse(earned.containsKey(Feat.OPP_TARGET));

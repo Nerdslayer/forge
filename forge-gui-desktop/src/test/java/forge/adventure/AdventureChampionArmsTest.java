@@ -6,6 +6,7 @@ import forge.adventure.champion.Feat;
 import forge.card.MagicColor;
 import forge.game.Game;
 import forge.game.GameEntity;
+import forge.game.ability.AbilityKey;
 import forge.game.card.Card;
 import forge.game.card.CounterEnumType;
 import forge.game.combat.Combat;
@@ -71,6 +72,49 @@ public class AdventureChampionArmsTest extends ChampionGameTestBase {
         assertEquals(scores.get(Feat.EQUIPPED), 1);
         assertEquals(scores.get(Feat.ENCHANTED), 1);
         assertEquals(scores.get(Feat.MODIFIED), 2);
+    }
+
+    @Test
+    public void spendingTreasureAndLosingArtifactsDoNotCountAsTargetingThem() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var battle = new ChampionBattle();
+        battle.trackGame(game, p.getRegisteredPlayer());
+        var treasure = addToken("c_a_treasure_sac", p);
+        var mana = treasure.getManaAbilities().get(0);
+        mana.setActivatingPlayer(p);
+        game.copyLastState();
+        var params = AbilityKey.newMap();
+        AbilityKey.addCardZoneTableParams(params, mana);
+        game.getAction().sacrifice(List.of(treasure), mana, false, params);
+        assertFalse(treasure.isInPlay());
+
+        castSpell(p.getSingleOpponent(), "Disenchant", addCard("Sol Ring", p));
+        castSpell(p, "Regrowth", p.getCardsIn(ZoneType.Graveyard).getFirst());
+        var scores = settle(game, battle);
+        assertEquals(scores.get(Feat.SCRAP), 1);
+        assertFalse(scores.containsKey(Feat.ARTIFACT_TARGET));
+        assertFalse(scores.containsKey(Feat.RELIC_TARGET));
+    }
+
+    @Test
+    public void targetingWithTriggersAndActivationsCountsWithoutSpellCredit() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var foe = p.getSingleOpponent();
+        var battle = new ChampionBattle();
+        battle.trackGame(game, p.getRegisteredPlayer());
+        var anthem = addCard("Glorious Anthem", foe);
+        play(p, baseBuild("Ranger"));
+        assertFalse(anthem.isInPlay());
+        var artifact = addCard("Ornithopter", foe);
+        activate(addCard("Icy Manipulator", p), artifact);
+        assertTrue(artifact.isTapped());
+        var scores = settle(game, battle);
+        assertEquals(scores.get(Feat.RELIC_TARGET), 2);
+        assertEquals(scores.get(Feat.ARTIFACT_TARGET), 1);
+        assertFalse(scores.containsKey(Feat.OPP_TARGET));
+        assertFalse(scores.containsKey(Feat.SPELL));
     }
 
     @Test

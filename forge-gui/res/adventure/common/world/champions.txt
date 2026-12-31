@@ -125,7 +125,7 @@ Snake|G 794 32|fang|Spider|Snake|1G 1/1 Flash,Deathtouch|1G 2/1 Flash,Deathtouch
 Cyclops|G 804 -27|eye|Giant,Ogre|Cyclops|3RG 5/4 Trample,Haste|2RG 5/4 Trample,Haste|TRAMPLE:4|20|10|35|25|LARGE_ATTACK
 Colossus|G 906 -7|Arms|Green Titan,Troll|Giant|1GGG 5/5 Ward 2|1GGG 6/6 Ward 2|TITANIC|30|30|50|45|BIG:3
 Howler|G 436 -21|wolf|Wolf,Beast|Wolf|1GW 3/3 Vigilance|1GW 4/4 Vigilance|WOLF:2|10|0|25|20|VIGILANCE:2
-Ranger|G 549 4|bow|Elf Scout|Elf Archer|2G 2/1 Reach,@Reclaim|1G 2/1 Reach,@Reclaim|BREAK_RELIC|20|15|35|30|BREAK_RELIC:2
+Ranger|G 549 4|bow|Elf Scout|Elf Archer|2G 2/1 Reach,@Reclaim|1G 2/1 Reach,@Reclaim|RELIC_TARGET|20|15|35|30|RELIC_TARGET:2
 Dryad|G 591 23|leaf|Elf|Dryad|2G 1/2 @LandGrow|1G 1/2 @LandGrow|SECOND_LAND|10|5|25|20|RAMP:2
 Insect|G 653 11|web|Dryad,Druid|Insect|2G 1/1 @Hatch|1G 1/1 @Hatch|SECOND_LAND|20|25|35|40|TOKEN:4
 Behemoth|G 906 -32|horns|Green Titan,Howler|Beast|5GG 7/7 Trample,@Overrun|4GG 7/7 Trample,@Overrun|SQUAD:6|20|25|35|40|TRAMPLE:10
@@ -325,7 +325,7 @@ Branching Fingers|G 637 20|leaf|Bark Knuckles||G 0/0 @Nurture|0 0/0 @Nurture|MOD
 Briar Gauntlets|G 694 29|antler|Bark Knuckles,Gauntlets||G 1/0 @WildStrike|0 1/0 @WildStrike|MODIFIED:2|20|20|35|30|MODIFIED:4
 Harvest Hands|G 541 11|leaf|Vines||G 0/0 @TwinMana|G 0/2 @TwinMana|SECOND_LAND|10|10|25|20|SECOND_LAND:2
 Worldroot Arms|G 758 15|leaf|Harvest Hands,Briar Gauntlets||1G 0/0 @PowerMana|G 0/0 @PowerMana|TITANIC+RAMP|30|25|50|40|TITANIC:2
-Splintering Maul|G 457 -15|axe|Grappling Vines||1G 0/0 @Reclaim|G 0/0 @Reclaim|BREAK_RELIC|10|10|25|25|BREAK_RELIC:2
+Splintering Maul|G 457 -15|axe|Grappling Vines||1G 0/0 @Reclaim|G 0/0 @Reclaim|RELIC_TARGET|10|10|25|25|RELIC_TARGET:2
 Iron Fists|C|Arms|Claws,Plating||1 2/2|0 2/2|ARTIFACTS:3|20|15|35|30|ARTIFACTS:5
 Modular Grip|C|gear|Armorer,Precision Tools||1 0/0 @Fabricator|0 0/0 @Fabricator|ARTIFACT_CREATURE:2|20|20|35|35|ARTIFACT_CREATURE:3+COUNTERS
 Rivet Gun|C|anvil|Modular Grip,Iron Fists||2 0/0 @Rivets|1 0/0 @Rivets|ARTIFACT_CREATURE:4|30|30|50|45|MODIFIED:3

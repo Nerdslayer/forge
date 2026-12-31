@@ -113,16 +113,16 @@ public final class ChampionBattle {
         @Subscribe
         public void cast(GameEventSpellAbilityCast event) {
             if (ended || player.getGame().getAge() != GameStage.Play) return;
-            if (!mine(event.si().getActivatingPlayer()) || (!event.sa().isSpell() && event.si().isTrigger())) {
-                return;
-            }
+            if (!mine(event.si().getActivatingPlayer())) return;
             for (SpellAbilityStackInstance si : player.getGame().getStack()) {
                 if (si.getId() != event.si().getId()) continue;
                 SpellAbility ability = si.getSpellAbility();
                 if (ability.isCopied() || ability.getHostCard() == null) return;
+                recordTargets(ability);
                 if (ability.isSpell()) {
                     recordSpell(ability);
-                } else if (ability.isActivatedAbility() && !ability.isManaAbility() && ability.getHostCard().isCreature()
+                } else if (!ability.isTrigger() && ability.isActivatedAbility() && !ability.isManaAbility()
+                        && ability.getHostCard().isCreature()
                         && ability.getPayCosts() != null && ability.getPayCosts().hasTapCost()) {
                     add(Feat.TAP_ABILITY, 1);
                 }
@@ -130,32 +130,44 @@ public final class ChampionBattle {
             }
         }
 
-        private void recordSpell(SpellAbility spell) {
-            Card card = spell.getHostCard();
+        private void recordTargets(SpellAbility ability) {
+            var choices = ability.getAllTargetChoices();
+            if (choices.isEmpty()) return;
             // Count distinct targets across modes. Split also works on noncreature permanents.
             Set<Integer> permanents = new HashSet<>();
             int creatures = 0;
+            boolean artifact = false, enchantment = false;
             boolean friendly = false, opposing = false, onStack = false, inCombat = false;
             var combat = player.getGame().getCombat();
-            for (var targets : spell.getAllTargetChoices()) {
+            for (var targets : choices) {
                 for (var target : targets.getTargetSpells()) {
                     if (target.isSpell()) onStack = true;
                 }
                 for (Card target : targets.getTargetCards()) {
                     if (!target.isInPlay() || !permanents.add(target.getId())) continue;
-                    if (!target.isCreature()) continue;
+                    if (target.isArtifact()) artifact = true;
+                    if (target.isEnchantment()) enchantment = true;
+                    if (!ability.isSpell() || !target.isCreature()) continue;
                     creatures++;
                     if (combat != null && (combat.isAttacking(target) || combat.isBlocking(target))) inCombat = true;
                     if (target.getController() == player) friendly = true;
                     else if (target.getController().isOpponentOf(player)) opposing = true;
                 }
             }
+            // One action can advance both goals, even when a single trigger targets several permanents.
+            if (artifact) add(Feat.ARTIFACT_TARGET, 1);
+            if (artifact || enchantment) add(Feat.RELIC_TARGET, 1);
+            if (!ability.isSpell()) return;
             if (inCombat) add(Feat.COMBAT_TARGET, 1);
             if (friendly) add(Feat.HEROIC, 1);
             if (opposing) add(Feat.OPP_TARGET, 1);
             if (onStack) add(Feat.STACK_TARGET, 1);
             if (permanents.size() >= 2) add(Feat.MULTI_PERMANENT, 1);
             if (creatures >= 2) add(Feat.MULTI_TARGET, 1);
+        }
+
+        private void recordSpell(SpellAbility spell) {
+            Card card = spell.getHostCard();
             var phase = player.getGame().getPhaseHandler();
             if (spellTurn != phase.getTurn()) {
                 spellTurn = phase.getTurn();
@@ -391,14 +403,13 @@ public final class ChampionBattle {
                 var before = player.getGame().getLastStateBattlefield();
                 Card dying = before.stream().filter(c -> c.getId() == event.card().getId()).findFirst().orElse(null);
                 var type = dying == null ? state.getType() : dying.getType();
-                if (type.isArtifact() || type.isEnchantment()) add(Feat.BREAK_RELIC, 1);
                 if (type.isCreature() && to == ZoneType.Graveyard) {
                     int turn = player.getGame().getPhaseHandler().getTurn();
                     if (deathTurn != turn) {
                         deathTurn = turn;
                         deaths = 0;
                     }
-                    if (++deaths == 2) add(Feat.MASS_DEATH, 1);
+                    peak(Feat.DEATHS_IN_TURN, ++deaths);
                 }
                 boolean own = mine(event.from().player());
                 if (type.isCreature() && !own && event.from().player() != null) {

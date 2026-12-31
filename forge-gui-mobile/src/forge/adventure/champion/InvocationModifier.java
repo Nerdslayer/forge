@@ -34,7 +34,7 @@ public enum InvocationModifier implements InvocationPart {
             WinGoal.goal("FOE_DEATH+OPP_TARGET", 10, 2), WinGoal.goal("FOE_EXILE", 25, 10), BattleLine),
     Selective('W', at(474, 7), "Guardian", change(2, 0), change(1, 0),
             "You may spare one creature from the sweep.",
-            WinGoal.goal("MASS_DEATH", 20, 4), WinGoal.goal("MASS_DEATH:2", 35, 12), HighGround),
+            WinGoal.goal("HEROIC:2", 20, 4), WinGoal.goal("HEROIC:3", 35, 12), HighGround),
 
     // Blue
     Curation('U', at(192, 0), "Researcher", change(1, 0), change(1, 0),
@@ -73,7 +73,7 @@ public enum InvocationModifier implements InvocationPart {
             WinGoal.goal("MULTI_TARGET", 10, 2), WinGoal.goal("BLAST:7", 25, 10), FreeAim),
     Tempest('R', at(475, 3), "dragon", change(4, 0), change(3, 0),
             "Affect each eligible opposing creature without targeting.",
-            WinGoal.goal("MASS_DEATH", 30, 7), WinGoal.goal("GREAT_SPELL:2", 50, 16), Volley, GrandScale),
+            WinGoal.goal("DEATHS_IN_TURN:4", 30, 7), WinGoal.goal("GREAT_SPELL:2", 50, 16), Volley, GrandScale),
 
     // Green and green-white
     Masquerade('G', at(212, -21), "butterfly", change(1, 0), change(0, 0),
@@ -151,7 +151,7 @@ public enum InvocationModifier implements InvocationPart {
             WinGoal.goal("DEVOTION_BLUE:5", 30, 9), WinGoal.goal("DOUBLE_BLUE:3", 50, 18), Ingenuity, Refrain),
 
     DeathKnell(Slot.Catalyst, 'B', at(200, 0), "skull", change(0, 0), change(0, 0),
-            WinGoal.goal("MASS_DEATH", 5, 0), WinGoal.goal("FOE_DEATH:3", 15, 7), Amplify),
+            WinGoal.goal("DEATHS_IN_TURN:3", 5, 0), WinGoal.goal("FOE_DEATH:3", 15, 7), Amplify),
     BuriedFuel(Slot.Catalyst, 'B', at(344, -17), "scythe", change(1, 0), change(0, 0),
             WinGoal.goal("GRAVE_SIZE:6", 10, 1), WinGoal.goal("DELVE", 25, 9), DeathKnell),
     BloodInk(Slot.Catalyst, 'B', at(344, 17), "bat", change(0, 1), change(0, 2),
@@ -227,7 +227,7 @@ public enum InvocationModifier implements InvocationPart {
     Cinders(Slot.Flourish, 'R', at(202, 0), "flame", change(0, "R", 0), change(0, "R", 0),
             WinGoal.goal("BURN:2", 5, 0), WinGoal.goal("BURN:6", 15, 6), Glimpse),
     Crossfire(Slot.Flourish, 'R', at(381, -27), "bow", change(1, "R", -1), change(0, "R", -1),
-            WinGoal.goal("BLAST:5", 20, 3), WinGoal.goal("MASS_DEATH", 35, 11), Cinders),
+            WinGoal.goal("BLAST:5", 20, 3), WinGoal.goal("DEATHS_IN_TURN:3", 35, 11), Cinders),
     Spoils(Slot.Flourish, 'R', at(350, 23), "shard", change(0, "R", -1), change(0, "R", 0),
             WinGoal.goal("ARTIFACT_TOKEN", 10, 1), WinGoal.goal("SCRAP:2", 25, 9), Cinders),
     Flashpoint(Slot.Flourish, 'R', at(486, 20), "spark", change(0, "R", -1), change(0, "R", 0),

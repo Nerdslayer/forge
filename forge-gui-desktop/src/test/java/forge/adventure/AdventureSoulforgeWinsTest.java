@@ -9,6 +9,7 @@ import forge.adventure.champion.Soulforge;
 import forge.adventure.champion.SoulforgePart;
 import forge.adventure.util.SaveFileData;
 import forge.game.ability.AbilityKey;
+import forge.game.phase.PhaseType;
 import forge.game.zone.ZoneType;
 import org.testng.annotations.Test;
 
@@ -46,6 +47,34 @@ public class AdventureSoulforgeWinsTest extends ChampionGameTestBase {
                     events.put(rule.feat(), rule.minimum());
                 }
             }
+        }
+    }
+
+    @Test
+    public void sweepGoalsCountBothSidesButNeverCombineTurnsOrCountExile() {
+        for (int peak : List.of(2, 3, 4)) {
+            var game = initAndCreateGame();
+            var p = game.getPlayers().get(1);
+            var foe = p.getSingleOpponent();
+            var battle = new ChampionBattle();
+            battle.trackGame(game, p.getRegisteredPlayer());
+            for (int turn : List.of(1, 2)) {
+                game.getPhaseHandler().devModeSet(PhaseType.MAIN1, turn == 1 ? p : foe, turn);
+                game.getAction().moveToGraveyard(addCard("Runeclaw Bear", p), null);
+                game.getAction().moveToGraveyard(addCard("Runeclaw Bear", foe), null);
+            }
+            game.getAction().exile(addCard("Runeclaw Bear", foe), null, AbilityKey.newMap());
+            for (int i = 2; i < peak; i++) {
+                game.getAction().moveToGraveyard(addCard("Runeclaw Bear", p), null);
+            }
+            var feats = settle(game, battle);
+            assertEquals(feats.get(Feat.DEATHS_IN_TURN), peak);
+            assertEquals(InvocationModifier.DeathKnell.unlockGoal().met(feats), peak >= 3);
+            assertEquals(InvocationModifier.Crossfire.masteryGoal().met(feats), peak >= 3);
+            assertEquals(InvocationCore.Plague.unlockGoal().met(feats), peak >= 4);
+            assertEquals(InvocationCore.Judgment.unlockGoal().met(feats), peak >= 4);
+            assertEquals(InvocationModifier.Tempest.unlockGoal().met(feats), peak >= 4);
+            assertFalse(InvocationModifier.Selective.unlockGoal().met(feats));
         }
     }
 
