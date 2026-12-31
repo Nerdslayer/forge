@@ -10,6 +10,7 @@ import forge.card.ColorSet;
 import forge.card.MagicColor;
 import forge.game.*;
 import forge.game.ability.AbilityUtils;
+import forge.game.ability.ApiType;
 import forge.game.ability.effects.RollDiceEffect;
 import forge.game.card.*;
 import forge.game.cost.*;
@@ -29,7 +30,8 @@ import java.util.*;
 public class HumanCostDecision extends CostDecisionMakerBase {
     private final PlayerControllerHuman controller;
     private final String orString;
-    private boolean mandatory;
+    private final boolean mandatory;
+    private boolean confirmedFetchLand;
 
     public HumanCostDecision(final PlayerControllerHuman controller, final Player p, final SpellAbility sa, final boolean effect, String orString) {
         super(p, effect, sa, sa.getHostCard());
@@ -766,6 +768,12 @@ public class HumanCostDecision extends CostDecisionMakerBase {
 
         // for costs declared mandatory, this is only reachable with a valid amount
         if (player.canPayLife(c, isEffect(), ability) && controller.confirmPayment(cost, message, ability)) {
+            // Life cannot be refunded if the player cancels the fetch land's own sacrifice.
+            // Only that sacrifice shares this confirmation. Other costs remain optional.
+            confirmedFetchLand = !isEffect() && source.isLand() && ability.isActivatedAbility()
+                    && ability.getApi() == ApiType.ChangeZone
+                    && "Library".equals(ability.getParam("Origin"))
+                    && "Battlefield".equals(ability.getParam("Destination"));
             return PaymentDecision.number(c);
         }
         return null;
@@ -1330,7 +1338,8 @@ public class HumanCostDecision extends CostDecisionMakerBase {
 
         if (cost.payCostFromSource()) {
             if (source.getController() == ability.getActivatingPlayer() && source.canBeSacrificedBy(ability, isEffect()) &&
-                    (mandatory || controller.confirmPayment(cost, Localizer.getInstance().getMessage("lblSacrificeCardConfirm", source.getTranslatedName()), ability))) {
+                    (mandatory || confirmedFetchLand || controller.confirmPayment(cost,
+                            Localizer.getInstance().getMessage("lblSacrificeCardConfirm", source.getTranslatedName()), ability))) {
                 return PaymentDecision.card(source);
             }
             return null;
