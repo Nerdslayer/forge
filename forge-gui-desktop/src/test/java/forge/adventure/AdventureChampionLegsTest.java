@@ -5,10 +5,8 @@ import forge.adventure.champion.ChampionBattle;
 import forge.adventure.champion.Feat;
 import forge.game.Game;
 import forge.game.GameEntity;
-import forge.game.GameEntityCounterTable;
 import forge.game.ability.AbilityKey;
 import forge.game.card.Card;
-import forge.game.card.CardDamageTable;
 import forge.game.combat.CombatUtil;
 import forge.game.event.GameEventAttackersDeclared;
 import forge.game.event.GameEventBlockersDeclared;
@@ -154,14 +152,6 @@ public class AdventureChampionLegsTest extends ChampionGameTestBase {
             assertEquals(wind.isTapped(), !alone);
             assertEquals(game.getPhaseHandler().hasExtraPhaseAfter(PhaseType.COMBAT_END, PhaseType.COMBAT_BEGIN), alone);
         }
-    }
-
-    private static void hit(Card source, GameEntity target, int amount, boolean combat) {
-        Game game = source.getGame();
-        var damage = new CardDamageTable();
-        damage.put(source, target, amount);
-        game.getAction().dealDamage(combat, damage, new CardDamageTable(), new GameEntityCounterTable(), null);
-        resolveTriggers(game);
     }
 
     @Test

@@ -190,6 +190,7 @@ public final class ChampionBattle {
             if (card.hasKeyword(Keyword.IMPROVISE)) add(Feat.IMPROVISE, 1);
             if (card.hasKeyword(Keyword.DELVE)) add(Feat.DELVE, 1);
             if (card.hasKeyword(Keyword.STORM)) add(Feat.STORM, 1);
+            if (card.hasKeyword(Keyword.CIPHER)) add(Feat.CIPHER, 1);
             int[] symbols = card.getManaCost().getColorShardCounts();
             for (int i = 0; i < Feat.DOUBLE_COSTS.size(); i++) {
                 if (symbols[i] >= 2) add(Feat.DOUBLE_COSTS.get(i), 1);

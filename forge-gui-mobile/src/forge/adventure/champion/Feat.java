@@ -45,6 +45,7 @@ public enum Feat {
     IMPROVISE("cast a spell with improvise"),
     DELVE("cast a spell with delve"),
     STORM("cast a spell with storm"),
+    CIPHER("cast a spell with cipher"),
     ARTIFACT("cast # artifact spell~"),
     ARTIFACT_CREATURE("cast # artifact creature~"),
     EQUIPMENT("cast # Equipment spell~"),

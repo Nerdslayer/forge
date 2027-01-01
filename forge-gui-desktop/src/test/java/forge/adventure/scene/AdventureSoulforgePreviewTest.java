@@ -383,13 +383,16 @@ public class AdventureSoulforgePreviewTest extends AITest {
         var search = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, spell.core(), web, spell);
         assertEquals(search.groupLabel(), "Fits spell");
         assertEquals(results(search, "apex"), Set.of(InvocationModifier.TidePrism, InvocationModifier.GrovePrism,
-                InvocationModifier.Stormcall, InvocationModifier.Choir, InvocationModifier.BuriedFuel));
-        assertEquals(results(search, "apex blue"), Set.of(InvocationModifier.TidePrism));
+                InvocationModifier.Stormcall, InvocationModifier.Choir, InvocationModifier.BuriedFuel, InvocationModifier.Infiltration));
+        assertEquals(results(search, "apex blue"), Set.of(InvocationModifier.TidePrism, InvocationModifier.Infiltration));
+        assertTrue(search.page(0).stream().anyMatch(row -> row.part() == InvocationModifier.TidePrism
+                && row.effect().startsWith("M = 4 - 1 + 0 (3)")));
+        assertEquals(results(search, "cipher"), Set.of(InvocationModifier.Infiltration));
         assertTrue(search.page(0).get(0).effect().startsWith("M = 4 - 1 + 0 (3)"));
         var plain = new SoulforgeIndex(progress, null, true, SoulforgeIndex.Filter.SLOT, spell.core(), web,
                 spell.without(InvocationModifier.Insight));
         assertEquals(results(plain, "apex"), Set.of(InvocationModifier.GrovePrism, InvocationModifier.Stormcall,
-                InvocationModifier.Choir, InvocationModifier.BuriedFuel));
+                InvocationModifier.Choir, InvocationModifier.BuriedFuel, InvocationModifier.Infiltration));
         assertEquals(results(plain, "storm"), Set.of(InvocationModifier.Stormcall));
         var limited = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.ALL, spell.core(), web, spell);
         assertTrue(results(limited, "apex").isEmpty());

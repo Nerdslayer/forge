@@ -7,8 +7,11 @@ import forge.adventure.champion.Feat;
 import forge.adventure.champion.SoulforgePart;
 import forge.ai.AITest;
 import forge.game.Game;
+import forge.game.GameEntity;
+import forge.game.GameEntityCounterTable;
 import forge.game.ability.AbilityKey;
 import forge.game.card.Card;
+import forge.game.card.CardDamageTable;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.cost.CostAdjustment;
@@ -118,6 +121,14 @@ abstract class ChampionGameTestBase extends AITest {
         game.getStack().freezeStack(null);
         CombatUtil.checkDeclaredAttacker(game, c, combat, true);
         game.getStack().unfreezeStack();
+        resolveTriggers(game);
+    }
+
+    protected static void hit(Card source, GameEntity target, int amount, boolean combat) {
+        Game game = source.getGame();
+        var damage = new CardDamageTable();
+        damage.put(source, target, amount);
+        game.getAction().dealDamage(combat, damage, new CardDamageTable(), new GameEntityCounterTable(), null);
         resolveTriggers(game);
     }
 

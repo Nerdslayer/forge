@@ -149,6 +149,8 @@ public enum InvocationModifier implements InvocationPart {
             WinGoal.goal("EXTRA_DRAW:3", 20, 5), WinGoal.goal("FLASH:4", 35, 14), MnemonicEcho),
     TidePrism(Slot.Catalyst, 'U', at(620, 0), "diamond", change(0, -1), change(0, 0),
             WinGoal.goal("DEVOTION_BLUE:5", 30, 9), WinGoal.goal("DOUBLE_BLUE:3", 50, 18), Ingenuity, Refrain),
+    Infiltration(Slot.Catalyst, 'U', at(590, 25), "Sneaky", change(1, "U", -1), change(0, "U", -1),
+            WinGoal.goal("SMALL_HIT:3", 30, 9), WinGoal.goal("CIPHER", 50, 18), Refrain),
 
     DeathKnell(Slot.Catalyst, 'B', at(200, 0), "skull", change(0, 0), change(0, 0),
             WinGoal.goal("DEATHS_IN_TURN:3", 5, 0), WinGoal.goal("FOE_DEATH:3", 15, 7), Amplify),
@@ -332,6 +334,9 @@ public enum InvocationModifier implements InvocationPart {
             // The free second cast is during our upkeep. Attacker-only effects have no recipients then.
             case Afterglow -> core != BorrowedTime && core != Onslaught && core != EchoBlast && core != Deluge
                     && core != WarCry && !COUNTERS.contains(core);
+            // Keep extra turns off a repeatable hit. Combat damage is outside a main phase and
+            // normally leaves no spell to target, but attackers and blockers are still in combat.
+            case Infiltration -> core != BorrowedTime && core != Onslaught && core != EchoBlast && !COUNTERS.contains(core);
             case MnemonicEcho, DeepRoots, Stormcall -> core != BorrowedTime;
             // Grand Scale lets both mana producers pay their entire cost including buyback.
             case Refrain -> core != BorrowedTime && core != Kindle && core != Brood;
@@ -413,7 +418,7 @@ public enum InvocationModifier implements InvocationPart {
                     Resonator, Deepwater, Ransom ->
                     "Late";
             case Tempest, Chorus, Standard, EchoingLife, Choir, BuriedFuel, DawnPrism, TidePrism, DuskPrism,
-                    FlamePrism, GrovePrism, Stormcall -> "Apex";
+                    FlamePrism, GrovePrism, Stormcall, Infiltration -> "Apex";
         };
     }
 

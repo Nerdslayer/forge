@@ -230,25 +230,31 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
     }
 
     @Test
-    public void apexPaymentCatalystsRequireSeparateResourceAndKeywordWins() {
+    public void apexCatalystsRequireSeparateUnlockAndKeywordWins() {
         var progress = new Soulforge().progress();
         var buyer = mock(AdventurePlayer.class);
         when(buyer.getShards()).thenReturn(100);
         qualify(progress, Blessing, Blessing.target());
         qualify(progress, DeathKnell, DeathKnell.target());
-        var resources = Map.of(Feat.TOKEN, 6, Feat.GRAVE_SIZE, 9);
-        var casts = Map.of(Feat.CONVOKE, 1, Feat.DELVE, 1);
-        progress.record(Map.of(Feat.TOKEN, 5, Feat.GRAVE_SIZE, 8), true);
+        qualify(progress, Flow, Flow.target());
+        for (var prerequisite : List.of(MnemonicEcho, Refrain)) {
+            qualify(progress, prerequisite, prerequisite.target());
+            assertTrue(progress.purchase(buyer, prerequisite, false));
+        }
+        var catalysts = List.of(Choir, BuriedFuel, Infiltration);
+        var resources = Map.of(Feat.TOKEN, 6, Feat.GRAVE_SIZE, 9, Feat.SMALL_HIT, 3);
+        var casts = Map.of(Feat.CONVOKE, 1, Feat.DELVE, 1, Feat.CIPHER, 1);
+        progress.record(Map.of(Feat.TOKEN, 5, Feat.GRAVE_SIZE, 8, Feat.SMALL_HIT, 2), true);
         progress.record(resources, false);
         wins(progress, 29, resources);
-        for (var part : List.of(Choir, BuriedFuel)) {
+        for (var part : catalysts) {
             assertEquals(part.stage(), "Apex");
             assertEquals(progress.count(part), 29);
             assertFalse(progress.ready(part));
         }
         progress.record(resources, true);
         progress.record(casts, true);
-        for (var part : List.of(Choir, BuriedFuel)) {
+        for (var part : catalysts) {
             assertTrue(progress.purchase(buyer, part, false));
             assertEquals(progress.count(part), 0);
         }
@@ -260,6 +266,9 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
         assertFalse(progress.ready(BuriedFuel));
         progress.record(Map.of(Feat.DELVE, 1), true);
         assertTrue(progress.ready(BuriedFuel));
+        assertFalse(progress.ready(Infiltration));
+        progress.record(Map.of(Feat.CIPHER, 1), true);
+        assertTrue(progress.ready(Infiltration));
     }
 
     @Test
@@ -311,6 +320,63 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
         putOnStack(repeat);
         assertEquals(p.getCreaturesInPlay().size(), 12);
         assertEquals(p.getCardsIn(ZoneType.Graveyard).size(), 1);
+    }
+
+    @Test
+    public void cipherEncodesAfterResolutionAndRepeatsTheWholeSpellOnlyOnCombatHits() {
+        assertEquals(Infiltration.stage(), "Apex");
+        for (boolean rank : List.of(false, true)) {
+            var game = initAndCreateGame();
+            var p = game.getPlayers().get(1);
+            var opponent = p.getSingleOpponent();
+            var battle = new ChampionBattle();
+            battle.trackGame(game, p.getRegisteredPlayer());
+            var invocation = build(Warren).with(Infiltration, rank).with(Cinders, true);
+            assertEquals(invocation.cost(false), (rank ? "{1}" : "{2}") + "{U}{R}{R}{R}");
+            assertEquals(invocation.magnitudeCalculation(), "M = 3 - 1 + 0 (2)");
+            var cast = spell(p, invocation);
+            assertTrue(cast.getHostCard().hasKeyword(Keyword.CIPHER));
+            int life = opponent.getLife();
+            putOnStack(cast);
+            assertEquals(p.getCreaturesInPlay().size(), 2);
+            assertEquals(life - opponent.getLife(), 2);
+            var encoded = p.getCardsIn(ZoneType.Exile).getFirst();
+            var carrier = encoded.getEncodingCard();
+            assertTrue(carrier.hasEncodedCard(encoded));
+            hit(carrier, opponent, 1, false);
+            assertEquals(p.getCreaturesInPlay().size(), 2);
+            phase(p, PhaseType.COMBAT_DAMAGE);
+            for (int hits = 1; hits <= 3; hits++) {
+                hit(carrier, opponent, 1, true);
+                assertEquals(p.getCreaturesInPlay().size(), 2 + 2 * hits);
+                assertEquals(life - opponent.getLife(), 3 + 3 * hits);
+                assertEquals(p.getCardsIn(ZoneType.Exile).size(), 1);
+                assertTrue(carrier.hasEncodedCard(encoded));
+            }
+            var feats = settle(game, battle);
+            assertTrue(Infiltration.unlockGoal().met(feats));
+            assertTrue(Infiltration.masteryGoal().met(feats));
+        }
+    }
+
+    @Test
+    public void cipherCanResolveWithoutACreatureAndDropsFromUnsuitableCores() {
+        var invocation = build(Study).withSpeed(true).with(Infiltration, true);
+        for (var core : List.of(BorrowedTime, Onslaught, Leak, Resonance, Denial, Truce, EchoBlast)) {
+            assertFalse(build(core).fits(Infiltration), core.name());
+            assertNull(invocation.withCore(core, true).part(Slot.Catalyst));
+        }
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var battle = new ChampionBattle();
+        battle.trackGame(game, p.getRegisteredPlayer());
+        addCardsToLibrary(p, 4);
+        putOnStack(spell(p, invocation));
+        assertEquals(p.getCardsIn(ZoneType.Hand).size(), 1);
+        assertEquals(p.getCardsIn(ZoneType.Graveyard).size(), 1);
+        assertTrue(p.getCardsIn(ZoneType.Exile).isEmpty());
+        castSpell(p, "Last Thoughts");
+        assertEquals(settle(game, battle).get(Feat.CIPHER).intValue(), 2);
     }
 
     @Test
