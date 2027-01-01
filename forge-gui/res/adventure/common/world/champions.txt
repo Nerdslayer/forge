@@ -408,7 +408,7 @@ Sluggish|C|gear|||-1 0/0 @EntersTapped|-1 0/1 @EntersTapped|ONE_DROP|10|10|25|25
 [Essence]
 Spirit|W 166 0|Ghostwalk||Spirit|W 0/1 Lifelink|0 0/1 Lifelink|LIFELINK:3|10|15|25|30|LIFE:9
 Radiant|W 405 -18|Angel|Spirit||W 1/1 Vigilance,Lifelink|0 1/1 Vigilance,Lifelink|VIGILANCE:2|20|35|35|50|LIFELINK:5
-Persistence|W 277 -25|cross|Spirit,Verdant||GW 1/0 Persist|-1GW 1/0 Persist|REVIVE|20|35|35|55|REVIVE:2
+Persistence|W 277 -25|cross|Spirit,Verdant||GW 1/0 @Persistence|-1GW 1/0 @Persistence|REVIVE|20|35|35|55|REVIVE:2
 Aegis|W 507 -29|Guardian|Radiant,Unbound||1W 0/0 Vigilance,Indestructible|W 0/0 Vigilance,Indestructible|VIGILANCE:3|30|50|50|75|VIGILANCE:4
 Consecrated|W 322 0|cross|Spirit|Enchantment|-1W 0/1 @Consecrate|0 0/1 @Consecrate|ENCHANTMENT|10|20|25|35|ENCHANTMENTS:3
 Starlit|W 415 18|star|Consecrated|Enchantment|W 0/0 @Starlight|-1W 0/0 @Starlight|ENCHANTMENT_CREATURE:2|20|35|35|55|ENCHANTMENTS:4

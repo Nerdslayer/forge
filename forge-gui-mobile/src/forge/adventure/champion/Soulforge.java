@@ -2,11 +2,16 @@ package forge.adventure.champion;
 
 import forge.adventure.champion.ChampionPart.Slot;
 import forge.adventure.util.SaveFileData;
+import forge.card.CardDb;
 import forge.deck.CardPool;
 import forge.deck.Deck;
+import forge.deck.DeckFormat;
 import forge.deck.DeckSection;
 import forge.item.PaperCard;
+import forge.localinstance.properties.ForgePreferences.FPref;
+import forge.model.FModel;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -14,7 +19,7 @@ import java.util.Map;
 
 /** One Champion and one Invocation per deck, independent of the character's printed cards. */
 public final class Soulforge {
-    private static final List<DeckSection> SECTIONS = List.of(DeckSection.Main, DeckSection.Sideboard);
+    private static final List<DeckSection> SECTIONS = List.of(DeckSection.Commander, DeckSection.Main, DeckSection.Sideboard);
     private final ChampionProgress progress = new ChampionProgress();
     private final Map<Deck, ChampionBuild> builds = new IdentityHashMap<>();
     private final Map<Deck, InvocationBuild> invocations = new IdentityHashMap<>();
@@ -116,7 +121,16 @@ public final class Soulforge {
         return true;
     }
 
-    /** Preserve inclusion and section. Editing a build never inserts a card into a deck. */
+    /** The workshop asks before a legal commander loses eligibility. Leave unrestricted decks alone. */
+    public static boolean displacesCommander(Deck deck, ChampionCard replacement) {
+        if (placement(deck) != DeckSection.Commander) return false;
+        boolean enforce = FModel.getPreferences().getPrefBoolean(FPref.ENFORCE_DECK_LEGALITY);
+        return !DeckFormat.Commander.isAllowedCommander(replacement.getRules(), enforce)
+                && deck.getCommanders().stream().anyMatch(card -> card instanceof ChampionCard
+                        && DeckFormat.Commander.isLegalCommander(card.getRules()));
+    }
+
+    /** Editing a build never inserts a card into a deck that didn't already include it. */
     private static void replace(Deck deck, String previous, SoulforgeCard replacement) {
         if (!previous.equals(replacement.getName()) && deck.isKeyCard(previous)) {
             deck.removeKeyCard(previous);
@@ -124,6 +138,9 @@ public final class Soulforge {
         }
         DeckSection current = placement(deck, replacement.getClass());
         if (current != null) {
+            if (replacement instanceof ChampionCard champion && displacesCommander(deck, champion)) {
+                current = DeckSection.Main;
+            }
             remove(deck, replacement.getClass());
             deck.get(current).add(replacement);
         }
@@ -150,6 +167,18 @@ public final class Soulforge {
             return pool.getFilteredPool(card -> !(card instanceof SoulforgeCard)).toCardList("\n").split("\n");
         }
         return pool.toCardList("\n").split("\n");
+    }
+
+    /** Old saves wrote a virtual commander as a printing with no edition. Match only this deck's exact build. */
+    public CardPool readCommanders(Deck deck, String[] entries) {
+        if (!builds.containsKey(deck)) return CardPool.fromCardList(List.of(entries));
+        var champion = build(deck).card();
+        String legacy = "1 " + CardDb.CardRequest.compose(champion);
+        List<String> printed = new ArrayList<>(List.of(entries));
+        boolean recover = printed.removeIf(legacy::equals) && placement(deck) == null;
+        var commanders = CardPool.fromCardList(printed);
+        if (recover) commanders.add(champion);
+        return commanders;
     }
 
     public void save(SaveFileData player, List<Deck> decks) {

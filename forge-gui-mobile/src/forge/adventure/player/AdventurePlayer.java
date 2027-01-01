@@ -775,11 +775,6 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             deck.getOrCreate(DeckSection.Contraptions).addAll(contraptionDeckCards.getFilteredPool(isValid));
             unsupportedCards.addAll(contraptionDeckCards.getFilteredPool(isUnsupported).toFlatList());
         }
-        if (data.containsKey("commanderCards")) {
-            CardPool commanderCards = CardPool.fromCardList(List.of((String[]) data.readObject("commanderCards")));
-            deck.getOrCreate(DeckSection.Commander).addAll(commanderCards.getFilteredPool(isValid));
-            unsupportedCards.addAll(commanderCards.getFilteredPool(isUnsupported).toFlatList());
-        }
         if (data.containsKey("modifierNames") && data.containsKey("modifierValues")) {
             String[] names = (String[]) data.readObject("modifierNames");
             String[] values = (String[]) data.readObject("modifierValues");
@@ -869,11 +864,6 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
                     decks.get(i).getOrCreate(DeckSection.Contraptions).addAll(contraptionCards.getFilteredPool(isValid));
                     unsupportedCards.addAll(contraptionCards.getFilteredPool(isUnsupported).toFlatList());
                 }
-                if (data.containsKey("commanderCards_" + i)) {
-                    CardPool commanderCards = CardPool.fromCardList(List.of((String[]) data.readObject("commanderCards_" + i)));
-                    decks.get(i).getOrCreate(DeckSection.Commander).addAll(commanderCards.getFilteredPool(isValid));
-                    unsupportedCards.addAll(commanderCards.getFilteredPool(isUnsupported).toFlatList());
-                }
             }
             // In case we allow removing decks from the deck selection GUI, populate up to the minimum
             for (int i = dynamicDeckCount++; i < MIN_DECK_COUNT; i++) {
@@ -896,11 +886,6 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
                     decks.get(i).getOrCreate(DeckSection.Sideboard).addAll(sideBoardCards.getFilteredPool(isValid));
                     unsupportedCards.addAll(sideBoardCards.getFilteredPool(isUnsupported).toFlatList());
                 }
-                if (data.containsKey("commanderCards_" + i)) {
-                    CardPool commanderCards = CardPool.fromCardList(List.of((String[]) data.readObject("commanderCards_" + i)));
-                    decks.get(i).getOrCreate(DeckSection.Commander).addAll(commanderCards.getFilteredPool(isValid));
-                    unsupportedCards.addAll(commanderCards.getFilteredPool(isUnsupported).toFlatList());
-                }
             }
         }
 
@@ -909,6 +894,13 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         String emptyName = Forge.getLocalizer().getMessage("lblEmptyDeck");
         for (int i = 0; i < getDeckCount(); i++) {
             Deck loaded = decks.get(i);
+            // Resolve legacy virtual commanders against the restored build before asking CardDb for printings.
+            String commanderKey = loaded == deck ? "commanderCards" : "commanderCards_" + i;
+            if (data.containsKey(commanderKey)) {
+                CardPool commanders = soulforge.readCommanders(loaded, (String[]) data.readObject(commanderKey));
+                loaded.getOrCreate(DeckSection.Commander).addAll(commanders.getFilteredPool(isValid));
+                unsupportedCards.addAll(commanders.getFilteredPool(isUnsupported).toFlatList());
+            }
             String emptyKey = "deckEmpty_" + i;
             boolean vacant = data.containsKey(emptyKey) ? data.readBool(emptyKey)
                     : emptyName.equals(loaded.getName()) || LEGACY_EMPTY_DECK_NAMES.contains(loaded.getName());
@@ -1124,7 +1116,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
         if (deck.get(DeckSection.Contraptions) != null)
             data.storeObject("contraptionDeckCards", deck.get(DeckSection.Contraptions).toCardList("\n").split("\n"));
         if (deck.get(DeckSection.Commander) != null)
-            data.storeObject("commanderCards", deck.get(DeckSection.Commander).toCardList("\n").split("\n"));
+            data.storeObject("commanderCards", Soulforge.printedCards(deck.get(DeckSection.Commander)));
 
         // save decks dynamically
         data.store("deckCount", getDeckCount());
@@ -1142,7 +1134,7 @@ public class AdventurePlayer implements Serializable, SaveFileContent {
             if (decks.get(i).get(DeckSection.Contraptions) != null)
                 data.storeObject("contraptionDeckCards_" + i, decks.get(i).get(DeckSection.Contraptions).toCardList("\n").split("\n"));
             if (decks.get(i).get(DeckSection.Commander) != null)
-                data.storeObject("commanderCards_" + i, decks.get(i).get(DeckSection.Commander).toCardList("\n").split("\n"));
+                data.storeObject("commanderCards_" + i, Soulforge.printedCards(decks.get(i).get(DeckSection.Commander)));
         }
 
         // Save deck loadouts (equipment tied to each deck)

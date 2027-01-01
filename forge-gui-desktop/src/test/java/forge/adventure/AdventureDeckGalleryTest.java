@@ -194,6 +194,92 @@ public class AdventureDeckGalleryTest extends AITest {
     }
 
     @Test
+    public void championCommanderStaysUniqueThroughEditsCopiesAndReloads() {
+        withPlayer(player -> {
+            var build = commanderBuild(player);
+            var forge = player.getSoulforge();
+            var deck = player.getSelectedDeck();
+            assertTrue(player.equipChampion(deck, build));
+            deck.getOrCreate(DeckSection.Commander).add(build.card());
+            deck.getMain().add(FModel.getMagicDb().getCommonCards().getCard("Plains"), 99);
+            assertNull(DeckFormat.Commander.getDeckConformanceProblem(deck, forge.localCards(deck)));
+            assertTrue(Soulforge.rewardDeck(deck).getCommanders().isEmpty());
+            assertEquals(player.getDeckCover(0), build.card());
+
+            int copy = player.createDeck("Copy", 0);
+            var edited = build.renamed("Temple Witness").with(ChampionPart.named("Crowned"), true);
+            assertTrue(player.equipChampion(deck, edited));
+            assertEquals(deck.getCommanders(), List.of(edited.card()));
+            assertEquals(forge.localCards(deck), Map.of(edited.name(), edited.card()));
+            deck.getMain().add(edited.card());
+            assertNotNull(DeckFormat.Commander.getDeckConformanceProblem(deck, forge.localCards(deck)));
+            deck.getMain().removeAll(edited.card());
+            var save = player.save();
+            for (String key : List.of("commanderCards", "commanderCards_0", "commanderCards_" + copy)) {
+                assertTrue(String.join("", (String[]) save.readObject(key)).isBlank());
+            }
+            player.load(save);
+            assertTrue(player.getUnsupportedCards().isEmpty());
+            assertEquals(player.getSelectedDeck().getCommanders(), List.of(edited.card()));
+            assertEquals(player.getDeck(copy).getCommanders(), List.of(build.card()));
+            assertEquals(Soulforge.placement(player.getDeck(copy)), DeckSection.Commander);
+            assertEquals(player.getDeck(copy).getMain().countAll(), 99);
+
+            var ordinary = edited.without(ChampionPart.Slot.Head);
+            assertTrue(Soulforge.displacesCommander(player.getSelectedDeck(), ordinary.card()));
+            assertTrue(player.equipChampion(player.getSelectedDeck(), ordinary));
+            assertEquals(Soulforge.placement(player.getSelectedDeck()), DeckSection.Main);
+            assertTrue(player.getSelectedDeck().getCommanders().isEmpty());
+            assertEquals(player.getSelectedDeck().getMain().count(ordinary.card()), 1);
+            assertEquals(player.getDeck(copy).getCommanders(), List.of(build.card()));
+        });
+    }
+
+    @Test
+    public void legacyCommanderPrintingIsRecoveredOnlyForTheMatchingBuild() {
+        withPlayer(player -> {
+            var build = commanderBuild(player);
+            assertTrue(player.equipChampion(player.getSelectedDeck(), build));
+            int other = player.createDeck("Printed commander", 0);
+            var printed = FModel.getMagicDb().getCommonCards().getCard("Isamaru, Hound of Konda");
+            player.getDeck(other).getOrCreate(DeckSection.Commander).add(printed);
+            var save = player.save();
+            String[] old = { "1 " + build.name() + "||[1]" };
+            save.storeObject("commanderCards", old);
+            save.storeObject("commanderCards_0", old);
+            player.load(save);
+            assertTrue(player.getUnsupportedCards().isEmpty());
+            assertEquals(player.getSelectedDeck().getCommanders(), List.of(build.card()));
+            assertEquals(player.getDeck(other).getCommanders(), List.of(printed));
+            assertNull(Soulforge.placement(player.getDeck(other)));
+            player.load(player.save());
+            assertEquals(player.getSelectedDeck().getCommanders(), List.of(build.card()));
+
+            // An old duplicate must not override an explicit placement in the main deck.
+            var main = player.getSelectedDeck();
+            main.get(DeckSection.Commander).removeAll(build.card());
+            main.getMain().add(build.card());
+            var duplicate = player.save();
+            duplicate.storeObject("commanderCards_0", old);
+            player.load(duplicate);
+            assertEquals(player.getSelectedDeck().getMain().count(build.card()), 1);
+            assertTrue(player.getSelectedDeck().getCommanders().isEmpty());
+            assertTrue(player.getUnsupportedCards().isEmpty());
+        });
+    }
+
+    private static ChampionBuild commanderBuild(AdventurePlayer player) {
+        var data = player.save();
+        data.store("adventure_mode", "Commander");
+        var parts = new SaveFileData();
+        parts.store("unlocked:Crowned", true);
+        parts.store("mastered:Crowned", true);
+        data.store("soulforge", parts);
+        player.load(data);
+        return ChampionBuild.starter().with(ChampionPart.named("Crowned"), false).renamed("Keeper of Dawn");
+    }
+
+    @Test
     public void championFollowsDeckIdentityAndRestoresSeparatelyFromCollectionPrintings() {
         withPlayer(player -> {
             var forge = player.getSoulforge();

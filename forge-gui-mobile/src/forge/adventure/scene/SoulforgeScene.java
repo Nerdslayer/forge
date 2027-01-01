@@ -74,7 +74,7 @@ public final class SoulforgeScene extends UIScene {
     private InvocationPart spellFocus;
     private InvocationModifier.Slot modifierWeb;
     private boolean alternateRank;
-    private InvocationBuild pendingBuild;
+    private Runnable pendingChange;
     private String removalNotice;
     private InvocationModifier matchingModifier;
     private boolean matchingRank;
@@ -104,7 +104,7 @@ public final class SoulforgeScene extends UIScene {
         instance.modifier = null;
         instance.spellFocus = null;
         instance.modifierWeb = null;
-        instance.pendingBuild = null;
+        instance.pendingChange = null;
         instance.matchingModifier = null;
         instance.slot = Slot.Body;
         instance.debug = false;
@@ -176,7 +176,12 @@ public final class SoulforgeScene extends UIScene {
         status = new SoulforgeStatus(progress);
         counts = spellView == null ? status.champion : status.invocation;
         DeckSection section = Soulforge.placement(deck(), spellView == null ? ChampionCard.class : InvocationCard.class);
-        placement = section == null ? "Add from Collection" : section == DeckSection.Main ? "In main deck" : "In sideboard";
+        placement = section == null ? "Add from Collection" : switch (section) {
+            case Commander -> "In command zone";
+            case Main -> "In main deck";
+            case Sideboard -> "In sideboard";
+            default -> section.name();
+        };
         if (spellView != null) {
             invocation = new InvocationPanel(forge.invocation(deck()), spellView, progress, modifier, modifierWeb, debug);
             detail = (portrait ? 217 : 202) + (invocation.showModifier ? 45 : modifier == null ? 0 : 27);
@@ -414,7 +419,7 @@ public final class SoulforgeScene extends UIScene {
         if (removed.isEmpty()) {
             applySpell(next);
         } else {
-            pendingBuild = next;
+            pendingChange = () -> applySpell(next);
             removalNotice = "This change also unequips " + String.join(" and ", removed)
                     + " from this deck. You can equip those parts again on a compatible spell.";
             modal(Mode.REPLACE);
@@ -549,6 +554,15 @@ public final class SoulforgeScene extends UIScene {
     }
 
     private void equip(ChampionBuild build) {
+        if (Soulforge.displacesCommander(deck(), build.card())) {
+            pendingChange = () -> {
+                player().equipChampion(deck(), build);
+                modal(Mode.BROWSE);
+            };
+            removalNotice = "Your Champion will no longer qualify as a commander. Move it to the main deck and choose a new commander in the deck editor.";
+            modal(Mode.REPLACE);
+            return;
+        }
         if (player().equipChampion(deck(), build)) rebuild();
     }
 
@@ -568,7 +582,7 @@ public final class SoulforgeScene extends UIScene {
 
     private void modal(Mode next) {
         mode = next;
-        if (next != Mode.REPLACE) pendingBuild = null;
+        if (next != Mode.REPLACE) pendingChange = null;
         previewOnly = false;
         error = "";
         if (field != null) {
@@ -686,7 +700,9 @@ public final class SoulforgeScene extends UIScene {
             action("seen", "Mark all seen", x + w - 220, y + dialogH - 52, 150, 40, false, () -> {
                 progress.markAllSeen(invocation != null);
                 index.filter = Filter.ALL;
-                search();
+                index.search(field.getText());
+                page = 0;
+                rebuild();
             });
         }
     }
@@ -760,7 +776,7 @@ public final class SoulforgeScene extends UIScene {
 
     private void accept() {
         if (mode == Mode.REPLACE) {
-            applySpell(pendingBuild);
+            pendingChange.run();
             return;
         }
         if (mode == Mode.RENAME) {
@@ -1024,7 +1040,7 @@ public final class SoulforgeScene extends UIScene {
             case FIND -> index.match != null && index.filter == Filter.SLOT
                     ? index.title() + " for " + index.match.label()
                     : debug ? "Find parts  ·  Debug" : "Find discovered parts";
-            case REPLACE -> "Unequip incompatible parts?";
+            case REPLACE -> invocation == null ? "Move Champion to main deck?" : "Unequip incompatible parts?";
             case GUIDE -> invocation == null ? "Building a Champion" : "Building an Invocation";
             default -> invocation != null ? (progress.unlocked(invocation.selected) ? "Master " : "Unlock ") + invocation.selected.label()
                     : (progress.unlocked(selected) ? "Master " : "Unlock ") + selected.name();

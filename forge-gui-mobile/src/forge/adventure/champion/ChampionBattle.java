@@ -178,9 +178,10 @@ public final class ChampionBattle {
             if (phase.getPlayerTurn() != player) {
                 add(Feat.FLASH, 1);
             }
-            if (card.getCastFrom() != null) {
-                if (card.getCastFrom().is(ZoneType.Graveyard)) add(Feat.GRAVE_CAST, 1);
-                if (card.getCastFrom().is(ZoneType.Exile)) add(Feat.EXILE_CAST, 1);
+            var origin = card.getCastFrom();
+            if (origin != null) {
+                if (origin.is(ZoneType.Graveyard) && origin.getPlayer() == player) add(Feat.GRAVE_CAST, 1);
+                if (origin.is(ZoneType.Exile)) add(Feat.EXILE_CAST, 1);
             }
             allSpellColors |= card.getColor().getColor();
             peak(Feat.SPELL_COLORS_COUNT, Integer.bitCount(allSpellColors));

@@ -107,7 +107,7 @@ public class AdventureDeckEditor extends FDeckEditor {
         public ItemPool<PaperCard> getCardPool() {
             ItemPool<PaperCard> pool = new ItemPool<>(PaperCard.class);
             pool.addAll(Current.player().getCards());
-            // CatalogPage subtracts both main deck and sideboard from this one-copy pool.
+            // CatalogPage subtracts cards in all deck sections from this one-copy pool.
             Deck deck = getController().getDeck();
             if (deck != null && !(this instanceof ShopConfig)) {
                 Soulforge forge = Current.player().getSoulforge();
@@ -966,8 +966,8 @@ public class AdventureDeckEditor extends FDeckEditor {
         FThreads.invokeInEdtLater(() -> {
             if (Forge.getCurrentScreen() != this || !editsRunDeck()) return;
             DeckSection section = Soulforge.placement(getDeck(), type);
-            CardManagerPage page = section == null ? getCatalogPage()
-                    : section == DeckSection.Main ? getMainDeckPage() : getSideboardPage();
+            CardManagerPage page = section == null ? getCatalogPage() : getPageForSection(section);
+            if (page == null) return;
             setSelectedPage(page);
             CardManager manager = page.getCardManager();
             // ImageView selects by identity, so use the printing held by the manager.

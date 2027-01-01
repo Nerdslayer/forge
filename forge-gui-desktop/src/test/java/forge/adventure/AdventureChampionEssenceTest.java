@@ -384,6 +384,52 @@ public class AdventureChampionEssenceTest extends ChampionGameTestBase {
     }
 
     @Test
+    public void persistenceWaitsForTheNextEndStepAndChecksCountersAtDeath() {
+        for (boolean mastered : List.of(false, true)) {
+            var game = initAndCreateGame();
+            var p = game.getPlayers().get(1);
+            var foe = p.getSingleOpponent();
+            var battle = new ChampionBattle();
+            battle.trackGame(game, p.getRegisteredPlayer());
+            var creature = play(p, baseBuild("Construct").with(named("Persistence"), mastered));
+            phase(foe, PhaseType.MAIN1);
+            game.copyLastState();
+            creature.setDamage(creature.getNetToughness());
+            resolveTriggers(game);
+            assertTrue(p.getCreaturesInPlay().isEmpty());
+            phase(foe, PhaseType.MAIN2);
+            assertTrue(p.getCreaturesInPlay().isEmpty());
+            phase(foe, PhaseType.END_OF_TURN);
+            assertEquals(p.getCreaturesInPlay().size(), 1);
+            var returned = p.getCreaturesInPlay().getFirst();
+            assertEquals(returned.getCounters(CounterEnumType.M1M1), 1);
+
+            game.copyLastState();
+            returned.setDamage(returned.getNetToughness());
+            resolveTriggers(game);
+            phase(p, PhaseType.END_OF_TURN);
+            assertTrue(p.getCreaturesInPlay().isEmpty());
+            assertEquals(settle(game, battle).get(Feat.REVIVE), 1);
+        }
+    }
+
+    @Test
+    public void delayedReturnCannotFollowACardThatLeftAndReenteredTheGraveyard() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var creature = play(p, baseBuild("Construct", "Persistence"));
+        game.copyLastState();
+        creature.setDamage(creature.getNetToughness());
+        resolveTriggers(game);
+        assertEquals(p.getCardsIn(ZoneType.Graveyard).size(), 1);
+        var exiled = game.getAction().exile(p.getCardsIn(ZoneType.Graveyard).getFirst(), null, AbilityKey.newMap());
+        game.getAction().moveToGraveyard(exiled, null);
+        phase(p, PhaseType.END_OF_TURN);
+        assertTrue(p.getCreaturesInPlay().isEmpty());
+        assertEquals(p.getCardsIn(ZoneType.Graveyard).size(), 1);
+    }
+
+    @Test
     public void deathAndMillEffectsUpdateThresholdAndRespectBothControllers() {
         Game game = initAndCreateGame();
         Player p = game.getPlayers().get(1), enemy = p.getSingleOpponent();

@@ -626,6 +626,14 @@ enum ChampionPower {
     Ethereal("You may cast this card from your graveyard if you pay {2} more to cast it.",
             "S:Mode$ Continuous | Affected$ Card.Self | AffectedZone$ Graveyard | EffectZone$ Graveyard | MayPlay$ True | RaiseCost$ 2"),
     // Essence changes what the creature is, what sustains it, or what survives its death.
+    Persistence("When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control "
+                    + "with a -1/-1 counter on it at the beginning of the next end step.",
+            "T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self+counters_EQ0_M1M1"
+                    + " | TriggerZones$ Battlefield | Execute$ SoulPersistenceDelay",
+            "SVar:SoulPersistenceDelay:DB$ DelayedTrigger | Mode$ Phase | Phase$ End of Turn | RememberObjects$ TriggeredNewCardLKICopy"
+                    + " | Execute$ SoulPersistenceReturn | TriggerDescription$ Return CARDNAME to the battlefield under its owner's control with a -1/-1 counter on it.",
+            "SVar:SoulPersistenceReturn:DB$ ChangeZone | Defined$ DelayTriggerRememberedLKI | Origin$ Graveyard | Destination$ Battlefield"
+                    + " | WithCountersType$ M1M1"),
     Procession("create two 1/1 white and black Spirit creature tokens with flying.",
             "Token | TokenScript$ wb_1_1_spirit_flying | TokenAmount$ 2 | TokenOwner$ TriggeredCardController", Timing.DIE),
     Blessing("If you would gain life, you gain twice that much life instead.",

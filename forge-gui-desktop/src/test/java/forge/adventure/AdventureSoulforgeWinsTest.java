@@ -195,6 +195,26 @@ public class AdventureSoulforgeWinsTest extends ChampionGameTestBase {
     }
 
     @Test
+    public void graveyardGoalsOnlyCountSpellsCastFromYourOwnGraveyard() {
+        var game = initAndCreateGame();
+        var p = game.getPlayers().get(1);
+        var foe = p.getSingleOpponent();
+        addCardsToLibrary(p, 8);
+        var battle = new ChampionBattle();
+        battle.trackGame(game, p.getRegisteredPlayer());
+
+        int hand = p.getCardsIn(ZoneType.Hand).size();
+        castSpell(p, "Memory Plunder", addCardToZone("Divination", foe, ZoneType.Graveyard));
+        assertEquals(p.getCardsIn(ZoneType.Hand).size(), hand + 2);
+        castSpell(p, addCardToZone("Divination", p, ZoneType.Graveyard));
+        castSpell(p, addCardToZone("Memnite", p, ZoneType.Graveyard));
+        win(p);
+        var feats = settle(game, battle);
+        assertEquals(feats.get(Feat.SPELL), 3);
+        assertEquals(feats.get(Feat.GRAVE_CAST), 2);
+    }
+
+    @Test
     public void castAndGraveyardGoalsTrackTheActionRegardlessOfTheOtherConditions() {
         var game = initAndCreateGame();
         var p = game.getPlayers().get(1);
