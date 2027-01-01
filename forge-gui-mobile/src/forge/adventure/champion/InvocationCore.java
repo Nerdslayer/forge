@@ -343,13 +343,21 @@ public enum InvocationCore implements InvocationPart {
         return (rank ? mastered : base).cost(fast);
     }
 
-    /** Text for web hovers and search. Do not construct a printing on every mouse move. */
-    public String summary(boolean rank) {
+    /** Show the Core at its own rank, before any other slot changes its cost or effect. */
+    public String costAndMagnitude(boolean rank) {
         var build = new InvocationBuild(this, false, rank, null);
         String timing = supports(false) ? "Sorcery " + build.cost(false) : "";
         if (supports(true)) timing += (timing.isEmpty() ? "" : " / ") + "Instant " + build.cost(true);
-        String text = InvocationEffect.of(this, magnitude(rank), null, false).description().replace("CARDNAME", label);
-        return timing + "  ·  " + build.magnitudeCalculation() + "  ·  " + text;
+        return timing + "  ·  " + build.magnitudeCalculation();
+    }
+
+    public String description(boolean rank) {
+        return InvocationEffect.of(this, magnitude(rank), null, false).description().replace("CARDNAME", label);
+    }
+
+    /** Text for web hovers and search. Do not construct a printing on every mouse move. */
+    public String summary(boolean rank) {
+        return costAndMagnitude(rank) + "  ·  " + description(rank);
     }
 
     static InvocationCore saved(String key) {

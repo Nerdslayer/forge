@@ -219,6 +219,33 @@ public class AdventureSoulforgePreviewTest extends AITest {
     }
 
     @Test
+    public void invocationDetailsShowOnlyTheSelectedPartAtTheDisplayedRank() {
+        var progress = new ChampionProgress();
+        for (boolean rank : List.of(false, true)) {
+            var spell = new InvocationBuild(InvocationCore.Healing, false, rank, null)
+                    .with(InvocationModifier.Split, rank).with(InvocationModifier.Amplify, rank)
+                    .with(InvocationModifier.Glimpse, rank);
+            var core = new InvocationPanel(spell, spell, progress, null, null, true, !rank);
+            assertEquals(core.effect, "Prevent the next 1 damage that would be dealt to any target this turn. "
+                    + (rank ? "You gain 2M (6) life." : "You gain 2M (4) life."));
+            assertEquals(core.coreStats, "Sorcery {W} / Instant {1}{W}  ·  " + (rank ? "M = 3 (3)" : "M = 2 (2)"));
+            assertEquals(core.spellMagnitude, rank ? "M = 3 - 1 + 2 + 0 (4)" : "M = 2 - 1 + 1 - 1 (1)");
+            assertTrue(spell.card().getMainFace().getOracleText().contains("up to two targets"));
+            assertTrue(spell.card().getMainFace().getOracleText().contains("Scry 1."));
+            for (var slot : InvocationModifier.Slot.values()) {
+                var part = spell.part(slot);
+                var panel = new InvocationPanel(spell, spell, progress, part, slot, true, !rank);
+                assertEquals(panel.effect, part.description(rank));
+                assertTrue(panel.coreStats.isEmpty());
+            }
+            var incompatible = InvocationModifier.Rebuttal;
+            var panel = new InvocationPanel(spell, spell, progress, incompatible, incompatible.slot, true, rank);
+            assertFalse(panel.compatible);
+            assertEquals(panel.effect, incompatible.description(rank));
+        }
+    }
+
+    @Test
     public void selectionKeepsTheFullWebAndAllowsZoomAndPanWithoutRevealingHiddenParts() {
         var map = new SoulforgeMap();
         var progress = new ChampionProgress();

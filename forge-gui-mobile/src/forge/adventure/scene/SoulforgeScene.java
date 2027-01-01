@@ -205,8 +205,9 @@ public final class SoulforgeScene extends UIScene {
             default -> section.name();
         };
         if (spellView != null) {
-            invocation = new InvocationPanel(forge.invocation(deck()), spellView, progress, modifier, modifierWeb, debug);
-            detail = (portrait ? 217 : 202) + (invocation.showModifier ? 45 : modifier == null ? 0 : 27);
+            invocation = new InvocationPanel(forge.invocation(deck()), spellView, progress, modifier, modifierWeb, debug, alternateRank);
+            // Keep the map viewport steady when selecting a part with a compatibility warning.
+            detail = portrait ? 217 : 202;
             float mapHeight = height - top - TOOLS - FOOTER - detail;
             if (modifierWeb != null) {
                 map.updateModifiers(left, top + TOOLS, width - left, mapHeight, modifierWeb, (InvocationModifier) spellFocus,
@@ -217,7 +218,7 @@ public final class SoulforgeScene extends UIScene {
             }
             int size = modifierWeb != null ? InvocationModifier.parts(modifierWeb).size() : InvocationCore.values().length;
             countLabel = invocation.owned + " / " + size;
-            mastery = invocation.compatible ? spellView.usesMastery(invocation.selected) : alternateRank;
+            mastery = invocation.mastery;
             preview = invocation.preview;
             comparison = mode == Mode.CARD && !spellView.equals(invocation.equipped)
                     ? new SoulforgePreview(invocation.equipped.card(), false) : null;
@@ -314,7 +315,7 @@ public final class SoulforgeScene extends UIScene {
                 cardH - cardW * .15f, () -> modal(Mode.CARD));
         float x = portrait ? 190 : 13;
         float w = portrait ? width - 206 : left - 26;
-        float sy = portrait ? HEADER + 12 : cardY + cardH + (invocation == null ? 24 : 12);
+        float sy = portrait ? HEADER + 12 : cardY + cardH + 24;
         if (invocation != null) {
             buildSpellControls(x, sy, w);
             return;
@@ -958,11 +959,12 @@ public final class SoulforgeScene extends UIScene {
 
         paintToolbar(g);
         legend(g);
+        String caption = invocation == null ? preview.slotCostLabel() : invocation.spellMagnitude;
+        g.text(caption, cardX, cardY + cardH, cardW, portrait ? 20 : 24, 12, PAPER, Align.center);
         if (invocation != null) {
-            invocation.details(g, left, height - detail, width - left, detail, mastery);
-        } else {
-            g.text(preview.slotCostLabel(), cardX, cardY + cardH, cardW, portrait ? 20 : 24, 12, PAPER, Align.center);
-            if (selected != null) SoulforgePreview.detail(g, selected, progress, mastery, equipped, requirements,
+            invocation.details(g, left, height - detail, width - left, detail);
+        } else if (selected != null) {
+            SoulforgePreview.detail(g, selected, progress, mastery, equipped, requirements,
                     left, height - detail, width - left, detail);
         }
         if (debug) debugLabel(g);
