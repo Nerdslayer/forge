@@ -22,6 +22,7 @@ import forge.card.ColorSet;
 import forge.deck.Deck;
 import forge.deck.DeckFormat;
 import forge.deck.DeckSection;
+import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import org.testng.annotations.Test;
 
@@ -226,8 +227,18 @@ public class AdventureDeckGalleryTest extends AITest {
             assertEquals(player.getDeck(copy).getMain().countAll(), 99);
 
             var ordinary = edited.without(ChampionPart.Slot.Head);
-            assertTrue(Soulforge.displacesCommander(player.getSelectedDeck(), ordinary.card()));
-            assertTrue(player.equipChampion(player.getSelectedDeck(), ordinary));
+            // Network tests can leave deck legality disabled in the shared model.
+            var prefs = FModel.getPreferences();
+            boolean previous = prefs.getPrefBoolean(FPref.ENFORCE_DECK_LEGALITY);
+            try {
+                prefs.setPref(FPref.ENFORCE_DECK_LEGALITY, false);
+                assertFalse(Soulforge.displacesCommander(player.getSelectedDeck(), ordinary.card()));
+                prefs.setPref(FPref.ENFORCE_DECK_LEGALITY, true);
+                assertTrue(Soulforge.displacesCommander(player.getSelectedDeck(), ordinary.card()));
+                assertTrue(player.equipChampion(player.getSelectedDeck(), ordinary));
+            } finally {
+                prefs.setPref(FPref.ENFORCE_DECK_LEGALITY, previous);
+            }
             assertEquals(Soulforge.placement(player.getSelectedDeck()), DeckSection.Main);
             assertTrue(player.getSelectedDeck().getCommanders().isEmpty());
             assertEquals(player.getSelectedDeck().getMain().count(ordinary.card()), 1);
