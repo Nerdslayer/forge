@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 
 import static forge.adventure.champion.ChampionPart.named;
-import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.testng.Assert.fail;
@@ -95,9 +94,10 @@ abstract class ChampionGameTestBase extends AITest {
         game.fireEvent(new GameEventGameOutcome(1, List.of(), "", ""));
         ChampionProgress progress = mock(ChampionProgress.class);
         battle.settle(progress);
-        ArgumentCaptor<Map<Feat, Integer>> counts = ArgumentCaptor.captor();
-        verify(progress).record(counts.capture(), anyBoolean());
-        return counts.getValue();
+        ArgumentCaptor<List<ChampionBattle.Result>> games = ArgumentCaptor.captor();
+        verify(progress).recordMatch(games.capture());
+        org.testng.Assert.assertEquals(games.getValue().size(), 1);
+        return games.getValue().get(0).feats();
     }
 
     protected static void phase(Player active, PhaseType phase) {

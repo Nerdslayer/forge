@@ -396,7 +396,7 @@ final class SoulforgeMap {
         for (Spot spot : spots.values()) {
             if (!spot.known || !inView(spot)) continue;
             float r = spot.radius, bx = spot.x + r * .72f, by = spot.y + r * .69f;
-            if (progress.tracked() == spot.part) badge(g, "star", spot.x - r * .75f, spot.y - r * .65f, r, GOLD);
+            if (progress.isTracked(spot.part)) badge(g, "star", spot.x - r * .75f, spot.y - r * .65f, r, GOLD);
             else if (progress.isNew(spot.part)) badge(g, "spark", spot.x - r * .75f, spot.y - r * .65f, r, MINT);
             if (spot.part == equipped) badge(g, "check", bx, by, r, MINT);
             else if (progress.ready(spot.part)) badge(g, "ready", bx, by, r, ICE);
@@ -453,7 +453,7 @@ final class SoulforgeMap {
             // The thin ring in the atlas vanishes after downsampling on a fully unlocked web.
             g.icon(r < 24 ? "disc" : "ring", cx, cy, 2 * r + 10, MINT, .95f);
         }
-        if (used || ready || hover || part == selected || progress.tracked() == part) {
+        if (used || ready || hover || part == selected || progress.isTracked(part)) {
             g.icon("halo", cx, cy, 4.6f * r, ready ? ICE : color, .78f);
         }
         if (used || part == selected) g.icon("ring", cx, cy, 2.42f * r, color, 1);

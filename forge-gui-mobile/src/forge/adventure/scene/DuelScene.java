@@ -313,12 +313,17 @@ public class DuelScene extends ForgeScene {
             Scene last = Forge.switchToLast();
             Current.player().getStatistic().setResult(enemyName, winner);
             if (championBattle != null) {
-                List<String> notices = championBattle.settle(Current.player().getSoulforge().progress());
-                if (!notices.isEmpty()) {
+                var progress = Current.player().getSoulforge().progress();
+                var previous = progress.lastBattle();
+                List<String> notices = championBattle.settle(progress);
+                var battle = progress.lastBattle();
+                if (battle != previous && (!notices.isEmpty() || !battle.advances().isEmpty())) {
                     String summary = String.join(", ", notices.subList(0, Math.min(3, notices.size())));
-                    if (notices.size() > 3)
-                        summary += " +" + (notices.size() - 3);
-                    GameHUD.getInstance().addNotification("Soulforge\n" + summary);
+                    if (notices.size() > 3) summary += " +" + (notices.size() - 3);
+                    String message = "Soulforge  ·  " + battle.summary() + (summary.isEmpty() ? "" : "\n" + summary) + "\nView battle recap";
+                    GameHUD.getInstance().addNotification(message, () -> {
+                        if (progress == Current.player().getSoulforge().progress()) SoulforgeScene.showRecap(battle);
+                    });
                 }
             }
             if (unlockSecondWind) {

@@ -17,7 +17,7 @@ import java.util.Locale;
 /** A searchable view of the current discovery frontier. Hidden nodes never enter the results. */
 final class SoulforgeIndex {
     static final int PAGE_SIZE = 7;
-    enum Filter { SLOT, ALL, OWNED, NEW, READY }
+    enum Filter { SLOT, ALL, OWNED, NEW, READY, NEAR }
     record Row(SoulforgePart part, String effect, String status, int priority) {}
 
     private final List<Row> rows = new ArrayList<>();
@@ -65,7 +65,7 @@ final class SoulforgeIndex {
         return switch (filter) {
             case SLOT -> mod;
             case ALL, OWNED -> mod.slot == InvocationModifier.Slot.Flourish ? mod : null;
-            case READY, NEW -> null;
+            case READY, NEW, NEAR -> null;
         };
     }
 
@@ -75,7 +75,7 @@ final class SoulforgeIndex {
 
     private Iterable<? extends SoulforgePart> catalog() {
         if (slot != null) return ChampionPart.all();
-        if (filter == Filter.NEW || filter == Filter.READY) {
+        if (filter == Filter.NEW || filter == Filter.READY || filter == Filter.NEAR) {
             List<InvocationPart> all = new ArrayList<>(List.of(InvocationCore.values()));
             all.addAll(List.of(InvocationModifier.values()));
             return all;
@@ -92,6 +92,9 @@ final class SoulforgeIndex {
             boolean ready = progress.ready(part);
             boolean owned = progress.unlocked(part);
             boolean mastered = progress.mastered(part);
+            int remaining = progress.goal(part) - progress.count(part);
+            if (filter == Filter.NEAR && (mastered || !progress.available(part) || progress.count(part) == 0
+                    || remaining < 1 || remaining > 5)) continue;
             if (filter == Filter.SLOT && !sameGroup(part) || filter == Filter.READY && !ready
                     || filter == Filter.OWNED && !owned || filter == Filter.NEW && !progress.isNew(part)) continue;
             boolean rank = mastered || (ready && owned);
@@ -105,7 +108,7 @@ final class SoulforgeIndex {
             if (!text.isEmpty()) {
                 String searchable = part.label() + " " + group(part) + " " + effect + " " + status + " "
                         + effect(part, !rank) + " " + progress.objectiveText(part) + " " + part.stage();
-                if (progress.tracked() == part) searchable += " tracked";
+                if (progress.isTracked(part)) searchable += " tracked";
                 // Preserve shorthand such as -1R and 1GW when the display shows separate signs or sorted pips.
                 if (part instanceof ChampionPart champion) {
                     searchable += " " + shorthand(champion.base()) + " " + shorthand(champion.mastered());
@@ -134,6 +137,12 @@ final class SoulforgeIndex {
             int priority = part.label().equalsIgnoreCase(text) ? -2 : !text.isEmpty() &&
                     part.label().toLowerCase(Locale.ROOT).startsWith(text) ? -1 :
                     ready ? 0 : owned ? 1 : progress.available(part) ? 2 : 3;
+            if (filter == Filter.NEAR) {
+                priority = remaining;
+                status = (owned ? "Mastery" : "Unlock") + "  " + progress.count(part) + " / " + progress.goal(part);
+                effect = remaining + (remaining == 1 ? " more win" : " more wins") + " where you "
+                        + progress.objective(part).conditions();
+            }
             rows.add(new Row(part, effect, status, priority));
         }
         rows.sort(Comparator.comparingInt(Row::priority).thenComparing(row -> row.part.label()));
