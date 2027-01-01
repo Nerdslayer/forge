@@ -202,7 +202,7 @@ public enum InvocationModifier implements InvocationPart {
     Standard(Slot.Flourish, 'W', at(493, 2), "trumpet", change(1, "W", -1), change(0, "W", 0),
             WinGoal.goal("SQUAD:6", 30, 4), WinGoal.goal("TEAM_HIT:2", 50, 12), Escort, Reveille),
 
-    Evidence(Slot.Flourish, 'U', at(202, 0), "search", change(1, -1), change(1, 0),
+    Evidence(Slot.Flourish, 'U', at(202, 0), "search", change(1, -1), change(0, -1),
             WinGoal.goal("ARTIFACT", 5, 0), WinGoal.goal("ARTIFACT_TOKEN", 15, 6), Glimpse),
     Exchange(Slot.Flourish, 'U', at(339, -17), "Researcher", change(0, "U", -1), change(0, "U", 0),
             WinGoal.goal("HAND_LOSS", 10, 0), WinGoal.goal("HAND_LOSS:2+EXTRA_DRAW", 25, 7), Evidence),

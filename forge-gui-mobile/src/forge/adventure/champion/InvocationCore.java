@@ -41,7 +41,7 @@ public enum InvocationCore implements InvocationPart {
             WinGoal.goal("ENCHANTMENT", 10, 0), WinGoal.goal("RELIC_TARGET", 25, 8), Rebuke),
     Sanctuary('W', at(661, 31), "Guardian", true, instant("1W", 1), instant("W", 2),
             WinGoal.goal("HEROIC:3", 20, 2), WinGoal.goal("HEROIC:4", 35, 10), Bulwark),
-    Skywatch('W', at(625, -7), "Bird", false, both("2W", "3W", 3), both("1W", "2W", 4),
+    Skywatch('W', at(625, -7), "Bird", false, both("2W", "3W", 4), both("1W", "2W", 4),
             WinGoal.goal("TOKEN_ATTACK:3", 20, 3), WinGoal.goal("FLYING_HIT:6", 35, 10), Rally),
     Armory('W', at(619, 10), "axe", false, sorcery("1W", 3), sorcery("W", 4),
             WinGoal.goal("EQUIPMENT", 10, 2), WinGoal.goal("AURA", 25, 9), Dissolve),
