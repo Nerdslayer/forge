@@ -25,6 +25,7 @@ import forge.adventure.champion.InvocationModifier;
 import forge.adventure.champion.InvocationPart;
 import forge.adventure.champion.Soulforge;
 import forge.adventure.champion.SoulforgePart;
+import forge.adventure.champion.SoulforgeRecap;
 import forge.adventure.player.AdventurePlayer;
 import forge.adventure.scene.SoulforgeIndex.Filter;
 import forge.adventure.util.Current;
@@ -41,8 +42,10 @@ import static forge.adventure.scene.SoulforgeSkin.*;
 
 /** Adventure's deck-specific card workshop. A preview never enters the player's collection. */
 public final class SoulforgeScene extends UIScene {
-    private enum Mode { BROWSE, RENAME, PURCHASE, DECKS, CARD, FIND, GUIDE, REPLACE }
-    private enum Kind { NORMAL, GOLDEN, SLOT, MODIFIER, TOGGLE, INVISIBLE, RESULT }
+    private enum Mode { BROWSE, RENAME, PURCHASE, DECKS, CARD, FIND, GUIDE, REPLACE, PROGRESS }
+    private enum Kind { NORMAL, GOLDEN, SLOT, MODIFIER, TOGGLE, INVISIBLE, RESULT, REPORT }
+    private enum Tab { BATTLE, TRACKED, COMPLETION }
+    private static final int RECAP_PAGE = 6;
 
     private record Control(String id, String label, String icon, Kind kind, float x, float y, float w, float h,
                            Runnable action, SoulforgeIndex.Row result) {
@@ -62,6 +65,11 @@ public final class SoulforgeScene extends UIScene {
     private SoulforgeStatus.Counts counts;
     private float toolsRight;
     private SoulforgeIndex index;
+    private Tab tab;
+    private SoulforgeRecap recap;
+    private boolean fromHud;
+    private boolean spellStats;
+    private String statsSlot;
     private IntConsumer returnToGallery;
     private int deckIndex, page;
     private List<Integer> decks;
@@ -99,6 +107,10 @@ public final class SoulforgeScene extends UIScene {
         instance.deckIndex = index;
         instance.returnToGallery = onReturn;
         instance.mode = Mode.BROWSE;
+        instance.fromHud = false;
+        instance.recap = null;
+        instance.statsSlot = null;
+        instance.spellStats = false;
         instance.selected = null;
         instance.spellView = null;
         instance.modifier = null;
@@ -110,6 +122,16 @@ public final class SoulforgeScene extends UIScene {
         instance.debug = false;
         instance.map.reset();
         return instance;
+    }
+
+    public static void showRecap(SoulforgeRecap battle) {
+        var scene = forDeck(Current.player().getSelectedDeckIndex(), null);
+        scene.mode = Mode.PROGRESS;
+        scene.tab = Tab.BATTLE;
+        scene.fromHud = true;
+        scene.recap = battle;
+        scene.page = 0;
+        Forge.switchScene(scene);
     }
 
     private SoulforgeScene() {
@@ -240,10 +262,6 @@ public final class SoulforgeScene extends UIScene {
         return invocation == null ? selected : spellFocus;
     }
 
-    private boolean trackingHere() {
-        return progress.tracked() != null && (progress.tracked() instanceof InvocationPart) == (invocation != null);
-    }
-
     private void buildToolbar() {
         float y = top + 8;
         control("find", "Find", "search", Kind.NORMAL, width - 292, y, 86, 40, () -> openIndex(Filter.ALL));
@@ -268,14 +286,14 @@ public final class SoulforgeScene extends UIScene {
             control("locate", "Locate", "fit", Kind.NORMAL, right - 150, footer, 106, 36, this::locate);
             right -= 158;
         }
-        if (trackingHere()) {
-            SoulforgePart tracked = progress.tracked();
-            String message = tracked.label() + "  ·  " + progress.trackedProgress();
-            if (progress.available(tracked) && !progress.ready(tracked)) {
-                message += "  ·  " + progress.objectiveText(tracked);
-            }
-            control("goal", message, "star", Kind.NORMAL, left + 12, footer, right - left - 12, 36,
-                    () -> openResult(tracked));
+        control("progress", "Progress", "web", Kind.NORMAL, left + 12, footer, 130, 36,
+                () -> showProgress(Tab.BATTLE));
+        if (progress.tracked() != null) {
+            var tracked = progress.isTracked(selection()) ? selection() : progress.tracked();
+            String message = "Tracked " + progress.trackedGoals().size() + "/" + ChampionProgress.TRACK_LIMIT
+                    + "  ·  " + tracked.label() + "  ·  " + progress.trackedProgress(tracked);
+            control("goal", message, "star", Kind.NORMAL, left + 150, footer, right - left - 150, 36,
+                    () -> showProgress(Tab.TRACKED));
         }
     }
 
@@ -309,7 +327,7 @@ public final class SoulforgeScene extends UIScene {
         control("edit", placement, "deck", Kind.NORMAL, x, sy + 1, w, portrait ? 36 : 35, this::editDeck);
         if (selected != null) {
             if (progress.visible(selected) && !progress.mastered(selected)) {
-                String label = progress.tracked() == selected ? "Tracking" : "Track";
+                String label = progress.isTracked(selected) ? "Untrack" : "Track";
                 control("track", label, "star", Kind.NORMAL, width - 319, height - detail + 14, 126, 40,
                         this::toggleTrack);
             }
@@ -372,7 +390,7 @@ public final class SoulforgeScene extends UIScene {
             return;
         }
         if (progress.visible(invocation.selected) && !progress.mastered(invocation.selected)) {
-            String label = progress.tracked() == invocation.selected ? "Tracking" : "Track";
+            String label = progress.isTracked(invocation.selected) ? "Untrack" : "Track";
             control("track", label, "star", Kind.NORMAL, width - 319, height - detail + 10, 126, 40, this::toggleTrack);
         }
         control("mastery", "Mastered", "master", Kind.TOGGLE, width - 184, height - detail + 10,
@@ -567,16 +585,12 @@ public final class SoulforgeScene extends UIScene {
     }
 
     private void toggleTrack() {
-        if (invocation != null && invocation.chooseModifier) {
-            if (progress.tracked() instanceof InvocationPart tracked) openResult(tracked);
+        SoulforgePart part = invocation == null ? selected : invocation.chooseModifier ? null : invocation.selected;
+        if (progress.isTracked(part)) progress.untrack(part);
+        else if (part == null || progress.trackedGoals().size() == ChampionProgress.TRACK_LIMIT) {
+            showProgress(Tab.TRACKED);
             return;
-        }
-        SoulforgePart part = invocation == null ? selected : invocation.selected;
-        if (part == null) {
-            if (progress.tracked() instanceof ChampionPart target) openResult(target);
-            return;
-        }
-        progress.track(progress.tracked() == part ? null : part);
+        } else progress.track(part);
         rebuild();
     }
 
@@ -621,6 +635,10 @@ public final class SoulforgeScene extends UIScene {
     }
 
     private void openResult(SoulforgePart part) {
+        if (mode == Mode.PROGRESS) {
+            fromHud = false;
+            switchCard(part instanceof InvocationPart);
+        }
         boolean upgrade = progress.unlocked(part) && progress.ready(part);
         if (part instanceof InvocationCore core) {
             InvocationModifier match = mode == Mode.FIND ? index.previewPart() : null;
@@ -674,7 +692,7 @@ public final class SoulforgeScene extends UIScene {
     private void buildIndex(float x, float y, float w) {
         textInput(false, x + 18, y + 58, w - 36);
         icon("close", "close", x + w - 50, y + 8, 40, () -> modal(Mode.BROWSE));
-        float tabWidth = (w - 36) / Filter.values().length;
+        float tabWidth = (w - 36) / 3;
         for (Filter filter : Filter.values()) {
             String label = switch (filter) {
                 case SLOT -> index.groupLabel();
@@ -682,14 +700,15 @@ public final class SoulforgeScene extends UIScene {
                 case OWNED -> "Unlocked";
                 case NEW -> "New  " + counts.unread;
                 case READY -> "Ready  " + counts.ready;
+                case NEAR -> "Almost There";
             };
-            action(filter.name(), label, x + 18 + tabWidth * filter.ordinal(), y + 115, tabWidth - 3, 40,
+            action(filter.name(), label, x + 18 + tabWidth * (filter.ordinal() % 3), y + 115 + 44 * (filter.ordinal() / 3), tabWidth - 3, 40,
                     index.filter == filter, () -> { index.filter = filter; search(); });
         }
         int row = 0;
         for (SoulforgeIndex.Row match : index.page(page)) {
             SoulforgePart part = match.part();
-            controls.add(new Control("result" + row, part.label(), part.icon(), Kind.RESULT, x + 18, y + 166 + row * 62,
+            controls.add(new Control("result" + row, part.label(), part.icon(), Kind.RESULT, x + 18, y + 210 + row * 62,
                     w - 36, 58, () -> openResult(part), match));
             row++;
         }
@@ -711,13 +730,102 @@ public final class SoulforgeScene extends UIScene {
         return index.filter == Filter.NEW && counts.unread > 0 && field.getText().isBlank();
     }
 
+    private void showProgress(Tab next) {
+        if (mode != Mode.PROGRESS) {
+            recap = progress.lastBattle();
+            spellStats = invocation != null;
+            statsSlot = null;
+        }
+        tab = next;
+        page = 0;
+        modal(Mode.PROGRESS);
+    }
+
+    private int lastRecapPage() {
+        return Math.max(0, (recap.advances().size() - 1) / RECAP_PAGE);
+    }
+
+    private void buildProgress(float x, float y, float w) {
+        icon("close", "close", x + w - 50, y + 8, 40, this::back);
+        float stride = (w - 36) / 3;
+        List<SoulforgePart> goals = progress.trackedGoals();
+        for (Tab item : Tab.values()) {
+            String label = switch (item) {
+                case BATTLE -> "Last battle";
+                case TRACKED -> "Tracked  " + goals.size() + " / " + ChampionProgress.TRACK_LIMIT;
+                case COMPLETION -> "Completion";
+            };
+            action(item.name(), label, x + 18 + item.ordinal() * stride, y + 57, stride - 4, 44,
+                    tab == item, () -> showProgress(item));
+        }
+        if (tab == Tab.COMPLETION) {
+            float half = (w - 40) / 2;
+            for (boolean spell : List.of(false, true)) {
+                String name = spell ? "Invocation" : "Champion";
+                action("stats" + name, name, x + 18 + (spell ? half + 4 : 0), y + 112, half, 40,
+                        spellStats == spell, () -> { spellStats = spell; statsSlot = null; rebuild(); });
+            }
+            int row = 0;
+            for (String group : SoulforgeReport.groups(spellStats)) {
+                control("statsSlot" + row, group, null, Kind.INVISIBLE, x + 18, y + 190 + row * 36, w - 36, 36,
+                        () -> { statsSlot = group.equals(statsSlot) ? null : group; rebuild(); });
+                row++;
+            }
+            return;
+        }
+        boolean pinned = tab == Tab.TRACKED;
+        int first = pinned ? 0 : page * RECAP_PAGE;
+        int size = pinned ? goals.size() : recap.advances().size();
+        for (int i = first; i < Math.min(first + RECAP_PAGE, size); i++) {
+            var row = pinned ? SoulforgeReport.goal(progress, goals.get(i)) : SoulforgeReport.advance(recap.advances().get(i));
+            float ry = y + 151 + (i - first) * (pinned ? 96 : 82);
+            float rh = pinned ? 88 : 76;
+            SoulforgePart part = row.part();
+            controls.add(new Control("entry" + i, part.label(), part.icon(), Kind.REPORT,
+                    x + 18, ry, w - (pinned ? 124 : 36), rh, () -> openResult(part), row));
+            if (pinned) {
+                action("untrack" + i, "Untrack", x + w - 100, ry, 82, rh, false,
+                        () -> { progress.untrack(part); rebuild(); });
+            }
+        }
+        if (!pinned && lastRecapPage() > 0) {
+            icon("previous", "left", x + 18, y + 650, 42, page > 0 ? () -> { page--; rebuild(); } : null);
+            icon("next", "right", x + w - 60, y + 650, 42, page < lastRecapPage() ? () -> { page++; rebuild(); } : null);
+        }
+    }
+
+    private void paintProgress(SoulforgeSkin g, float x, float y, float w) {
+        if (tab == Tab.COMPLETION) {
+            SoulforgeReport.completion(g, status, spellStats, statsSlot, x + 18, y, w - 36);
+            return;
+        }
+        boolean pinned = tab == Tab.TRACKED;
+        boolean empty = pinned ? progress.tracked() == null : recap.advances().isEmpty();
+        String summary = pinned ? progress.trackedGoals().size() == ChampionProgress.TRACK_LIMIT
+                ? "All five slots are full. Untrack a goal to make room." : "Goals are shared across decks and both workshops."
+                : (recap.games() > 1 ? recap.wins() + " / " + recap.games() + " games won  ·  " : "") + recap.summary();
+        if (!empty || pinned) g.text(summary, x + 20, y + 102, w - 40, 48, 16, PAPER, Align.left);
+        if (empty) {
+            g.icon(pinned ? "star" : "web", x + w / 2, y + 293, 62, GOLD, 1);
+            String title = pinned ? "No tracked goals" : recap.games() == 0 ? "No battles yet" : "No goals advanced";
+            g.heading(title, x + 20, y + 335, w - 40, 45, 21, CREAM, Align.center);
+            String hint = pinned ? "Select a discovered part and choose Track to follow it here."
+                    : "Win games that meet a part’s requirements to see progress here.";
+            g.text(hint, x + 20, y + 386, w - 40, 35, 15, FAINT, Align.center);
+        } else {
+            String footer = !pinned && lastRecapPage() > 0 ? "Page " + (page + 1) + " / " + (lastRecapPage() + 1) + "  ·  " : "";
+            g.text(footer + "Select a part to view it in the workshop.", x + 65, y + 650, w - 130, 42, 14, FAINT, Align.center);
+        }
+    }
+
     private void buildDialog() {
-        dialogW = Math.min(width - 42, mode == Mode.FIND || mode == Mode.GUIDE ? 660 : 522);
+        dialogW = Math.min(width - 42, mode == Mode.PROGRESS ? 748 : mode == Mode.FIND || mode == Mode.GUIDE ? 660 : 522);
         boolean comparing = comparison != null && !previewOnly;
         dialogH = switch (mode) {
             case DECKS -> 113 + 52 * Math.min(8, decks.size());
             case CARD -> Math.min(height - 36, comparing && portrait ? 1452 : 734);
-            case FIND -> 658;
+            case FIND -> 702;
+            case PROGRESS -> 706;
             case GUIDE -> 618;
             default -> 218;
         };
@@ -726,7 +834,9 @@ public final class SoulforgeScene extends UIScene {
         dialogY = (height - dialogH) / 2;
         if ((mode == Mode.RENAME || mode == Mode.FIND) && GuiBase.isMobile()) dialogY = 32;
         float x = dialogX, y = dialogY, w = dialogW;
-        if (mode == Mode.FIND) {
+        if (mode == Mode.PROGRESS) {
+            buildProgress(x, y, w);
+        } else if (mode == Mode.FIND) {
             buildIndex(x, y, w);
         } else if (mode == Mode.GUIDE) {
             icon("close", "close", x + w - 50, y + 8, 40, () -> modal(Mode.BROWSE));
@@ -889,15 +999,15 @@ public final class SoulforgeScene extends UIScene {
     }
 
     private void legend(SoulforgeSkin g) {
-        float y = height - detail - FOOTER, x = left + 13;
+        float y = height - detail - FOOTER, x = left + 154;
         g.fill(left, y, width - left, FOOTER, PANEL);
         g.fill(left, y, width - left, 1, BORDER);
-        if (trackingHere()) return;
+        if (progress.tracked() != null) return;
         x = mark(g, x, y, "check", "Equipped", MINT);
         if (map.crowns) x = mark(g, x, y, "master", "Mastered", GOLD);
         x = mark(g, x, y, "ready", "Ready", ICE);
         x = mark(g, x, y, "locked", "Locked", FAINT);
-        x = mark(g, x, y, "spark", "New", MINT);
+        if (selection() == null || width - x > 235) x = mark(g, x, y, "spark", "New", MINT);
         if (selection() != null || width - x < 235) return;
         String hint = GuiBase.isMobile() ? "Drag to pan  ·  Pinch to zoom" : "Drag to pan  ·  Scroll to zoom";
         g.text(hint, x, y, width - x - 15, FOOTER, 12, FAINT, Align.right);
@@ -923,7 +1033,7 @@ public final class SoulforgeScene extends UIScene {
         boolean gold = c.kind == Kind.GOLDEN && enabled;
         boolean current = c.kind == Kind.MODIFIER && c.id.equals(modifierWeb == null ? "Core" : modifierWeb.name())
                 || c.kind == Kind.SLOT && c.id.equals(slot.name())
-                || c.id.equals("track") && progress.tracked() == (invocation == null ? selected : invocation.selected);
+                || c.id.equals("track") && progress.isTracked(invocation == null ? selected : invocation.selected);
         float cx = c.x + c.w / 2, cy = c.y + c.h / 2;
         int edge = active ? ICE : current || gold ? GOLD : BORDER;
         int fg = !enabled ? FAINT : gold ? DARK : current ? GOLD : CREAM;
@@ -932,7 +1042,9 @@ public final class SoulforgeScene extends UIScene {
         if (gold) g.sprite("brass", c.x + 2, c.y + 2, c.w - 4, c.h - 4, WHITE, active ? .6f : 1);
         else if (enabled) g.sprite("gradient", c.x + 2, c.y + 2, c.w - 4, c.h - 4, WHITE, active ? .1f : .05f);
 
-        if (c.kind == Kind.RESULT) {
+        if (c.kind == Kind.REPORT) {
+            SoulforgeReport.drawRow(g, c.result, c.x, c.y, c.w, c.h, progress.isTracked(c.result.part()));
+        } else if (c.kind == Kind.RESULT) {
             SoulforgePart part = c.result.part();
             int color = tint(part.color());
             g.icon(c.icon, c.x + 28, cy, 34, color, 1);
@@ -941,7 +1053,11 @@ public final class SoulforgeScene extends UIScene {
             g.text(SoulforgeIndex.group(part), c.x + c.w - 227, c.y + 3, 72, 27, 12, FAINT, Align.left);
             g.text(c.result.status(), c.x + c.w - 158, c.y + 3, 143, 27, 12,
                     progress.ready(part) ? ICE : progress.mastered(part) ? GOLD : PAPER, Align.right);
-            g.text(c.result.effect(), c.x + 55, c.y + 31, c.w - 70, 23, 12, FAINT, Align.left);
+            if (index.filter == Filter.NEAR) {
+                g.paragraph(c.result.effect(), c.x + 55, c.y + 30, c.w - 70, 25, 12, PAPER, false);
+            } else {
+                g.text(c.result.effect(), c.x + 55, c.y + 31, c.w - 70, 23, 12, FAINT, Align.left);
+            }
         } else if (c.kind == Kind.MODIFIER || c.kind == Kind.SLOT) {
             drawSlot(g, c, current);
         } else if (c.kind == Kind.TOGGLE) {
@@ -1035,6 +1151,7 @@ public final class SoulforgeScene extends UIScene {
         }
         g.box(x, y, w, dialogH, PANEL, GOLD);
         String heading = switch (mode) {
+            case PROGRESS -> "Soulforge progress";
             case DECKS -> "Choose a deck";
             case RENAME -> invocation == null ? "Name your Champion" : "Name your Invocation";
             case FIND -> index.match != null && index.filter == Filter.SLOT
@@ -1046,12 +1163,15 @@ public final class SoulforgeScene extends UIScene {
                     : (progress.unlocked(selected) ? "Master " : "Unlock ") + selected.name();
         };
         g.heading(heading, x + 26, y + 6, w - 65, 45, 22, GOLD, Align.left);
-        if (mode == Mode.GUIDE) {
+        if (mode == Mode.PROGRESS) {
+            paintProgress(g, x, y, w);
+        } else if (mode == Mode.GUIDE) {
             guide(g, x, y, w);
         } else if (mode == Mode.FIND) {
             if (index.size() == 0) {
                 g.text("No matching parts", x + 20, y + 278, w - 40, 50, 17, PAPER, Align.center);
-                g.text("Try another search or filter.", x + 20, y + 323, w - 40, 28, 13, FAINT, Align.center);
+                g.text(index.filter == Filter.NEAR ? "Started goals with 1–5 wins left appear here." : "Try another search or filter.",
+                        x + 20, y + 323, w - 40, 28, 13, FAINT, Align.center);
             }
             g.text(index.size() + " results  ·  Page " + (page + 1) + " / " + (index.lastPage() + 1),
                     x + 60, y + dialogH - 52, w - (canMarkAllSeen() ? 285 : 120), 40, 13, FAINT, Align.center);
@@ -1101,7 +1221,7 @@ public final class SoulforgeScene extends UIScene {
     private void guide(SoulforgeSkin g, float x, float y, float w) {
         if (invocation != null) {
             guideRow(g, x, y + 66, w, "spark", "Choose a Core",
-                    "Tap a Core to see its connections. Drag or zoom on the full web. Own all prerequisites first. Each qualifying win earns one point per goal.");
+                    "Tap a Core to see its connections. Each qualifying win advances eligible goals once. Open Progress to review the last battle and up to five tracked goals.");
             guideRow(g, x, y + 166, w, "web", "Shape, Catalyst and Flourish",
                     "Shapes change the Core. Catalysts change power, payment or reuse. A Flourish adds one effect per cast or copy. Green rings show matches.");
             guideRow(g, x, y + 266, w, "deck", "Add your Invocation",
@@ -1119,7 +1239,7 @@ public final class SoulforgeScene extends UIScene {
         guideRow(g, x, y + 266, w, "web", "Discover new branches",
                 "Start near the center. Arrows lead to upgrades. Select a part to see every connection. The white circle holds colorless and five-color parts.");
         guideRow(g, x, y + 366, w, "star", "Earn parts in battle",
-                "Unlock all prerequisites first. Each qualifying win advances every matching goal once, across decks.");
+                "Unlock all prerequisites first. Each qualifying win counts once. Open Progress to see your last battle, five tracked goals and completion by color.");
         guideRow(g, x, y + 466, w, "master", "Master an ability",
                 "Toggle Mastered to compare effects. Spend shards once to use either version in any deck.");
     }
@@ -1145,8 +1265,8 @@ public final class SoulforgeScene extends UIScene {
 
         @Override
         public boolean scrolled(InputEvent event, float x, float y, float amountX, float amountY) {
-            if (mode == Mode.DECKS || mode == Mode.FIND) {
-                int last = mode == Mode.FIND ? index.lastPage() : (decks.size() - 1) / 8;
+            if (mode == Mode.DECKS || mode == Mode.FIND || mode == Mode.PROGRESS && tab == Tab.BATTLE) {
+                int last = mode == Mode.PROGRESS ? lastRecapPage() : mode == Mode.FIND ? index.lastPage() : (decks.size() - 1) / 8;
                 page = MathUtils.clamp(page + (int) Math.signum(amountY), 0, last);
                 rebuild();
             } else if (mode == Mode.BROWSE && map.contains(x, height - y)) {
@@ -1218,7 +1338,7 @@ public final class SoulforgeScene extends UIScene {
                 if (down.contains(x, topY) && down.action != null) down.action.run();
             } else if (mode != Mode.BROWSE) {
                 if (mode == Mode.CARD || x < dialogX || topY < dialogY || x > dialogX + dialogW || topY > dialogY + dialogH)
-                    modal(Mode.BROWSE);
+                    back();
             } else {
                 SoulforgeMap.Spot hit = map.hit(x, topY);
                 if (hit != null && hit.part != selection()) focus(hit.part);
@@ -1274,6 +1394,12 @@ public final class SoulforgeScene extends UIScene {
             if (KeyBinding.Use.isPressed(key)) accept();
             return true;
         }
+        if (mode == Mode.PROGRESS && tab == Tab.BATTLE
+                && (KeyBinding.ScrollDown.isPressed(key) || KeyBinding.ScrollUp.isPressed(key))) {
+            page = MathUtils.clamp(page + (KeyBinding.ScrollDown.isPressed(key) ? 1 : -1), 0, lastRecapPage());
+            rebuild();
+            return true;
+        }
         if (mode == Mode.FIND) {
             if (KeyBinding.Use.isPressed(key)) {
                 if (keyboard && hovered != null && hovered.action != null) hovered.action.run();
@@ -1295,7 +1421,7 @@ public final class SoulforgeScene extends UIScene {
         if (KeyBinding.Use.isPressed(key) || key == Input.Keys.SPACE) {
             if (hovered != null && hovered.action != null) hovered.action.run();
             else if (mode == Mode.PURCHASE || mode == Mode.REPLACE) accept();
-            else if (mode != Mode.BROWSE) modal(Mode.BROWSE);
+            else if (mode != Mode.BROWSE) back();
             else if (pointed != null && pointed.part != selected && pointed.part != spellFocus) focus(pointed.part);
             else if (invocation != null) primaryAction();
             else if (selected != null) primaryAction();
@@ -1316,6 +1442,8 @@ public final class SoulforgeScene extends UIScene {
             modal(Mode.GUIDE);
         } else if (key == Input.Keys.T) {
             toggleTrack();
+        } else if (key == Input.Keys.P) {
+            showProgress(Tab.BATTLE);
         } else if (key == Input.Keys.GRAVE) {
             debug = !debug;
             map.reset();
@@ -1361,7 +1489,8 @@ public final class SoulforgeScene extends UIScene {
 
     @Override
     public boolean back() {
-        if (mode != Mode.BROWSE) modal(Mode.BROWSE);
+        if (mode == Mode.PROGRESS && fromHud) Forge.switchToLast();
+        else if (mode != Mode.BROWSE) modal(Mode.BROWSE);
         else if (selected != null || spellFocus != null) unfocus();
         else if (modifierWeb != null || modifier != null) openWeb(null);
         else {

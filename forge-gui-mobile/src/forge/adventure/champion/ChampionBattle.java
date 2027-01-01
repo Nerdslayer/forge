@@ -42,7 +42,7 @@ import java.util.Set;
 
 /** Only installed on the real Adventure games, never AI simulations. Keep the game thread off the save. */
 public final class ChampionBattle {
-    private record Result(boolean won, Map<Feat, Integer> feats) {}
+    public record Result(boolean won, Map<Feat, Integer> feats) {}
     private final List<Result> finished = new ArrayList<>();
 
     // All qualifying creatures must share a single type. A Changeling counts once for each type.
@@ -68,10 +68,8 @@ public final class ChampionBattle {
 
     /** Called on the Adventure thread once the match closes, including losses. */
     public synchronized List<String> settle(ChampionProgress progress) {
-        List<String> notices = new ArrayList<>();
-        for (Result game : finished) {
-            notices.addAll(progress.record(game.feats(), game.won()));
-        }
+        if (finished.isEmpty()) return List.of();
+        List<String> notices = progress.recordMatch(List.copyOf(finished));
         finished.clear();
         return notices;
     }

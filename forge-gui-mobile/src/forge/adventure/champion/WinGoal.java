@@ -41,8 +41,11 @@ public record WinGoal(Condition first, Condition second, int wins, int shards) {
         return first.met(results) && (second == null || second.met(results));
     }
 
+    public String conditions() {
+        return first.description() + (second == null ? "" : " and " + second.description());
+    }
+
     public String description() {
-        return "Win " + wins + " games where you " + first.description()
-                + (second == null ? "" : " and " + second.description());
+        return "Win " + wins + " games where you " + conditions();
     }
 }

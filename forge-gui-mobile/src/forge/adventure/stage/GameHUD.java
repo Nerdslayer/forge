@@ -108,6 +108,8 @@ public class GameHUD extends Stage {
     private final Vector3 playerProjectedCoordinates = new Vector3();
     private String lifepointsTextColor = "";
     private final ScrollPane notificationPane;
+    private Runnable notificationAction;
+    private Runnable pressedNotification;
     private final Group mapGroup = new Group();
     private final Group hudGroup = new Group();
     private final Group menuGroup = new Group();
@@ -326,11 +328,22 @@ public class GameHUD extends Stage {
         WorldStage.getInstance().setTouchKnobInput(0, 0);
         MapStage.getInstance().getPlayerSprite().setMovementDirection(Vector2.Zero);
         WorldStage.getInstance().getPlayerSprite().setMovementDirection(Vector2.Zero);
+        if (pointer == 0 && pressedNotification != null) {
+            Runnable pressed = pressedNotification;
+            pressedNotification = null;
+            if (pressed == notificationAction && notificationHit(screenX, screenY) && !console.isVisible()
+                    && !dialogOnlyInput && !Forge.advFreezePlayerControls && Forge.getTransitionScreen() == null) {
+                GameStage active = Current.player().getCurrentGameStage();
+                if (!active.isDialogOnlyInput() && !active.isPaused() && active.onEndAction == null) pressed.run();
+            }
+            return true;
+        }
         return super.touchUp(screenX, screenY, pointer, button);
     }
 
     @Override
     public boolean touchDragged(int screenX, int screenY, int pointer) {
+        if (pointer == 0 && pressedNotification != null) return true;
         screenToStageCoordinates(touchDraggedDirection.set(screenX, screenY));
 
         float x = (touchDraggedDirection.x - miniMap.getX()) / miniMap.getWidth();
@@ -349,8 +362,22 @@ public class GameHUD extends Stage {
         return super.touchDragged(screenX, screenY, pointer);
     }
 
+    private boolean notificationHit(int screenX, int screenY) {
+        if (notificationAction == null || notificationPane.getColor().a < .15f) return false;
+        Vector2 point = screenToStageCoordinates(touchDownDirection.set(screenX, screenY));
+        Actor target = hit(point.x, point.y, true);
+        return target != null && target.isDescendantOf(notificationPane);
+    }
+
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+        if (pointer == 0) {
+            pressedNotification = null;
+            if (button == Input.Buttons.LEFT && notificationHit(screenX, screenY)) {
+                pressedNotification = notificationAction;
+                return true;
+            }
+        }
         screenToStageCoordinates(touchDownCoords.set(screenX, screenY));
         screenToStageCoordinates(touchDownDirection.set(screenX, screenY));
 
@@ -1190,9 +1217,15 @@ public class GameHUD extends Stage {
     }
 
     public void addNotification(String text) {
+        addNotification(text, null);
+    }
+
+    public void addNotification(String text, Runnable onTap) {
         Action preconfigureNotification = new Action() {
             @Override
             public boolean act(float delta) {
+                notificationAction = onTap;
+                notificationPane.setTouchable(onTap == null ? Touchable.childrenOnly : Touchable.enabled);
                 notificationText.setWrap(false);
                 notificationText.setText(text);
                 notificationText.setColor(Color.BLACK);
@@ -1235,6 +1268,9 @@ public class GameHUD extends Stage {
     }
 
     public void clearNotifications() {
+        notificationAction = null;
+        pressedNotification = null;
+        notificationPane.setTouchable(Touchable.childrenOnly);
         notificationText.setText("");
         notificationPane.setBounds(5, Forge.isLandscapeMode() ? -notificationText.getPrefHeight() : getHeight(), getWidth() * 0.4f, 25);
         notificationPane.setStyle(Controls.getSkin().get("paper", ScrollPane.ScrollPaneStyle.class));

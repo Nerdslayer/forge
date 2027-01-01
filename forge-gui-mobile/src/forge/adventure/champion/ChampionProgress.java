@@ -12,11 +12,13 @@ import java.util.Set;
 
 /** Battle progress and purchases belong to the character. Equipping never spends shards. */
 public final class ChampionProgress {
+    public static final int TRACK_LIMIT = 5;
     private final Set<String> unlocked = new HashSet<>();
     private final Set<String> mastered = new HashSet<>();
     private final Set<String> unseen = new HashSet<>();
     private final Map<String, Integer> counts = new HashMap<>();
-    private SoulforgePart tracked;
+    private final List<SoulforgePart> tracked = new ArrayList<>(TRACK_LIMIT);
+    private SoulforgeRecap lastBattle = SoulforgeRecap.EMPTY;
 
     public boolean master(AdventurePlayer player, InvocationPart part) {
         return purchase(player, part, true);
@@ -78,7 +80,7 @@ public final class ChampionProgress {
 
     /** Discovery is one step ahead. A multi-parent node can be inspected from any owned parent. */
     public boolean visible(SoulforgePart part) {
-        if (part.parents().isEmpty() || unlocked(part) || count(part) > 0 || part == tracked) {
+        if (part.parents().isEmpty() || unlocked(part) || count(part) > 0 || isTracked(part)) {
             return true;
         }
         for (String parent : part.parents()) {
@@ -115,17 +117,33 @@ public final class ChampionProgress {
     }
 
     public SoulforgePart tracked() {
-        return tracked;
+        return tracked.isEmpty() ? null : tracked.get(0);
     }
 
-    /** A player can follow one discovered goal while switching decks to earn it. */
+    public List<SoulforgePart> trackedGoals() {
+        return List.copyOf(tracked);
+    }
+
+    public boolean isTracked(SoulforgePart part) {
+        return tracked.contains(part);
+    }
+
+    /** Both workshops share these slots. Never silently replace an existing goal. */
     public void track(SoulforgePart part) {
-        if (part == null || (visible(part) && !mastered(part))) {
-            tracked = part;
+        if (part != null && tracked.size() < TRACK_LIMIT && visible(part) && !mastered(part) && !isTracked(part)) {
+            tracked.add(part);
         }
     }
 
+    public void untrack(SoulforgePart part) {
+        tracked.remove(part);
+    }
+
     public String trackedProgress() {
+        return trackedProgress(tracked());
+    }
+
+    public String trackedProgress(SoulforgePart tracked) {
         if (tracked == null) return "";
         if (!available(tracked)) {
             int have = 0;
@@ -147,9 +165,49 @@ public final class ChampionProgress {
 
     /** Settle a game as a batch. Newly opened branches cannot consume events from before the unlock. */
     public List<String> record(Map<Feat, Integer> results, boolean won) {
-        if (!won) return List.of();
+        return recordMatch(List.of(new ChampionBattle.Result(won, results)));
+    }
+
+    public SoulforgeRecap lastBattle() {
+        return lastBattle;
+    }
+
+    public List<String> recordMatch(List<ChampionBattle.Result> games) {
+        if (games.isEmpty()) return List.of();
+        // Free unlocks reset their counters. A second win can start mastery in the very same match.
+        var previous = new HashMap<>(counts);
+        var owned = new HashSet<>(unlocked);
+        Map<SoulforgePart, String> trackedBefore = new HashMap<>();
+        for (var part : tracked) trackedBefore.put(part, trackedProgress(part));
         List<String> notices = new ArrayList<>();
-        String before = trackedProgress();
+        int wins = 0;
+        for (var game : games) {
+            if (!game.won()) continue;
+            wins++;
+            recordWin(game.feats(), notices);
+        }
+        // Keep unlocks and ready notices first. Report a tracked goal's final value only once per match.
+        for (var part : tracked) {
+            if (!ready(part) && !trackedBefore.get(part).equals(trackedProgress(part))) {
+                notices.add(part.label() + "  " + trackedProgress(part));
+            }
+        }
+        List<SoulforgeRecap.Advance> advances = new ArrayList<>();
+        for (var part : SoulforgePart.all()) {
+            int before = previous.getOrDefault(part.key(), 0);
+            if (unlocked.contains(part.key()) && !owned.contains(part.key())) {
+                advances.add(new SoulforgeRecap.Advance(part, false, before, part.target()));
+                before = 0;
+            }
+            if (count(part) > before) {
+                advances.add(new SoulforgeRecap.Advance(part, unlocked(part), before, count(part)));
+            }
+        }
+        lastBattle = new SoulforgeRecap(games.size(), wins, advances);
+        return notices;
+    }
+
+    private void recordWin(Map<Feat, Integer> results, List<String> notices) {
         for (SoulforgePart part : SoulforgePart.all()) {
             WinGoal rank = objective(part);
             if (rank == null || mastered(part) || !rank.met(results) || !available(part) || ready(part)) continue;
@@ -159,10 +217,6 @@ public final class ChampionProgress {
             }
         }
         unlockFree(notices);
-        if (tracked != null && !ready(tracked) && !before.equals(trackedProgress())) {
-            notices.add(0, tracked.label() + "  " + trackedProgress());
-        }
-        return notices;
     }
 
     private void unlockFree(List<String> notices) {
@@ -183,7 +237,7 @@ public final class ChampionProgress {
     private void unlock(SoulforgePart part) {
         unlocked.add(part.key());
         counts.remove(part.key());
-        if (tracked == part) tracked = null;
+        untrack(part);
     }
 
     public boolean purchase(AdventurePlayer player, SoulforgePart part, boolean mastery) {
@@ -195,7 +249,7 @@ public final class ChampionProgress {
             mastered.add(part.key());
             counts.remove(part.key());
             markSeen(part);
-            if (tracked == part) tracked = null;
+            untrack(part);
         } else {
             unlock(part);
             unlockFree(new ArrayList<>());
@@ -216,7 +270,10 @@ public final class ChampionProgress {
 
     SaveFileData save() {
         SaveFileData data = new SaveFileData();
-        if (tracked != null) data.store("tracked", tracked.key());
+        for (int i = 0; i < tracked.size(); i++) {
+            data.store(trackingKey(i), tracked.get(i).key());
+        }
+        lastBattle.save(data);
         for (SoulforgePart part : SoulforgePart.all()) {
             String key = part.key();
             if (count(part) > 0) data.store(progressKey(part), count(part));
@@ -227,14 +284,19 @@ public final class ChampionProgress {
         return data;
     }
 
+    // Keep the original single pin readable in both directions.
+    private static String trackingKey(int index) {
+        return index == 0 ? "tracked" : "tracked:" + index;
+    }
+
     void load(SaveFileData data) {
         counts.clear();
         unlocked.clear();
         mastered.clear();
         unseen.clear();
-        tracked = null;
+        tracked.clear();
+        lastBattle = SoulforgeRecap.load(data);
         if (data == null) return;
-        String tracking = data.readString("tracked");
         for (SoulforgePart part : SoulforgePart.all()) {
             String id = part.key();
             if (data.readBool("unlocked:" + id)) {
@@ -247,7 +309,13 @@ public final class ChampionProgress {
             if (amount > 0 && rank != null && !mastered(part)) {
                 counts.put(id, Math.min(rank.wins(), amount));
             }
-            if (id.equals(tracking) && !mastered(part)) tracked = part;
+        }
+        for (int i = 0; i < TRACK_LIMIT; i++) {
+            String key = data.readString(trackingKey(i));
+            if (key == null) continue;
+            for (var part : SoulforgePart.all()) {
+                if (part.key().equals(key) && !mastered(part) && !isTracked(part)) tracked.add(part);
+            }
         }
         unlockFree(new ArrayList<>());
     }

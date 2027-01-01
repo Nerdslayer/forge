@@ -10,6 +10,7 @@ import forge.adventure.champion.InvocationBuild;
 import forge.adventure.champion.InvocationCore;
 import forge.adventure.champion.InvocationModifier;
 import forge.adventure.champion.SoulforgePart;
+import forge.adventure.player.AdventurePlayer;
 import forge.ai.AITest;
 import org.mockito.ArgumentCaptor;
 import org.testng.annotations.Test;
@@ -91,6 +92,68 @@ public class AdventureSoulforgePreviewTest extends AITest {
         assertEquals(SoulforgePreview.cardAccent(red.card().getMainFace().getColor()), SoulforgeSkin.tint('R'));
         assertEquals(SoulforgePreview.cardAccent(colorless.card().getMainFace().getColor()), SoulforgeSkin.WHITE);
         assertEquals(colorless.get(Slot.Body).part().color(), 'G');
+    }
+
+    @Test
+    public void almostThereFindsStartedGoalsAcrossSlotsAndLeavesCompletedRanksInReady() {
+        var progress = new ChampionProgress();
+        var spells = new SoulforgeIndex(progress, null, false, SoulforgeIndex.Filter.NEAR);
+        var creatures = new SoulforgeIndex(progress, Slot.Body, false, SoulforgeIndex.Filter.NEAR);
+        assertTrue(results(spells, "").isEmpty());
+        assertTrue(results(creatures, "").isEmpty());
+        for (int i = 0; i < 10; i++) progress.record(Map.of(Feat.WHITE_MAGIC, 1, Feat.SCRY, 1), true);
+        progress.record(Map.of(Feat.WHITE_MAGIC, 1, Feat.HUMAN, 1, Feat.ELF, 2), true);
+        assertTrue(results(spells, "").containsAll(List.of(InvocationCore.Healing, InvocationModifier.Glimpse)));
+        assertTrue(results(creatures, "elf scout").contains(named("Elf Scout")));
+        int remaining = 0;
+        for (int page = 0; page <= spells.lastPage(); page++) {
+            for (var row : spells.page(page)) {
+                int left = progress.goal(row.part()) - progress.count(row.part());
+                assertTrue(left > 0 && left <= 5 && left >= remaining);
+                remaining = left;
+            }
+        }
+        for (int i = 0; i < 4; i++) progress.record(Map.of(Feat.WHITE_MAGIC, 1, Feat.ELF, 2), true);
+        assertFalse(results(spells, "").contains(InvocationCore.Healing));
+        assertFalse(results(creatures, "").contains(named("Elf Scout")));
+        spells.filter = SoulforgeIndex.Filter.READY;
+        assertTrue(results(spells, "").contains(InvocationCore.Healing));
+    }
+
+    @Test
+    public void completionCountsAllSlotsAndEachColorSectorOnce() {
+        var progress = new ChampionProgress();
+        for (int i = 0; i < 15; i++) progress.record(Map.of(Feat.WHITE_MAGIC, 1, Feat.HUMAN, 2), true);
+        var player = mock(AdventurePlayer.class);
+        when(player.getShards()).thenReturn(100);
+        assertTrue(progress.purchase(player, InvocationCore.Healing, true));
+        assertTrue(progress.purchase(player, named("Human"), true));
+        var counts = new SoulforgeStatus(progress);
+        assertEquals(counts.champion.total + counts.invocation.total, SoulforgePart.all().size());
+        for (boolean spell : List.of(false, true)) {
+            var groups = SoulforgeReport.groups(spell);
+            var all = spell ? counts.invocation : counts.champion;
+            assertEquals(all.mastered, 1);
+            assertEquals(all.total, groups.stream().skip(1).mapToInt(key -> counts.slot(key).total).sum());
+            for (String group : groups) {
+                var scope = group.equals(groups.get(0)) ? all : counts.slot(group);
+                int total = 0, unlocked = 0, mastered = 0;
+                for (char sector : "WUBRGCM".toCharArray()) {
+                    var color = counts.color(group, sector);
+                    if (color == null) continue;
+                    total += color.total;
+                    unlocked += color.unlocked;
+                    mastered += color.mastered;
+                }
+                assertEquals(total, scope.total, group);
+                assertEquals(unlocked, scope.unlocked, group);
+                assertEquals(mastered, scope.mastered, group);
+                assertEquals(scope.percent(total), 100);
+                assertTrue(scope.percent(total - 1) < 100);
+            }
+        }
+        assertEquals(counts.color("Core", 'W').mastered, 1);
+        assertEquals(counts.color("Body", 'W').mastered, 1);
     }
 
     @Test

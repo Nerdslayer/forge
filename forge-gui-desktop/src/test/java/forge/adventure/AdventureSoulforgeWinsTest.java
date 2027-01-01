@@ -7,6 +7,7 @@ import forge.adventure.champion.InvocationCore;
 import forge.adventure.champion.InvocationModifier;
 import forge.adventure.champion.Soulforge;
 import forge.adventure.champion.SoulforgePart;
+import forge.adventure.champion.SoulforgeRecap;
 import forge.adventure.util.SaveFileData;
 import forge.game.ability.AbilityKey;
 import forge.game.phase.PhaseType;
@@ -138,8 +139,66 @@ public class AdventureSoulforgeWinsTest extends ChampionGameTestBase {
         battle.settle(progress);
         assertEquals(progress.count(named("Cleric")), 2);
         assertEquals(progress.count(InvocationCore.Healing), 2);
+        var recap = progress.lastBattle();
+        assertEquals(recap.games(), 3);
+        assertEquals(recap.wins(), 2);
+        assertTrue(recap.advances().contains(new SoulforgeRecap.Advance(named("Cleric"), false, 0, 2)));
+        assertTrue(recap.advances().contains(new SoulforgeRecap.Advance(InvocationCore.Healing, true, 0, 2)));
         assertTrue(battle.settle(progress).isEmpty());
+        assertSame(progress.lastBattle(), recap);
         assertEquals(progress.count(named("Cleric")), 2);
+    }
+
+    @Test
+    public void recapSeparatesUnlockAndMasteryAndSurvivesReload() {
+        var forge = new Soulforge();
+        var progress = forge.progress();
+        var feats = Map.of(Feat.HUMAN, 2, Feat.VIGILANCE, 1, Feat.FLYER, 1);
+        wins(progress, 4, feats);
+        var won = new ChampionBattle.Result(true, feats);
+        progress.recordMatch(List.of(won, new ChampionBattle.Result(false, feats), won));
+        var recap = progress.lastBattle();
+        assertTrue(recap.advances().contains(new SoulforgeRecap.Advance(named("Soldier"), false, 4, 5)));
+        assertTrue(recap.advances().contains(new SoulforgeRecap.Advance(named("Soldier"), true, 0, 1)));
+        assertTrue(recap.advances().contains(new SoulforgeRecap.Advance(named("Angel"), false, 0, 0)));
+        assertEquals(progress.count(named("Soldier")), 1);
+        var save = new SaveFileData();
+        forge.save(save, List.of());
+        var copy = new Soulforge();
+        copy.load(save, List.of());
+        assertEquals(copy.progress().lastBattle(), recap);
+        copy.progress().record(feats, false);
+        assertEquals(copy.progress().lastBattle().wins(), 0);
+        assertTrue(copy.progress().lastBattle().advances().isEmpty());
+        copy.load(new SaveFileData(), List.of());
+        assertEquals(copy.progress().lastBattle(), SoulforgeRecap.EMPTY);
+    }
+
+    @Test
+    public void bothWorkshopsShareFivePinsAndOnlyTheCompletedGoalClears() {
+        var forge = new Soulforge();
+        var progress = forge.progress();
+        List<SoulforgePart> goals = List.of(named("Soldier"), InvocationCore.Healing, named("Elf"),
+                InvocationModifier.Split, InvocationCore.Growth);
+        progress.track(named("Avatar"));
+        progress.track(goals.get(0));
+        goals.forEach(progress::track);
+        progress.track(InvocationCore.Ember);
+        assertEquals(progress.trackedGoals(), goals);
+        var save = new SaveFileData();
+        forge.save(save, List.of());
+        forge.load(save, List.of());
+        assertEquals(progress.trackedGoals(), goals);
+        var notices = progress.record(Map.of(Feat.HUMAN, 1, Feat.WHITE_MAGIC, 1), true);
+        assertTrue(notices.stream().anyMatch(n -> n.startsWith("Soldier")));
+        assertTrue(notices.stream().anyMatch(n -> n.startsWith("Healing")));
+        wins(progress, 4, Map.of(Feat.HUMAN, 1));
+        assertEquals(progress.trackedGoals(), goals.subList(1, 5));
+        progress.track(InvocationCore.Ember);
+        progress.untrack(InvocationModifier.Split);
+        assertTrue(progress.isTracked(InvocationCore.Ember));
+        assertFalse(progress.isTracked(InvocationModifier.Split));
+        assertEquals(progress.trackedGoals().size(), 4);
     }
 
     @Test
