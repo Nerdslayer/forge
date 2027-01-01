@@ -227,7 +227,6 @@ public class WorldSave {
         // Queued before Adventure opens. Async autosaves use this same executor.
         versionBackup = SAVE_EXECUTOR.submit(() -> {
             File backup = new File(backupDir, ZipUtil.newAdvBackupName());
-            boolean backedUp = false;
             try {
                 if (!backupDir.isDirectory() && !backupDir.mkdirs())
                     throw new IOException("Could not create backup directory: " + backupDir);
@@ -245,13 +244,11 @@ public class WorldSave {
                 for (int i = VERSION_BACKUPS_KEPT; i < backups.length; i++)
                     backups[i].delete();
                 FileUtil.writeFile(marker, build);
-                backedUp = true;
             } catch (Exception e) {
                 backup.delete();
                 e.printStackTrace();
+                Gdx.app.postRunnable(() -> StartScene.instance().showVersionBackupFailure());
             }
-            boolean result = backedUp;
-            Gdx.app.postRunnable(() -> StartScene.instance().showVersionBackupResult(result));
         });
     }
 

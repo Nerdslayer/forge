@@ -200,8 +200,8 @@ public class StartScene extends UIScene {
         }
         return true;
     }
-    public void showVersionBackupResult(boolean backedUp) {
-        TextraLabel message = Controls.newTextraLabel(Forge.getLocalizer().getMessage(backedUp ? "lblVersionBackupDone" : "lblVersionBackupFailed"));
+    public void showVersionBackupFailure() {
+        TextraLabel message = Controls.newTextraLabel(Forge.getLocalizer().getMessage("lblVersionBackupFailed"));
         message.setWrap(true);
         Dialog dialog = createGenericDialog("", null, Forge.getLocalizer().getMessage("lblOK"), null, this::removeDialog, null);
         dialog.getContentTable().add(message).width(Forge.isLandscapeMode() ? 250f : 150f);
