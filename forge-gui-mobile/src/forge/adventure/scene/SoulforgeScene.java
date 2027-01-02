@@ -478,10 +478,6 @@ public final class SoulforgeScene extends UIScene {
         rebuild();
     }
 
-    private void chooseCore(InvocationCore core) {
-        chooseCore(core, false);
-    }
-
     private void chooseCore(InvocationCore core, boolean showUpgrade) {
         if (!debug && !progress.visible(core)) return;
         var base = invocation.equipped;
@@ -554,12 +550,6 @@ public final class SoulforgeScene extends UIScene {
         selected = null;
         if (spell) modal(Mode.BROWSE);
         else select(equipped.get(Slot.Body).part(), false);
-    }
-
-    private void focus(SoulforgePart part) {
-        if (part instanceof InvocationCore core) chooseCore(core);
-        else if (part instanceof InvocationModifier mod) selectModifier(mod, false);
-        else if (part != selected) select((ChampionPart) part, false);
     }
 
     private void unfocus() {
@@ -635,7 +625,8 @@ public final class SoulforgeScene extends UIScene {
         buildDialog();
     }
 
-    private void openResult(SoulforgePart part) {
+    /** Apply the default rank once per selection so a manual toggle survives a redraw. */
+    private void focus(SoulforgePart part) {
         if (mode == Mode.PROGRESS) {
             fromHud = false;
             switchCard(part instanceof InvocationPart);
@@ -644,13 +635,15 @@ public final class SoulforgeScene extends UIScene {
         if (part instanceof InvocationCore core) {
             InvocationModifier match = mode == Mode.FIND ? index.previewPart() : null;
             boolean rank = mastery;
-            chooseCore(core, match == null && upgrade);
+            if (match != null && core == invocation.equipped.core()) {
+                // Find Cores can return directly to the modifier when the Core already fits.
+                previewModifier(match, rank);
+                return;
+            }
+            chooseCore(core, upgrade);
             if (match != null) {
-                if (spellView.equals(invocation.equipped)) previewModifier(match, rank);
-                else {
-                    matchingModifier = match;
-                    matchingRank = rank;
-                }
+                matchingModifier = match;
+                matchingRank = rank;
             }
         } else if (part instanceof InvocationModifier mod) selectModifier(mod, upgrade);
         else select((ChampionPart) part, upgrade);
@@ -710,7 +703,7 @@ public final class SoulforgeScene extends UIScene {
         for (SoulforgeIndex.Row match : index.page(page)) {
             SoulforgePart part = match.part();
             controls.add(new Control("result" + row, part.label(), part.icon(), Kind.RESULT, x + 18, y + 210 + row * 62,
-                    w - 36, 58, () -> openResult(part), match));
+                    w - 36, 58, () -> focus(part), match));
             row++;
         }
         icon("previous", "left", x + 16, y + dialogH - 52, 40, page > 0 ? () -> { page--; rebuild(); } : null);
@@ -783,7 +776,7 @@ public final class SoulforgeScene extends UIScene {
             float rh = pinned ? 88 : 76;
             SoulforgePart part = row.part();
             controls.add(new Control("entry" + i, part.label(), part.icon(), Kind.REPORT,
-                    x + 18, ry, w - (pinned ? 124 : 36), rh, () -> openResult(part), row));
+                    x + 18, ry, w - (pinned ? 124 : 36), rh, () -> focus(part), row));
             if (pinned) {
                 action("untrack" + i, "Untrack", x + w - 100, ry, 82, rh, false,
                         () -> { progress.untrack(part); rebuild(); });
@@ -1405,7 +1398,7 @@ public final class SoulforgeScene extends UIScene {
         if (mode == Mode.FIND) {
             if (KeyBinding.Use.isPressed(key)) {
                 if (keyboard && hovered != null && hovered.action != null) hovered.action.run();
-                else if (index.size() > 0) openResult(index.page(page).get(0).part());
+                else if (index.size() > 0) focus(index.page(page).get(0).part());
             } else if (key == Input.Keys.DOWN || key == Input.Keys.UP) {
                 stepResult(key == Input.Keys.UP ? -1 : 1);
             } else if (key == Input.Keys.TAB || key == Input.Keys.BUTTON_Y) {
@@ -1465,7 +1458,7 @@ public final class SoulforgeScene extends UIScene {
             else if (key >= Input.Keys.NUM_6 && key <= Input.Keys.NUM_8) {
                 var keySlot = InvocationModifier.Slot.values()[key - Input.Keys.NUM_6];
                 openWeb(keySlot);
-            } else if (key >= Input.Keys.NUM_1 && key <= Input.Keys.NUM_5) chooseCore(InvocationCore.STARTERS.get(key - Input.Keys.NUM_1));
+            } else if (key >= Input.Keys.NUM_1 && key <= Input.Keys.NUM_5) focus(InvocationCore.STARTERS.get(key - Input.Keys.NUM_1));
             else if (KeyBinding.Equip.isPressed(key)) primaryAction();
         } else if (KeyBinding.ScrollDown.isPressed(key) || KeyBinding.ScrollUp.isPressed(key)) {
             int step = KeyBinding.ScrollDown.isPressed(key) ? 1 : -1;
