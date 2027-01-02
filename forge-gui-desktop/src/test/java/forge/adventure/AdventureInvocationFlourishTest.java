@@ -123,7 +123,7 @@ public class AdventureInvocationFlourishTest extends ChampionGameTestBase {
         battle.trackGame(game, p.getRegisteredPlayer());
         for (var part : List.of(Evidence, Spoils, Provisions)) {
             var spell = new InvocationBuild(Spark, false, false, null).with(Split, false).with(part, false);
-            assertEquals(spell.magnitude(), part == Provisions ? -1 : 0);
+            assertEquals(spell.magnitude(), 0);
             assertFalse(spell.card().getMainFace().getOracleText().contains("target"));
             cast(p, spell);
         }

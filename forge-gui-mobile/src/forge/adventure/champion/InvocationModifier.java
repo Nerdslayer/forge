@@ -237,9 +237,9 @@ public enum InvocationModifier implements InvocationPart {
     WarDrums(Slot.Flourish, 'R', at(345, -2), "Fast", change(0, "R", -1), change(-1, "R", 0),
             WinGoal.goal("HASTE:2", 10, 2), WinGoal.goal("NEW_ATTACK:3", 25, 10), Cinders),
 
-    Provisions(Slot.Flourish, 'G', at(202, 0), "leaf", change(0, -2), change(0, -1),
+    Provisions(Slot.Flourish, 'G', at(202, 0), "leaf", change(0, -1), change(0, 0),
             WinGoal.goal("LIFE:3", 5, 0), WinGoal.goal("ARTIFACT_TOKEN", 15, 6), Glimpse),
-    Scouting(Slot.Flourish, 'G', at(342, -8), "Explorer", change(1, "G", 0), change(0, "G", 0),
+    Scouting(Slot.Flourish, 'G', at(342, -8), "Explorer", change(1, 0), change(0, 0),
             WinGoal.goal("NONBASIC:2", 10, 1), WinGoal.goal("RAMP", 25, 9), Provisions),
     Pathbreaker(Slot.Flourish, 'G', at(339, 17), "Trample", change(0, "G", -1), change(-1, "G", 0),
             WinGoal.goal("MIGHT:2", 10, 0), WinGoal.goal("TRAMPLE:6", 25, 7), Provisions),

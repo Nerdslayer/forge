@@ -127,8 +127,9 @@ public class AdventureInvocationCatalystTest extends ChampionGameTestBase {
             assertTrue(finish.hasEffect());
             assertEquals(finish.card().getMainFace().getOracleText(), "Scry 1.");
         }
-        assertFalse(build(Kindle).with(Condense, false).with(Provisions, false)
-                .card().getMainFace().getOracleText().contains("Add"));
+        var kindle = new InvocationBuild(Kindle, false, false, null).with(Condense, false);
+        assertFalse(kindle.with(Provisions, false).card().getMainFace().getOracleText().contains("Add"));
+        assertTrue(kindle.with(Provisions, true).card().getMainFace().getOracleText().contains("Add"));
         assertFalse(new InvocationBuild(Plague, false, false, null).with(Condense, false).with(Selective, true).hasEffect());
         assertTrue(build(BorrowedTime).with(Condense, false).hasEffect());
     }
