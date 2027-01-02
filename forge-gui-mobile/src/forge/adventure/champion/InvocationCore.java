@@ -165,7 +165,7 @@ public enum InvocationCore implements InvocationPart {
             WinGoal.goal("NONBASIC:2", 5, 0), WinGoal.goal("SECOND_LAND", 15, 7), Growth),
     Hunt('G', at(307, -26), "wolf", false, both("1G", "2G", 1), both("G", "1G", 2),
             WinGoal.goal("MIGHT", 5, 0), WinGoal.goal("LARGE_ATTACK", 15, 7), Growth),
-    Seedling('G', at(306, 0), "leaf", true, both("1G", "2G", 3), both("1G", "2G", 5),
+    Seedling('G', at(306, 0), "leaf", true, both("G", "1G", 3), both("G", "1G", 5),
             WinGoal.goal("COUNTERS:2", 5, 0), WinGoal.goal("MODIFIED", 15, 7), Growth),
     Trailblaze('G', at(481, 15), "Explorer", false, sorcery("1G", 1), sorcery("1G", 3),
             WinGoal.goal("SECOND_LAND", 10, 0), WinGoal.goal("RAMP", 25, 8), Forage),
